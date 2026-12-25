@@ -15,6 +15,7 @@ import {
   junctionAt,
   playerBoundary,
   roadWidth,
+  roadHeading,
 } from '../src/config/game.ts';
 import { GameModel, emptyControls } from '../src/game/model.ts';
 import { Road, roadSegment } from '../src/environment/road.ts';
@@ -902,6 +903,17 @@ test('road segments are clipped at jump edges instead of overlapping the gap', (
   const after = roadSegment(120.5, 2.2, [jump]);
   assert.ok(after);
   assert.ok(after.center - after.depth / 2 > jump.at + jump.length);
+});
+
+test('road markings follow the local track heading', () => {
+  const road = new Road();
+  road.update(100, [], 1, [], 0, [], 3);
+  const dashes = road.group.children.filter(
+    (child) => child.name === 'lane-divider',
+  );
+  assert.ok(dashes.length > 0);
+  assert.ok(dashes.some((dash) => Math.abs(dash.rotation.y) > 0.01));
+  assert.ok(Math.abs(roadHeading(100, 1, 3)) < 1);
 });
 
 test('afterburner grows with speed and destroys enemies behind the player', () => {

@@ -567,6 +567,14 @@ export function roadCenter(distance: number, bend = 1, level = 1): number {
   );
 }
 
+export function roadHeading(distance: number, bend = 1, level = 1): number {
+  return -Math.atan(
+    (roadCenter(distance + 1, bend, level) -
+      roadCenter(distance - 1, bend, level)) /
+      2,
+  );
+}
+
 export function roadWidth(distance: number): number {
   let width =
     CONFIG.roadWidth +

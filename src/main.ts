@@ -193,6 +193,34 @@ if (view) {
   let previousHazard = '';
   let offered = false;
   let submittedScore: number | undefined;
+  let previousMenu = false;
+
+  function positionMenu(): void {
+    if (
+      !overlay ||
+      !logo ||
+      !play ||
+      !progress ||
+      overlay.hidden ||
+      logo.hidden
+    )
+      return;
+    const logoBottom = logo.getBoundingClientRect().bottom;
+    let infoTop = progress.getBoundingClientRect().top;
+    if (title && !title.hidden)
+      infoTop = Math.min(infoTop, title.getBoundingClientRect().top);
+    if (summary && !summary.hidden)
+      infoTop = Math.min(infoTop, summary.getBoundingClientRect().top);
+    const buttonHeight = play.getBoundingClientRect().height || 64;
+    const midpoint = (logoBottom + infoTop) / 2;
+    const top = Math.max(
+      logoBottom + buttonHeight / 2 + 8,
+      Math.min(midpoint, infoTop - buttonHeight / 2 - 8),
+    );
+    overlay.style.setProperty('--race-top', `${top}px`);
+  }
+  window.addEventListener('resize', positionMenu);
+  logo?.querySelector('img')?.addEventListener('load', positionMenu);
 
   function renderLeaderboard(): void {
     if (
@@ -441,6 +469,10 @@ if (view) {
       model.showGameOver;
     if (logo) logo.hidden = !menuVisible;
     if (game) game.dataset.menu = String(menuVisible);
+    if (menuVisible !== previousMenu) {
+      previousMenu = menuVisible;
+      if (menuVisible) requestAnimationFrame(positionMenu);
+    }
     if (touchPanel) touchPanel.hidden = model.status !== 'playing';
     if (gameView.environment !== model.environment)
       gameView.setEnvironment(model.environment);

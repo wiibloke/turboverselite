@@ -34,6 +34,7 @@ import {
   splitProfile,
   junctionAt,
   roadCenter,
+  roadHeading,
   roadWidth,
   type Environment,
   type Jump,
@@ -1192,9 +1193,11 @@ export class Road {
       if (!segment) continue;
       const world = segment.center;
       const center = roadCenter(world, bend, level);
+      const heading = roadHeading(world, bend, level);
       strip.mesh.position.set(center, 0, distance - world);
       strip.mesh.scale.x = roadWidth(world);
-      strip.mesh.scale.z = segment.depth;
+      strip.mesh.scale.z = segment.depth / Math.cos(heading);
+      strip.mesh.rotation.y = heading;
     }
     for (const [index, strip] of this.verges.entries()) {
       const side = index % 2 === 0 ? -1 : 1;
@@ -1204,15 +1207,17 @@ export class Road {
         !!segment && splitProfile(distance - z, level, 1).blend < 0.45;
       if (!segment) continue;
       const world = segment.center;
+      const heading = roadHeading(world, bend, level);
       strip.mesh.position.set(
         roadCenter(world, bend, level) + side * (roadWidth(world) / 2 + 1.1),
         -0.02,
         distance - world,
       );
       strip.mesh.scale.x = 2.2;
-      strip.mesh.scale.z = segment.depth;
+      strip.mesh.scale.z = segment.depth / Math.cos(heading);
+      strip.mesh.rotation.y = heading;
       const junction = junctionAt(world);
-      strip.mesh.visible = junction?.side !== side;
+      strip.mesh.visible = strip.mesh.visible && junction?.side !== side;
     }
     for (const [index, strip] of this.edges.entries()) {
       const side = index % 2 === 0 ? -1 : 1;
@@ -1222,15 +1227,17 @@ export class Road {
         !!segment && splitProfile(distance - z, level, 1).blend < 0.45;
       if (!segment) continue;
       const world = segment.center;
+      const heading = roadHeading(world, bend, level);
       strip.mesh.position.set(
         roadCenter(world, bend, level) + side * (roadWidth(world) / 2 - 0.17),
         0.08,
         distance - world,
       );
       strip.mesh.scale.x = 0.16;
-      strip.mesh.scale.z = segment.depth;
+      strip.mesh.scale.z = segment.depth / Math.cos(heading);
+      strip.mesh.rotation.y = heading;
       const junction = junctionAt(world);
-      strip.mesh.visible = junction?.side !== side;
+      strip.mesh.visible = strip.mesh.visible && junction?.side !== side;
     }
     for (const [index, strip] of this.dashes.entries()) {
       const lane = (index % 3) - 1;
@@ -1240,13 +1247,15 @@ export class Road {
         !!segment && splitProfile(distance - z, level, 1).blend < 0.45;
       if (!segment) continue;
       const world = segment.center;
+      const heading = roadHeading(world, bend, level);
       strip.mesh.position.set(
         roadCenter(world, bend, level) + (lane * roadWidth(world)) / 4,
         0.08,
         distance - world,
       );
       strip.mesh.scale.x = 0.13;
-      strip.mesh.scale.z = segment.depth;
+      strip.mesh.scale.z = segment.depth / Math.cos(heading);
+      strip.mesh.rotation.y = heading;
     }
     for (const item of this.scenery) {
       const z = ((item.z + distance) % 180) - 150;

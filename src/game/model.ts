@@ -214,7 +214,10 @@ export class GameModel {
 
   get levelJumps(): Jump[] {
     const world = this.distance - CONFIG.playerZ;
-    const speed = Math.max(15, this.speed * this.speedMultiplier);
+    const speed = Math.max(
+      10,
+      this.speed * this.speedMultiplier * CONFIG.worldPace,
+    );
     return this.levelConfig.jumps.map((jump, index) => ({
       id: index + 1,
       at:
@@ -231,7 +234,10 @@ export class GameModel {
 
   get levelPatches(): RoadPatch[] {
     const world = this.distance - CONFIG.playerZ;
-    const speed = Math.max(15, this.speed * this.speedMultiplier);
+    const speed = Math.max(
+      10,
+      this.speed * this.speedMultiplier * CONFIG.worldPace,
+    );
     const patches: RoadPatch[] = [
       ...this.levelConfig.gravel.map((time, index) => ({
         id: index + 1,
@@ -267,7 +273,10 @@ export class GameModel {
   }
 
   private landingLength(surface: LandingSurface): number {
-    const speed = Math.max(15, this.speed * this.speedMultiplier);
+    const speed = Math.max(
+      10,
+      this.speed * this.speedMultiplier * CONFIG.worldPace,
+    );
     return clamp(
       speed * LANDING_SURFACES[surface].speed * CONFIG.landingTargetDuration,
       CONFIG.landingMinLength,
@@ -482,7 +491,12 @@ export class GameModel {
     const surface = this.landing?.surface;
     const surfaceFactor = surface ? LANDING_SURFACES[surface].speed : 1;
     const travel =
-      this.speed * this.speedMultiplier * dt * timeScale * surfaceFactor;
+      this.speed *
+      this.speedMultiplier *
+      dt *
+      timeScale *
+      surfaceFactor *
+      CONFIG.worldPace;
     const previousDistance = this.distance;
     this.distance += travel;
     if (controls.brake) this.accelerationTime = 0;
@@ -581,7 +595,7 @@ export class GameModel {
       const previousZ = enemy.z;
       if (enemy.fromBehind)
         enemy.speed = this.speed * this.speedMultiplier + CONFIG.enemyRearSpeed;
-      enemy.z += travel - enemy.speed * dt * timeScale;
+      enemy.z += travel - enemy.speed * dt * timeScale * CONFIG.worldPace;
       enemy.timer -= dt;
       enemy.fireTimer -= dt;
       enemy.flash = Math.max(0, enemy.flash - dt);
@@ -649,8 +663,8 @@ export class GameModel {
     for (const bullet of this.bullets) {
       if (!bullet.active) continue;
       const previousZ = bullet.z;
-      bullet.z -= CONFIG.projectileSpeed * dt;
-      bullet.x += bullet.vx * dt;
+      bullet.z -= CONFIG.projectileSpeed * CONFIG.worldPace * dt;
+      bullet.x += bullet.vx * CONFIG.worldPace * dt;
       if (bullet.z < -85) bullet.active = false;
       for (const enemy of this.enemies) {
         if (
@@ -746,9 +760,11 @@ export class GameModel {
     bullet.active = true;
     bullet.x = enemy.x;
     bullet.z = enemy.z + direction * 1.8;
-    bullet.vz = direction * CONFIG.enemyProjectileSpeed;
+    bullet.vz = direction * CONFIG.enemyProjectileSpeed * CONFIG.worldPace;
     bullet.vx = clamp(
-      ((this.playerX - enemy.x) / distance) * CONFIG.enemyProjectileSpeed,
+      ((this.playerX - enemy.x) / distance) *
+        CONFIG.enemyProjectileSpeed *
+        CONFIG.worldPace,
       -9,
       9,
     );

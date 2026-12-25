@@ -64,6 +64,8 @@
   pickups available before jumps. Tree contact shadows render immediately and
   the real shadow frustum is expanded; canvas and procedural surface resolution
   are doubled.
+- Overall world, enemy and projectile pacing is reduced by 35%, with steering
+  kept responsive and pickup spacing adjusted to preserve progression.
 
 ## Verification
 
@@ -77,7 +79,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 40 tests pass.
+  validation and recoverable landing surfaces. All 41 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

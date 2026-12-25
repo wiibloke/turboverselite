@@ -63,6 +63,8 @@ and portrait mobile-sized screens; controls remain keyboard-based.
   immediate contact shadows; rendering is doubled for sharper visuals.
 - Hold accelerate for a rear afterburner that grows with speed and destroys
   cars in its flame for 10 points.
+- Overall road, enemy and projectile pacing is slowed by 35%, while steering
+  remains responsive and pickup spacing preserves progression.
 - The optional TOP 10 leaderboard stores only three initials and scores in a
   browser cookie. It asks for consent first; no name, email, tracking, or
   other personal details are stored. Removing cookies or denying consent

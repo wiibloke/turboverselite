@@ -33,7 +33,7 @@ test('starts, scrolls and steers across the road', () => {
   const game = new GameModel(() => 0.5);
   game.start();
   advance(game, 0.6, { ...emptyControls(), right: true });
-  assert.ok(game.distance > 10);
+  assert.ok(game.distance > 8);
   assert.ok(game.playerX > 3);
   advance(game, 0.9, { ...emptyControls(), left: true });
   assert.ok(game.playerX < -2);
@@ -153,6 +153,7 @@ test('shield blocks collision damage for exactly ten seconds', () => {
   enemy.active = true;
   enemy.x = 0;
   enemy.z = CONFIG.playerZ;
+  game.playerX = 0;
   game.collisionCooldown = 0;
   game.step(1 / 60, emptyControls());
   assert.ok(game.damage >= 1 && game.damage <= 10);
@@ -275,7 +276,7 @@ test('sustained acceleration earns points faster and braking earns them slower',
   boosted.step(0.05, { ...emptyControls(), accelerate: true });
   assert.ok(
     boosted.distancePoints >
-      CONFIG.maxSpeed * 0.05 * CONFIG.distanceScore * 1.8,
+      CONFIG.maxSpeed * 0.05 * CONFIG.distanceScore * CONFIG.worldPace * 1.8,
   );
 });
 
@@ -889,4 +890,16 @@ test('successful jumps land on a short surface patch and show the matching icon'
   assert.equal(game.jump, undefined);
   assert.equal(game.landing?.surface, 'water');
   assert.equal(getHazard(game)?.kind, 'water');
+});
+
+test('world pacing is slower while steering remains responsive', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  advance(game, 1);
+  assert.ok(
+    Math.abs(game.distance - CONFIG.baseSpeed * CONFIG.worldPace) < 0.01,
+  );
+  assert.equal(CONFIG.steerSpeed, 11);
 });

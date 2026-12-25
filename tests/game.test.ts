@@ -980,7 +980,71 @@ test('the visible road follows the preview turns in both directions', () => {
       (strip) => Math.abs(strip.position.x - roadCenter(reference, 1, 1)) > 20,
     ),
   );
-  assert.ok(strips.some((strip) => Math.abs(strip.rotation.y) > 0.3));
+  assert.ok(
+    strips.some((strip) => {
+      if (!(strip instanceof Mesh)) return false;
+      const positions = strip.geometry.getAttribute('position');
+      const last = positions.count - 2;
+      return (
+        Math.abs(
+          Math.atan2(
+            positions.getX(last) - positions.getX(0),
+            positions.getZ(0) - positions.getZ(last),
+          ),
+        ) > 0.3
+      );
+    }),
+  );
+});
+
+test('road ribbons share exact corner boundaries and smooth tangents', () => {
+  for (const level of [1, 3, 7, 10]) {
+    for (const fraction of [0, 0.24, 0.51, 0.78]) {
+      const world = RACE_DISTANCE * fraction;
+      const before = trackFrame(world + 35, world - 0.01, level, RACE_DISTANCE);
+      const after = trackFrame(world + 35, world + 0.01, level, RACE_DISTANCE);
+      assert.ok(Math.abs(before.x - after.x) < 0.1);
+      assert.ok(Math.abs(before.heading - after.heading) < 0.01);
+    }
+  }
+  const road = new Road();
+  road.update(RACE_DISTANCE * 0.24 + CONFIG.playerZ, [], 1, [], 0, [], 1);
+  const strips = road.group.children.filter(
+    (child) => child.name === 'road-strip' && child.visible,
+  );
+  for (let i = 1; i < strips.length; i++) {
+    const previous = strips[i - 1];
+    const current = strips[i];
+    if (!(previous instanceof Mesh) || !(current instanceof Mesh)) continue;
+    const a = previous.geometry.getAttribute('position');
+    const b = current.geometry.getAttribute('position');
+    const end = a.count - 2;
+    assert.ok(
+      Math.abs(
+        previous.position.x + a.getX(0) - current.position.x - b.getX(end),
+      ) < 0.001,
+    );
+    assert.ok(Math.abs(a.getZ(0) - b.getZ(end)) < 0.001);
+  }
+  for (const name of ['road-edge', 'road-verge']) {
+    const items = road.group.children.filter(
+      (child) => child.name === name && child.visible,
+    );
+    for (let i = 2; i < items.length; i++) {
+      const previous = items[i - 2];
+      const current = items[i];
+      if (!(previous instanceof Mesh) || !(current instanceof Mesh)) continue;
+      const a = previous.geometry.getAttribute('position');
+      const b = current.geometry.getAttribute('position');
+      const end = a.count - 2;
+      assert.ok(
+        Math.abs(
+          previous.position.x + a.getX(0) - current.position.x - b.getX(end),
+        ) < 0.001,
+      );
+      assert.ok(Math.abs(a.getZ(0) - b.getZ(end)) < 0.001);
+    }
+  }
 });
 
 test('afterburner grows with speed and destroys enemies behind the player', () => {
@@ -1162,6 +1226,7 @@ test('graphics quality caps mobile resolution and shadows while retaining deskto
     shadowSize: 2048,
     reflectionIntensity: 0.5,
   });
+  assert.equal(renderQuality(1280, 1, false).pixelRatio, 1.25);
 });
 
 test('roadside obstacles damage the player and 100 percent triggers a dramatic explosion', () => {

@@ -87,6 +87,8 @@
 - Road geometry, lane markings, split branches and trackside objects are
   projected from the selected preview's two-dimensional route, so visible
   corners follow the preview instead of only shifting the car sideways.
+- Road surfaces and edge lines use continuous ribbons with shared boundaries;
+  track tangents are smoothed across corners to prevent visual jumps.
 - Opponents keep their own speed; player acceleration/braking changes passing.
 - Scheduled powerups are speed (lightning bolt) and fire (bullet fan), with
   glowing borders; enemy ammo remains separate loot.
@@ -141,7 +143,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 63 tests pass.
+  validation and recoverable landing surfaces. All 64 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

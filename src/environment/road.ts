@@ -68,6 +68,50 @@ function ribbon(segments = 20): BufferGeometry {
   return geometry;
 }
 
+function updateRoadRibbon(
+  mesh: Mesh,
+  start: number,
+  end: number,
+  reference: number,
+  bend: number,
+  level: number,
+  origin: number,
+  offset: (world: number) => number,
+  width: (world: number) => number,
+  y: number,
+): void {
+  const geometry = mesh.geometry;
+  const positions = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  const segments = positions.count / 2 - 1;
+  for (let i = 0; i <= segments; i++) {
+    const world = start + (i / segments) * (end - start);
+    const point = roadPoint(world, reference, bend, level);
+    const center = offset(world);
+    const half = width(world) / 2;
+    const cosine = Math.cos(point.heading);
+    const sine = Math.sin(point.heading);
+    positions.setXYZ(
+      i * 2,
+      point.x - origin + (center - half) * cosine,
+      y,
+      point.z - (center - half) * sine,
+    );
+    positions.setXYZ(
+      i * 2 + 1,
+      point.x - origin + (center + half) * cosine,
+      y,
+      point.z - (center + half) * sine,
+    );
+    uv.setXY(i * 2, 0, world / 110);
+    uv.setXY(i * 2 + 1, 1, world / 110);
+  }
+  positions.needsUpdate = true;
+  uv.needsUpdate = true;
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+}
+
 function updateRibbon(
   mesh: Mesh,
   at: number,
@@ -122,6 +166,7 @@ function updateSplitRibbon(
   reference = at,
 ): void {
   const positions = mesh.geometry.getAttribute('position');
+  const uv = mesh.geometry.getAttribute('uv');
   const segments = positions.count / 2 - 1;
   const origin = roadPoint(at, reference, bend, level);
   for (let i = 0; i <= segments; i++) {
@@ -143,8 +188,11 @@ function updateSplitRibbon(
       track.height + y,
       point.z - (center + width / 2) * sine,
     );
+    uv.setXY(i * 2, 0, world / 110);
+    uv.setXY(i * 2 + 1, 1, world / 110);
   }
   positions.needsUpdate = true;
+  uv.needsUpdate = true;
   mesh.geometry.computeVertexNormals();
   mesh.geometry.computeBoundingSphere();
 }
@@ -313,8 +361,8 @@ export class Road {
     color: 0xdce8e8,
     roughness: 1,
   });
-  private readonly river = new Mesh(ribbon(), this.riverMaterial);
-  private readonly beach = new Mesh(ribbon(), this.beachMaterial);
+  private readonly river = new Mesh(ribbon(80), this.riverMaterial);
+  private readonly beach = new Mesh(ribbon(80), this.beachMaterial);
   private readonly crossings: Mesh[] = [];
   private readonly obstacles: {
     group: Group;
@@ -585,7 +633,7 @@ export class Road {
     this.ground.receiveShadow = true;
     this.group.add(this.ground);
     for (const side of [-1, 1]) {
-      const mesh = new Mesh(ribbon(), this.edgeGlowMaterial);
+      const mesh = new Mesh(ribbon(120), this.edgeGlowMaterial);
       mesh.frustumCulled = false;
       mesh.name = 'road-edge-glow';
       this.group.add(mesh);
@@ -593,36 +641,43 @@ export class Road {
     }
     for (let i = 0; i < 50; i++) {
       const z = -160 + i * 4.4;
-      const strip = this.add(this.asphalt, 0.06, 4.4);
-      strip.geometry = this.box.clone();
-      const uv = strip.geometry.getAttribute('uv');
-      for (let vertex = 0; vertex < uv.count; vertex++)
-        uv.setY(vertex, (uv.getY(vertex) + i) / 50);
-      uv.needsUpdate = true;
+      const strip = new Mesh(ribbon(4), this.asphalt);
+      strip.receiveShadow = true;
+      strip.frustumCulled = false;
+      this.group.add(strip);
       strip.name = 'road-strip';
       this.strips.push({ mesh: strip, z });
       for (const side of [-1, 1]) {
+        const verge = new Mesh(ribbon(4), this.verge);
+        verge.receiveShadow = true;
+        verge.frustumCulled = false;
+        verge.name = 'road-verge';
+        this.group.add(verge);
         this.verges.push({
-          mesh: this.add(this.verge, 0.08, 4.4),
+          mesh: verge,
           z: z + side * 0.001,
         });
+        const edge = new Mesh(ribbon(4), this.white);
+        edge.frustumCulled = false;
+        edge.name = 'road-edge';
+        this.group.add(edge);
         this.edges.push({
-          mesh: this.add(this.white, 0.09, 4.4),
+          mesh: edge,
           z: z + side * 0.001,
         });
       }
     }
     for (let i = 0; i < 6; i++) {
       const group = new Group();
-      const road = new Mesh(ribbon(40), this.splitAsphalt);
+      const road = new Mesh(ribbon(100), this.splitAsphalt);
       road.frustumCulled = false;
       const edges = [0, 1].map(() => {
-        const edge = new Mesh(ribbon(40), this.white);
+        const edge = new Mesh(ribbon(100), this.white);
         edge.frustumCulled = false;
         return edge;
       });
       const lanes = [0, 1, 2].map(() => {
-        const lane = new Mesh(ribbon(40), this.lane);
+        const lane = new Mesh(ribbon(100), this.lane);
         lane.frustumCulled = false;
         return lane;
       });
@@ -937,8 +992,8 @@ export class Road {
     obstacles: readonly RoadObstacle[] = [],
     level = 1,
   ): void {
-    this.asphaltMap.offset.y = distance / 110;
-    this.sciFiMap.offset.y = distance / 110;
+    this.asphaltMap.offset.y = 0;
+    this.sciFiMap.offset.y = 0;
     this.groundMap.offset.y = distance / 15;
     this.waterMap.offset.x = distance / 180;
     this.waterMap.offset.y = distance / 140;
@@ -1242,10 +1297,20 @@ export class Road {
       if (!segment) continue;
       const world = segment.center;
       const location = point(world);
-      strip.mesh.position.set(location.x, 0, location.z);
-      strip.mesh.scale.x = roadWidth(world);
-      strip.mesh.scale.z = segment.depth;
-      strip.mesh.rotation.y = location.heading;
+      strip.mesh.position.set(location.x, 0, 0);
+      strip.mesh.rotation.y = 0;
+      updateRoadRibbon(
+        strip.mesh,
+        world - segment.depth / 2,
+        world + segment.depth / 2,
+        playerWorld,
+        bend,
+        level,
+        location.x,
+        () => 0,
+        roadWidth,
+        0,
+      );
     }
     for (const [index, strip] of this.verges.entries()) {
       const side = index % 2 === 0 ? -1 : 1;
@@ -1256,10 +1321,20 @@ export class Road {
       if (!segment) continue;
       const world = segment.center;
       const location = point(world, side * (roadWidth(world) / 2 + 1.1));
-      strip.mesh.position.set(location.x, -0.02, location.z);
-      strip.mesh.scale.x = 2.2;
-      strip.mesh.scale.z = segment.depth;
-      strip.mesh.rotation.y = location.heading;
+      strip.mesh.position.set(location.x, 0, 0);
+      strip.mesh.rotation.y = 0;
+      updateRoadRibbon(
+        strip.mesh,
+        world - segment.depth / 2,
+        world + segment.depth / 2,
+        playerWorld,
+        bend,
+        level,
+        location.x,
+        (at) => side * (roadWidth(at) / 2 + 1.1),
+        () => 2.2,
+        -0.02,
+      );
       const junction = junctionAt(world);
       strip.mesh.visible = strip.mesh.visible && junction?.side !== side;
     }
@@ -1272,10 +1347,20 @@ export class Road {
       if (!segment) continue;
       const world = segment.center;
       const location = point(world, side * (roadWidth(world) / 2 - 0.17));
-      strip.mesh.position.set(location.x, 0.08, location.z);
-      strip.mesh.scale.x = 0.16;
-      strip.mesh.scale.z = segment.depth;
-      strip.mesh.rotation.y = location.heading;
+      strip.mesh.position.set(location.x, 0, 0);
+      strip.mesh.rotation.y = 0;
+      updateRoadRibbon(
+        strip.mesh,
+        world - segment.depth / 2,
+        world + segment.depth / 2,
+        playerWorld,
+        bend,
+        level,
+        location.x,
+        (at) => side * (roadWidth(at) / 2 - 0.17),
+        () => 0.16,
+        0.08,
+      );
       const junction = junctionAt(world);
       strip.mesh.visible = strip.mesh.visible && junction?.side !== side;
     }

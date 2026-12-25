@@ -191,12 +191,12 @@ function trackSamples(level: number): {
     const next = points[(i + 1) % points.length]!;
     const entry = pointAt(current, previous, 0.18);
     const exit = pointAt(current, next, 0.18);
-    for (let step = i === 0 ? 0 : 1; step <= 8; step++)
-      sampled.push(quadratic(entry, current, exit, step / 8));
+    for (let step = i === 0 ? 0 : 1; step <= 24; step++)
+      sampled.push(quadratic(entry, current, exit, step / 24));
     const nextPoint = points[(i + 1) % points.length]!;
     const nextEntry = pointAt(nextPoint, current, 0.18);
-    for (let step = 1; step <= 4; step++)
-      sampled.push(pointAt(exit, nextEntry, step / 4));
+    for (let step = 1; step <= 8; step++)
+      sampled.push(pointAt(exit, nextEntry, step / 8));
   }
   const first = sampled[0]!;
   const last = sampled[sampled.length - 1]!;
@@ -217,29 +217,47 @@ function trackSamples(level: number): {
   return result;
 }
 
-function trackSample(
+function trackPosition(
   distance: number,
   level: number,
   totalDistance: number,
-): { point: Point; tangent: Point; scale: number } {
+): Point {
   const track = trackSamples(level);
   const progress =
     (((distance % totalDistance) + totalDistance) % totalDistance) /
     totalDistance;
   const target = progress * track.total;
-  let index = 1;
-  while (index < track.lengths.length - 1 && track.lengths[index]! < target)
-    index++;
+  let low = 1;
+  let high = track.lengths.length - 1;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (track.lengths[mid]! < target) low = mid + 1;
+    else high = mid;
+  }
+  const index = low;
   const start = track.lengths[index - 1]!;
   const end = track.lengths[index]!;
   const t = (target - start) / Math.max(0.0001, end - start);
   const a = track.points[index - 1]!;
   const b = track.points[index]!;
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+
+function trackSample(
+  distance: number,
+  level: number,
+  totalDistance: number,
+): { point: Point; tangent: Point; scale: number } {
+  const point = trackPosition(distance, level, totalDistance);
+  const before = trackPosition(distance - 2, level, totalDistance);
+  const after = trackPosition(distance + 2, level, totalDistance);
+  const dx = after[0] - before[0];
+  const dy = after[1] - before[1];
+  const length = Math.hypot(dx, dy) || 1;
   return {
-    point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
-    tangent: [(b[0] - a[0]) / length, (b[1] - a[1]) / length],
-    scale: totalDistance / track.total,
+    point,
+    tangent: [dx / length, dy / length],
+    scale: totalDistance / trackSamples(level).total,
   };
 }
 

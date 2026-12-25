@@ -5,6 +5,7 @@ import {
   JUMPS,
   LEVELS,
   WIDE_ZONES,
+  pickupSchedule,
   junctionAt,
   playerBoundary,
   roadWidth,
@@ -360,43 +361,14 @@ test('bridge jumps require their speed threshold and failures land in a recovera
   assert.equal(faster.jump?.id, 1);
 });
 
-test('speed pickups are plentiful before every bridge and junctions widen only their branch side', () => {
-  const game = new GameModel(() => 0.5);
-  game.start();
-  game.enemyTimer = Infinity;
-  game.speedMultiplier = 4;
-  game.speed = CONFIG.maxSpeed;
-  const speeds: number[] = [];
-  for (
-    let distance = CONFIG.pickupDistance;
-    distance < 3600;
-    distance += CONFIG.pickupDistance
-  ) {
-    game.distance = distance;
-    game.step(1 / 60, { ...emptyControls(), accelerate: true });
-    const pickup = game.pickups.find((item) => item.active);
-    assert.ok(pickup);
-    if (pickup.kind === 'speed') speeds.push(distance);
-    for (const item of game.pickups) item.active = false;
-  }
+test('pickup schedules are sparse but provide enough speed before each level jump', () => {
+  const easy = pickupSchedule(LEVELS[0]!);
+  const hard = pickupSchedule(LEVELS[3]!);
+  assert.equal(easy.length, 5);
+  assert.equal(hard.length, 11);
+  assert.equal(hard.filter((item) => item.kind === 'speed').length, 8);
   assert.ok(
-    speeds.filter((distance) => distance < JUMPS[0]!.at - 72).length >= 4,
-  );
-  assert.ok(
-    speeds.filter((distance) => distance < JUMPS[0]!.at - 72).length >= 8,
-  );
-  assert.ok(
-    speeds.filter((distance) => distance < JUMPS[1]!.at - 72).length >= 12,
-  );
-  assert.ok(
-    speeds.filter(
-      (distance) => distance > JUMPS[0]!.at && distance < JUMPS[1]!.at - 72,
-    ).length >= 4,
-  );
-  assert.ok(
-    speeds.filter(
-      (distance) => distance > JUMPS[1]!.at && distance < JUMPS[2]!.at - 72,
-    ).length >= 4,
+    hard.filter((item) => item.kind === 'speed' && item.time < 26).length >= 6,
   );
   assert.equal(junctionAt(650)?.side, -1);
   assert.ok(playerBoundary(650, -1) > playerBoundary(650, 1));
@@ -850,8 +822,9 @@ test('leaderboard is cookie-only, opt-in, validated and limited to ten', () => {
   assert.equal(board.allow(), true);
   assert.equal(writes, 1);
   assert.equal(board.save('ab', 100), false);
-  assert.equal(board.save('abc', 100), true);
+  assert.equal(board.save('abc', 100, 1700000000000), true);
   assert.equal(board.entries[0]?.initials, 'ABC');
+  assert.equal(board.entries[0]?.achievedAt, 1700000000000);
   for (let i = 0; i < 12; i++) board.save('XYZ', 200 + i);
   assert.equal(board.entries.length, 10);
   assert.equal(board.entries[0]?.score, 211);
@@ -902,4 +875,32 @@ test('world pacing is slower while steering remains responsive', () => {
     Math.abs(game.distance - CONFIG.baseSpeed * CONFIG.worldPace) < 0.01,
   );
   assert.equal(CONFIG.steerSpeed, 11);
+});
+
+test('destroyed enemies drop obvious ammo that grants a temporary fire boost', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  const enemy = game.enemies[0];
+  assert.ok(enemy);
+  enemy.active = true;
+  enemy.x = 0;
+  enemy.z = 6;
+  enemy.speed = 20;
+  enemy.target = 0;
+  enemy.timer = Infinity;
+  game.step(1 / 60, { ...emptyControls(), shoot: true });
+  game.step(1 / 60, emptyControls());
+  const ammo = game.pickups.find(
+    (pickup) => pickup.active && pickup.kind === 'ammo',
+  );
+  assert.ok(ammo);
+  assert.ok(game.events.includes('ammo-drop'));
+  ammo.z = CONFIG.playerZ;
+  ammo.x = 0;
+  game.playerX = 0;
+  game.step(1 / 60, emptyControls());
+  assert.equal(game.fireMultiplier, 2);
+  assert.ok(game.bonusScore >= CONFIG.enemyScore + CONFIG.pickupScore);
 });

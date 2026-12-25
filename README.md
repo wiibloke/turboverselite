@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173/> and press **PLAY**. Vite binds to localhost; if
+Open <http://127.0.0.1:5173/> and press **RACE**. Vite binds to localhost; if
 the port is occupied, use `npm run dev -- --port 5174`. Keep the terminal open
 while playing and press Ctrl+C to stop the server.
 
@@ -65,10 +65,12 @@ and portrait mobile-sized screens; controls remain keyboard-based.
   cars in its flame for 10 points.
 - Overall road, enemy and projectile pacing is slowed by 35%, while steering
   remains responsive and pickup spacing preserves progression.
-- The optional TOP 10 leaderboard stores only three initials and scores in a
+- The optional TOP 10 leaderboard stores only three initials, scores, and date/time in a
   browser cookie. It asks for consent first; no name, email, tracking, or
   other personal details are stored. Removing cookies or denying consent
   removes access to the leaderboard.
+- Destroyed enemies drop bright AMMO crates with a beacon and full-word
+  labels; collecting one grants a temporary fire boost and points.
 - The game uses original procedural geometry and synthesized Web Audio
   effects; no external artwork, soundtrack, AI, cloud, or paid API is used.
 

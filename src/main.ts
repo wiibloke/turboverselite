@@ -23,9 +23,12 @@ const overlay = document.querySelector<HTMLElement>('#overlay');
 const title = document.querySelector<HTMLElement>('#overlay-title');
 const summary = document.querySelector<HTMLElement>('#overlay-summary');
 const damage = document.querySelector('#damage');
+const damageMeter = document.querySelector<HTMLElement>('#damage-meter');
 const score = document.querySelector('#score');
 const speed = document.querySelector('#speed');
+const speedMeter = document.querySelector<HTMLElement>('#speed-meter');
 const fire = document.querySelector('#fire');
+const fireMeter = document.querySelector<HTMLElement>('#fire-meter');
 const shield = document.querySelector<HTMLElement>('#shield');
 const shieldTime = document.querySelector('#shield-time');
 const hazard = document.querySelector<HTMLElement>('#hazard');
@@ -34,6 +37,9 @@ const level = document.querySelector('#level');
 const progress = document.querySelector('#progress');
 const leaderboardButton = document.querySelector<HTMLButtonElement>(
   '#leaderboard-button',
+);
+const overlayLeaderboard = document.querySelector<HTMLButtonElement>(
+  '#overlay-leaderboard',
 );
 const leaderboardPanel =
   document.querySelector<HTMLElement>('#leaderboard-panel');
@@ -50,6 +56,15 @@ const leaderboardDeny =
   document.querySelector<HTMLButtonElement>('#leaderboard-deny');
 const leaderboardClear =
   document.querySelector<HTMLButtonElement>('#leaderboard-clear');
+const leaderboardClearWarning = document.querySelector<HTMLElement>(
+  '#leaderboard-clear-warning',
+);
+const leaderboardConfirmClear = document.querySelector<HTMLButtonElement>(
+  '#leaderboard-confirm-clear',
+);
+const leaderboardCancelClear = document.querySelector<HTMLButtonElement>(
+  '#leaderboard-cancel-clear',
+);
 const leaderboardForm =
   document.querySelector<HTMLFormElement>('#leaderboard-form');
 const leaderboardInitials = document.querySelector<HTMLInputElement>(
@@ -121,10 +136,22 @@ if (view) {
       const score = document.createElement('span');
       score.textContent = String(entry.score).padStart(6, '0');
       row.append(score);
+      const date = document.createElement('small');
+      date.textContent =
+        entry.achievedAt === undefined
+          ? '—'
+          : new Date(entry.achievedAt).toLocaleString(undefined, {
+              dateStyle: 'short',
+              timeStyle: 'short',
+            });
+      if (entry.achievedAt !== undefined)
+        date.title = new Date(entry.achievedAt).toISOString();
+      row.append(date);
       leaderboardList.append(row);
     }
     leaderboardConsent.hidden = leaderboard.consent === 'allowed';
     leaderboardClear.hidden = leaderboard.consent !== 'allowed';
+    if (leaderboardClearWarning) leaderboardClearWarning.hidden = true;
     const eligible =
       (model.showGameOver ||
         (model.status === 'complete' && model.level === LEVELS.length)) &&
@@ -136,7 +163,12 @@ if (view) {
     leaderboardMessage.textContent =
       leaderboard.message ||
       (leaderboard.consent === 'allowed' && !eligible
-        ? 'Finish a run to submit a qualifying score.'
+        ? model.showGameOver ||
+          (model.status === 'complete' && model.level === LEVELS.length)
+          ? submittedScore === model.score
+            ? 'This score is already saved.'
+            : 'This score is outside the top 10; no initials needed.'
+          : 'Finish a run to submit a qualifying score.'
         : '');
   }
 
@@ -148,6 +180,7 @@ if (view) {
   }
 
   leaderboardButton?.addEventListener('click', openLeaderboard);
+  overlayLeaderboard?.addEventListener('click', openLeaderboard);
   leaderboardClose?.addEventListener('click', () => {
     if (leaderboardPanel) leaderboardPanel.hidden = true;
   });
@@ -160,6 +193,12 @@ if (view) {
     renderLeaderboard();
   });
   leaderboardClear?.addEventListener('click', () => {
+    if (leaderboardClearWarning) leaderboardClearWarning.hidden = false;
+  });
+  leaderboardCancelClear?.addEventListener('click', () => {
+    if (leaderboardClearWarning) leaderboardClearWarning.hidden = true;
+  });
+  leaderboardConfirmClear?.addEventListener('click', () => {
     leaderboard.deny();
     renderLeaderboard();
   });
@@ -219,16 +258,42 @@ if (view) {
     if (gameView.environment !== model.environment)
       gameView.setEnvironment(model.environment);
     gameView.update(model, wallDt);
-    for (const event of model.events) audio.play(event);
+    for (const event of model.events) {
+      if (event === 'ammo-drop')
+        notifications.push({
+          key: `ammo:${now}`,
+          kind: 'ammo',
+          icon: 'M4 7h18v14H4Z M8 7V3h10v4 M4 12h18',
+          label: 'AMMO DROPPED',
+        });
+    }
     model.events = [];
     audio.update(
       model.speed * model.speedMultiplier,
       model.status === 'playing',
     );
     if (damage) damage.textContent = `${model.damage}%`;
+    if (damageMeter) {
+      damageMeter.style.setProperty('--meter', `${model.damage}%`);
+      damageMeter.setAttribute('aria-valuenow', String(model.damage));
+    }
     if (score) score.textContent = String(model.score).padStart(6, '0');
     if (speed) speed.textContent = `×${model.speedMultiplier}`;
+    if (speedMeter) {
+      speedMeter.style.setProperty(
+        '--meter',
+        `${(model.speedMultiplier / CONFIG.maxSpeedMultiplier) * 100}%`,
+      );
+      speedMeter.setAttribute('aria-valuenow', String(model.speedMultiplier));
+    }
     if (fire) fire.textContent = `×${model.fireMultiplier}`;
+    if (fireMeter) {
+      fireMeter.style.setProperty(
+        '--meter',
+        `${(model.fireMultiplier / 8) * 100}%`,
+      );
+      fireMeter.setAttribute('aria-valuenow', String(model.fireMultiplier));
+    }
     if (level) level.textContent = `LEVEL ${model.level}/${LEVELS.length}`;
     const changed = model.fireMultiplier !== previousFire;
     const collected = model.fireCollected !== previousCollected;
@@ -308,7 +373,7 @@ if (view) {
     }
     status!.textContent =
       model.status === 'ready'
-        ? 'PRESS PLAY • 90 SECONDS • ARROWS / QAOP • SPACE TO FIRE'
+        ? 'PRESS RACE • 90 SECONDS • ARROWS / QAOP • SPACE TO FIRE'
         : model.status === 'playing'
           ? `${keyboard.layout === 'arrows' ? '← → STEER • ↑ GAS • ↓ BRAKE' : 'A / O STEER • Q GAS • P BRAKE'} • SPACE FIRE • ${Math.floor(Math.ceil(CONFIG.duration - model.elapsed) / 60)}:${String(Math.ceil(CONFIG.duration - model.elapsed) % 60).padStart(2, '0')}`
           : model.status === 'complete' && model.level < LEVELS.length

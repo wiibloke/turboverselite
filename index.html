@@ -37,11 +37,45 @@
         </h1>
         <div id="hud" aria-label="Game information">
           <div class="hud-stats">
-            <span>DAMAGE <b id="damage">0%</b></span
-            ><span>SCORE <b id="score">000000</b></span>
-            <span>SPEED <b id="speed">×1</b></span
-            ><span>FIRE <b id="fire">×1</b></span
-            ><span id="shield" hidden>SHIELD <b id="shield-time">10s</b></span>
+            <span
+              id="damage-meter"
+              class="hud-meter damage-meter"
+              role="meter"
+              aria-label="Damage"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              ><i class="meter-fill"></i
+              ><span class="meter-label"
+                >DAMAGE <b id="damage">0%</b></span
+              ></span
+            >
+            <span class="hud-score">SCORE <b id="score">000000</b></span>
+            <span
+              id="speed-meter"
+              class="hud-meter speed-meter"
+              role="meter"
+              aria-label="Speed multiplier"
+              aria-valuemin="1"
+              aria-valuemax="4"
+              aria-valuenow="1"
+              ><i class="meter-fill"></i
+              ><span class="meter-label">SPEED <b id="speed">×1</b></span></span
+            >
+            <span
+              id="fire-meter"
+              class="hud-meter fire-meter"
+              role="meter"
+              aria-label="Firepower multiplier"
+              aria-valuemin="1"
+              aria-valuemax="8"
+              aria-valuenow="1"
+              ><i class="meter-fill"></i
+              ><span class="meter-label">FIRE <b id="fire">×1</b></span></span
+            >
+            <span id="shield" class="hud-score" hidden
+              >SHIELD <b id="shield-time">10s</b></span
+            >
           </div>
           <div class="hud-tools">
             <button id="layout" type="button" aria-pressed="false">
@@ -67,7 +101,51 @@
             <h2 id="overlay-title">READY TO RACE?</h2>
             <p id="progress">LEVEL 1/10 • OPEN ROAD</p>
             <p id="overlay-summary">90 seconds. Ten levels. Make it count.</p>
-            <button id="play" type="button">PLAY</button>
+            <div class="overlay-actions">
+              <button id="play" type="button">
+                <svg viewBox="0 0 180 64" aria-hidden="true">
+                  <defs>
+                    <pattern
+                      id="race-checker"
+                      width="16"
+                      height="16"
+                      patternUnits="userSpaceOnUse"
+                    >
+                      <rect width="16" height="16" fill="#fff" />
+                      <path d="M0 0h8v8H0zm8 8h8v8H8z" fill="#111827" />
+                    </pattern>
+                  </defs>
+                  <rect
+                    x="4"
+                    y="6"
+                    width="172"
+                    height="52"
+                    rx="12"
+                    fill="url(#race-checker)"
+                    stroke="#101b32"
+                    stroke-width="4"
+                  />
+                  <text
+                    x="90"
+                    y="40"
+                    text-anchor="middle"
+                    fill="#fff"
+                    stroke="#101b32"
+                    stroke-width="3"
+                    paint-order="stroke"
+                    font-size="26"
+                    font-weight="900"
+                    font-family="system-ui, sans-serif"
+                  >
+                    RACE
+                  </text>
+                </svg>
+                <span class="sr-only">RACE</span>
+              </button>
+              <button id="overlay-leaderboard" type="button">
+                LEADERBOARD
+              </button>
+            </div>
           </div>
         </section>
         <section id="leaderboard-panel" aria-label="Top 10 leaderboard" hidden>
@@ -83,13 +161,13 @@
             <ol id="leaderboard-list"></ol>
             <div id="leaderboard-consent">
               <p>
-                Optional leaderboard cookie only. It stores three initials and
-                scores on this browser. No name, email, tracking, or other
-                personal details are stored.
+                Optional leaderboard cookie only. It stores three initials,
+                scores, and the date/time on this browser. No name, email,
+                tracking, or other personal details are stored.
               </p>
               <p>
-                Removing cookies or choosing No removes access to this
-                leaderboard.
+                Removing cookies or choosing No deletes the current leaderboard
+                from this browser.
               </p>
               <button id="leaderboard-allow" type="button">ALLOW COOKIE</button>
               <button id="leaderboard-deny" type="button">NO THANKS</button>
@@ -109,6 +187,18 @@
             <button id="leaderboard-clear" type="button" hidden>
               REMOVE COOKIE
             </button>
+            <div id="leaderboard-clear-warning" hidden>
+              <p>
+                Removing this cookie will delete the current leaderboard from
+                this browser. Continue?
+              </p>
+              <button id="leaderboard-confirm-clear" type="button">
+                DELETE LEADERBOARD
+              </button>
+              <button id="leaderboard-cancel-clear" type="button">
+                CANCEL
+              </button>
+            </div>
             <p id="leaderboard-message" role="status"></p>
           </div>
         </section>

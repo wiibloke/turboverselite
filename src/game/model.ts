@@ -5,6 +5,7 @@ import {
   LANDING_SURFACES,
   WIDE_ZONES,
   landingSurface,
+  pickupSchedule,
   junctionAt,
   playerBoundary,
   roadCenter,
@@ -115,9 +116,10 @@ export class GameModel {
   rearWarning = 0;
   fireCooldown = 0;
   enemyTimer = 0.7;
-  pickupNext: number = CONFIG.pickupDistance;
+  pickupNext: number = 0;
   spawnIndex = 0;
   pickupIndex = 0;
+  enemyKills = 0;
   offRoad = false;
   respawnTimer = 0;
   crashes = 0;
@@ -173,7 +175,7 @@ export class GameModel {
     vx: 0,
     vz: 0,
   }));
-  pickups: Pickup[] = Array.from({ length: 8 }, () => ({
+  pickups: Pickup[] = Array.from({ length: 16 }, () => ({
     active: false,
     kind: 'speed',
     x: 0,
@@ -416,9 +418,10 @@ export class GameModel {
     this.rearWarning = 0;
     this.fireCooldown = 0;
     this.enemyTimer = 0.7;
-    this.pickupNext = CONFIG.pickupDistance;
+    this.pickupNext = pickupSchedule(this.levelConfig)[0]?.time ?? Infinity;
     this.spawnIndex = 0;
     this.pickupIndex = 0;
+    this.enemyKills = 0;
     this.offRoad = false;
     this.respawnTimer = 0;
     this.crashes = 0;
@@ -585,9 +588,11 @@ export class GameModel {
       this.enemyTimer =
         CONFIG.enemySpawn / this.levelConfig.enemyFactor + this.random() * 0.6;
     }
-    if (this.distance >= this.pickupNext) {
-      this.spawnPickup();
-      this.pickupNext += CONFIG.pickupDistance;
+    if (this.pickupNext !== Infinity && this.elapsed >= this.pickupNext) {
+      const schedule = pickupSchedule(this.levelConfig);
+      const item = schedule[this.pickupIndex];
+      if (item) this.spawnPickup(item.kind);
+      this.pickupNext = schedule[this.pickupIndex]?.time ?? Infinity;
     }
     this.spawnBonuses();
     for (const enemy of this.enemies) {
@@ -628,10 +633,7 @@ export class GameModel {
           CONFIG.playerZ + this.afterburnerLength + 1.5 &&
         Math.max(previousZ, enemy.z) >= CONFIG.playerZ + 1.2
       ) {
-        enemy.active = false;
-        this.bonusScore += CONFIG.enemyScore;
-        this.burst(enemy.x, enemy.z, 'enemy', 0xffa437);
-        this.events.push('enemy');
+        this.destroyEnemy(enemy);
       }
       if (
         enemy.active &&
@@ -675,10 +677,7 @@ export class GameModel {
           previousZ >= enemy.z - CONFIG.enemyLength / 2 - 0.5
         ) {
           bullet.active = false;
-          enemy.active = false;
-          this.bonusScore += CONFIG.enemyScore;
-          this.burst(enemy.x, enemy.z, 'enemy', 0xffa437);
-          this.events.push('enemy');
+          this.destroyEnemy(enemy);
         }
       }
     }
@@ -693,7 +692,10 @@ export class GameModel {
         pickup.z >= CONFIG.playerZ - 2.3
       ) {
         pickup.active = false;
-        if (pickup.kind === 'fire' && !pickup.encountered) {
+        if (
+          (pickup.kind === 'fire' || pickup.kind === 'ammo') &&
+          !pickup.encountered
+        ) {
           this.fireEncountered++;
           pickup.encountered = true;
         }
@@ -789,7 +791,7 @@ export class GameModel {
     }
   }
 
-  private spawnPickup(): void {
+  private spawnPickup(kind?: PickupKind): void {
     const pickup = this.pickups.find((item) => !item.active);
     if (!pickup) return;
     const kinds: PickupKind[] = [
@@ -804,17 +806,34 @@ export class GameModel {
     ];
     pickup.active = true;
     pickup.encountered = false;
-    pickup.kind = kinds[this.pickupIndex % kinds.length] ?? 'fire';
+    pickup.kind = kind ?? kinds[this.pickupIndex % kinds.length] ?? 'fire';
     pickup.x =
       pickup.kind === 'speed'
         ? ([-2, 2, -2, 2][Math.floor(this.pickupIndex / 2) % 4] ?? 0)
         : ([-5, -2, 2, 5][this.pickupIndex % 4] ?? 0);
-    pickup.z = -64;
+    pickup.z = -48;
     this.pickupIndex++;
   }
 
+  private destroyEnemy(enemy: Enemy): void {
+    enemy.active = false;
+    this.enemyKills++;
+    this.bonusScore += CONFIG.enemyScore;
+    this.burst(enemy.x, enemy.z, 'enemy', 0xffa437);
+    this.events.push('enemy');
+    if (this.enemyKills !== 1 && this.enemyKills % 3 !== 0) return;
+    const pickup = this.pickups.find((item) => !item.active);
+    if (!pickup) return;
+    pickup.active = true;
+    pickup.kind = 'ammo';
+    pickup.x = enemy.x;
+    pickup.z = enemy.z;
+    pickup.encountered = false;
+    this.events.push('ammo-drop');
+  }
+
   private spawnBonuses(): void {
-    for (const zone of WIDE_ZONES) {
+    for (const zone of WIDE_ZONES.slice(0, 2)) {
       if (this.bonusSpawned.has(zone.at) || this.distance < zone.at - 64)
         continue;
       if (this.distance > zone.at + 20) continue;
@@ -981,7 +1000,7 @@ export class GameModel {
         CONFIG.maxSpeedMultiplier,
         this.speedMultiplier + CONFIG.speedStep,
       );
-    if (kind === 'fire') {
+    if (kind === 'fire' || kind === 'ammo') {
       this.fireCollected++;
       this.fireTracked = true;
       this.fireBoosts.push(CONFIG.fireBoostDuration);
@@ -994,11 +1013,13 @@ export class GameModel {
     const color =
       kind === 'speed'
         ? 0xffd54a
-        : kind === 'fire'
-          ? 0xff638d
-          : kind === 'bonus'
-            ? 0xffad36
-            : 0x59dfff;
+        : kind === 'ammo'
+          ? 0xffb84d
+          : kind === 'fire'
+            ? 0xff638d
+            : kind === 'bonus'
+              ? 0xffad36
+              : 0x59dfff;
     this.burst(this.playerX, CONFIG.playerZ, 'pickup', color);
     this.events.push('pickup');
   }

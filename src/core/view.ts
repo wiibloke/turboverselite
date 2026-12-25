@@ -37,6 +37,7 @@ export class GameView {
   private playerFalling = false;
 
   constructor(private readonly viewport: HTMLElement) {
+    this.player.group.visible = false;
     this.scene.background = new Color(0x173a51);
     this.scene.fog = new Fog(0x173a51, 65, 130);
     this.scene.add(
@@ -145,7 +146,7 @@ export class GameView {
       CONFIG.playerZ - (falling ? progress * 4 : 0),
     );
     this.player.group.visible =
-      (model.status !== 'over' || falling) &&
+      (model.status === 'playing' || falling) &&
       (model.respawnTimer <= 0 ||
         model.respawnTimer < CONFIG.respawnDuration / 2);
     this.player.group.scale.setScalar(falling ? 1 - progress * 0.55 : 1);

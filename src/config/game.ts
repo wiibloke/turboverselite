@@ -264,11 +264,42 @@ export const WIDE_ZONES = [
 export type Environment = 'real' | 'sci-fi';
 export type Layout = 'arrows' | 'qaop';
 export type GameStatus = 'ready' | 'playing' | 'over' | 'complete';
-export type PickupKind = 'speed' | 'fire' | 'shield' | 'bonus';
+export type PickupKind = 'speed' | 'fire' | 'shield' | 'bonus' | 'ammo';
+
+export function pickupSchedule(
+  level: LevelDefinition,
+): { time: number; kind: PickupKind }[] {
+  const schedule: { time: number; kind: PickupKind }[] = [];
+  const required = Math.max(1, ...level.jumps.map((jump) => jump.required));
+  const needed =
+    required <= 1 ? 0 : Math.ceil((required - 1) / CONFIG.speedStep);
+  const count = level.id <= 2 ? 2 : needed + 2;
+  const firstJump = level.jumps[0]?.time ?? 90;
+  if (level.id <= 2) {
+    schedule.push({ time: 8, kind: 'speed' }, { time: 24, kind: 'speed' });
+  } else {
+    const spacing = Math.min(4, Math.max(1.5, (firstJump - 5) / (count - 1)));
+    const start = Math.max(1, firstJump - 5 - (count - 1) * spacing);
+    for (let i = 0; i < count; i++)
+      schedule.push({ time: start + i * spacing, kind: 'speed' });
+  }
+  for (const [time, kind] of [
+    [14, 'fire'],
+    [42, 'shield'],
+    [55, 'fire'],
+  ] as const) {
+    let slot = time;
+    while (schedule.some((item) => Math.abs(item.time - slot) < 1.5))
+      slot += 1.5;
+    schedule.push({ time: slot, kind });
+  }
+  return schedule.sort((a, b) => a.time - b.time);
+}
 export type GameEvent =
   | 'shoot'
   | 'enemy-shoot'
   | 'enemy'
+  | 'ammo-drop'
   | 'pickup'
   | 'collision'
   | 'crash'

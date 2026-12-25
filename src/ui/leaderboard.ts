@@ -1,6 +1,7 @@
 export interface LeaderboardEntry {
   initials: string;
   score: number;
+  achievedAt?: number;
 }
 
 export interface CookieStore {
@@ -51,7 +52,19 @@ export function parseLeaderboard(
         entry.score > 999999999
       )
         return undefined;
-      entries.push({ initials, score: entry.score });
+      const achievedAt =
+        'achievedAt' in entry &&
+        typeof entry.achievedAt === 'number' &&
+        Number.isFinite(entry.achievedAt) &&
+        entry.achievedAt >= 0 &&
+        entry.achievedAt <= 8640000000000000
+          ? entry.achievedAt
+          : undefined;
+      entries.push(
+        achievedAt === undefined
+          ? { initials, score: entry.score }
+          : { initials, score: entry.score, achievedAt },
+      );
     }
     return entries.sort((a, b) => b.score - a.score).slice(0, 10);
   } catch {
@@ -75,6 +88,7 @@ export function addLeaderboardEntry(
   entries: LeaderboardEntry[],
   initials: string,
   score: number,
+  achievedAt = Date.now(),
 ): LeaderboardEntry[] {
   const normalized = normalizeInitials(initials);
   if (!normalized || !qualifies(entries, score)) return entries;
@@ -84,7 +98,7 @@ export function addLeaderboardEntry(
     )
   )
     return entries;
-  return [...entries, { initials: normalized, score }]
+  return [...entries, { initials: normalized, score, achievedAt }]
     .sort((a, b) => b.score - a.score)
     .slice(0, 10);
 }
@@ -124,7 +138,7 @@ export class Leaderboard {
       }
       this.consent = 'allowed';
       this.message =
-        'Leaderboard cookie enabled. Only initials and scores are stored.';
+        'Leaderboard cookie enabled. Only initials, scores, and date/time are stored.';
       return true;
     } catch {
       this.message = 'Cookie access is unavailable in this browser.';
@@ -146,7 +160,7 @@ export class Leaderboard {
       : 'Leaderboard disabled. No cookie is stored.';
   }
 
-  save(initials: string, score: number): boolean {
+  save(initials: string, score: number, achievedAt = Date.now()): boolean {
     if (this.consent !== 'allowed') {
       this.message = 'Allow the leaderboard cookie before saving a score.';
       return false;
@@ -159,7 +173,12 @@ export class Leaderboard {
       this.message = 'This score is outside the current top 10.';
       return false;
     }
-    const entries = addLeaderboardEntry(this.entries, initials, score);
+    const entries = addLeaderboardEntry(
+      this.entries,
+      initials,
+      score,
+      achievedAt,
+    );
     try {
       if (!this.cookies.write(serializeLeaderboard(entries))) {
         this.message = 'Cookies are blocked. The score was not saved.';

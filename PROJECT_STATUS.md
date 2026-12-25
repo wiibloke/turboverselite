@@ -22,13 +22,13 @@
 - The TURBO VERSE LITE title stays centered in the gameplay area below the
   score line and above the start/level menu, with stacked TURBO/VERSE words,
   a bottom-right LITE stamp, and warm metallic/real plus neon sci-fi halves.
-  The logo is enlarged again with a stronger sci-fi glow; start/level text
-  sits above the car so it does not clip over the vehicle.
+  The logo is enlarged again with a stronger sci-fi glow; the start/level
+  menu sits at the bottom and the car stays hidden until gameplay starts.
 - Difficulty update: sharper drifting bends, short traversable junctions,
   denser enemy traffic, off-road grip loss and in-place recovery with halved
   power, and three bridge jumps with speed thresholds and crash effects.
 - Sustained acceleration raises the distance-score rate; braking reduces it.
-  Speed pickups are scheduled by distance, with at least four before each jump.
+  Speed pickups are scheduled by elapsed time, with enough before each jump.
 - Junctions now select real or sci-fi by the lane driven, with signed straight
   and branch routes. Wide sections offer 150-point outer-lane bonuses before
   narrow sections; jumps are longer and require held acceleration as well as
@@ -57,6 +57,17 @@
 - The optional TOP 10 leaderboard stores only three initials and scores in a
   cookie after explicit consent; denial/removal clears access, and no other
   personal details are stored.
+- The leaderboard includes date/time, asks for initials only for qualifying
+  scores, and has a button below Race plus a deletion confirmation.
+- Normal pickups follow sparse per-level schedules; enemy ammo drops are
+  limited, and only the engine sound plays during gameplay.
+- Damage, speed and fire are full-height colored HUD meters; the Race button
+  is a rounded black-and-white checkerboard flag with transparent text backing.
+- Leaderboard entries include date/time, and initials are requested only for
+  qualifying top-10 scores. The menu has a Leaderboard button below Race,
+  and cookie removal requires confirmation.
+- Road pickup labels are larger and spelled out; destroyed enemies drop bright
+  AMMO crates with beacons and temporary fire boosts.
 - The logo is hidden during gameplay and shown on start/level screens.
 - The TURBO word has subtle left-trailing flames; the start/level menu moves
   up responsively so it stays clear of the car.
@@ -79,7 +90,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 41 tests pass.
+  validation and recoverable landing surfaces. All 42 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

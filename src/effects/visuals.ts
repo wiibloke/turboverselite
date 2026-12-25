@@ -26,27 +26,30 @@ const pickupColors: Record<PickupKind, number> = {
   fire: 0xff638d,
   shield: 0x59dfff,
   bonus: 0xffad36,
+  ammo: 0xffb84d,
 };
 const pickupLabels: Record<PickupKind, string> = {
-  speed: 'S',
-  fire: 'F',
-  shield: '+',
-  bonus: 'B',
+  speed: 'SPEED',
+  fire: 'FIRE',
+  shield: 'SHIELD',
+  bonus: 'BONUS',
+  ammo: 'AMMO',
 };
 
 function icon(kind: PickupKind): CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = 256;
+  canvas.height = 128;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Cannot create pickup artwork.');
   context.fillStyle = '#ffffff';
   context.strokeStyle = '#101b32';
-  context.lineWidth = 8;
-  context.font = 'bold 88px sans-serif';
+  context.lineWidth = 6;
+  context.font = 'bold 34px sans-serif';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.strokeText(pickupLabels[kind], 64, 68);
-  context.fillText(pickupLabels[kind], 64, 68);
+  context.strokeText(pickupLabels[kind], 128, 68);
+  context.fillText(pickupLabels[kind], 128, 68);
   return new CanvasTexture(canvas);
 }
 
@@ -63,6 +66,8 @@ export class VisualEffects {
     gem: Mesh;
     label: Mesh;
     halo: Mesh;
+    crate: Group;
+    beacon: Mesh;
   }[] = [];
   private readonly sparks: Mesh[] = [];
   private readonly smoke: Mesh[] = [];
@@ -93,6 +98,7 @@ export class VisualEffects {
     fire: new MeshBasicMaterial({ color: pickupColors.fire }),
     shield: new MeshBasicMaterial({ color: pickupColors.shield }),
     bonus: new MeshBasicMaterial({ color: pickupColors.bonus }),
+    ammo: new MeshBasicMaterial({ color: pickupColors.ammo }),
   };
   private readonly labels: Record<PickupKind, MeshBasicMaterial> = {
     speed: new MeshBasicMaterial({
@@ -112,6 +118,11 @@ export class VisualEffects {
     }),
     bonus: new MeshBasicMaterial({
       map: icon('bonus'),
+      transparent: true,
+      depthWrite: false,
+    }),
+    ammo: new MeshBasicMaterial({
+      map: icon('ammo'),
       transparent: true,
       depthWrite: false,
     }),
@@ -140,7 +151,17 @@ export class VisualEffects {
   private readonly haloGeometry = new TorusGeometry(1.13, 0.025, 6, 24);
   private readonly smokeGeometry = new SphereGeometry(0.6, 8, 6);
   private readonly gemGeometry = new OctahedronGeometry(0.65);
-  private readonly labelGeometry = new PlaneGeometry(1.2, 1.2);
+  private readonly labelGeometry = new PlaneGeometry(2.4, 1.2);
+  private readonly ammoCrateGeometry = new BoxGeometry(1.3, 0.5, 1.3);
+  private readonly ammoStripeGeometry = new BoxGeometry(0.16, 0.52, 1.32);
+  private readonly ammoBeaconGeometry = new ConeGeometry(0.18, 2.4, 8);
+  private readonly ammoDark = new MeshBasicMaterial({ color: 0x263047 });
+  private readonly ammoBeaconMaterial = new MeshBasicMaterial({
+    color: 0xffc34d,
+    transparent: true,
+    opacity: 0.35,
+    depthWrite: false,
+  });
   private readonly bubbleGeometry = new RingGeometry(1, 1.07, 48);
   private readonly confettiGeometry = new BoxGeometry(0.16, 0.08, 0.3);
   private readonly shield = new Mesh(
@@ -238,7 +259,7 @@ export class VisualEffects {
       this.group.add(muzzle);
       this.enemyMuzzles.push(muzzle);
     }
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 16; i++) {
       const group = new Group();
       const ring = new Mesh(this.ringGeometry, this.pickupMaterials.fire);
       ring.rotation.x = -Math.PI / 2;
@@ -250,10 +271,20 @@ export class VisualEffects {
       const halo = new Mesh(this.haloGeometry, this.pickupMaterials.fire);
       halo.rotation.x = -Math.PI / 2;
       halo.position.y = 0.1;
-      group.add(ring, gem, label, halo);
+      const crate = new Group();
+      const box = new Mesh(this.ammoCrateGeometry, this.pickupMaterials.ammo);
+      box.position.y = 0.45;
+      const stripe = new Mesh(this.ammoStripeGeometry, this.ammoDark);
+      stripe.position.y = 0.46;
+      crate.add(box, stripe);
+      crate.visible = false;
+      const beacon = new Mesh(this.ammoBeaconGeometry, this.ammoBeaconMaterial);
+      beacon.position.y = 1.7;
+      beacon.visible = false;
+      group.add(ring, gem, label, halo, crate, beacon);
       group.visible = false;
       this.group.add(group);
-      this.pickups.push({ group, ring, gem, label, halo });
+      this.pickups.push({ group, ring, gem, label, halo, crate, beacon });
       const bubble = new Mesh(
         this.bubbleGeometry,
         new MeshBasicMaterial({
@@ -443,6 +474,11 @@ export class VisualEffects {
         visual.gem.material = this.pickupMaterials[pickup.kind];
         visual.label.material = this.labels[pickup.kind];
         visual.halo.material = this.pickupMaterials[pickup.kind];
+        visual.ring.visible = pickup.kind !== 'ammo';
+        visual.gem.visible = pickup.kind !== 'ammo';
+        visual.crate.visible = pickup.kind === 'ammo';
+        visual.beacon.visible = pickup.kind === 'ammo';
+        visual.label.position.y = pickup.kind === 'ammo' ? 1.8 : 1.4;
         visual.ring.rotation.z = model.elapsed;
         visual.gem.rotation.y = model.elapsed * 2;
       }

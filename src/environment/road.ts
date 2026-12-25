@@ -1,16 +1,58 @@
 import {
   BoxGeometry,
+  CanvasTexture,
   ConeGeometry,
+  DoubleSide,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
 } from 'three';
-import { roadCenter, roadWidth, type Environment } from '../config/game.ts';
+import {
+  JUMPS,
+  JUNCTIONS,
+  junctionAt,
+  jumpAt,
+  roadCenter,
+  roadWidth,
+  type Environment,
+} from '../config/game.ts';
 
 interface Strip {
   mesh: Mesh;
   z: number;
+}
+
+function sign(text: string, color: number): Mesh {
+  let map: CanvasTexture | undefined;
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 80;
+    const context = canvas.getContext('2d');
+    if (context) {
+      context.fillStyle = '#101b32';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.strokeStyle = `#${color.toString(16).padStart(6, '0')}`;
+      context.lineWidth = 6;
+      context.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
+      context.fillStyle = '#ffffff';
+      context.font = 'bold 34px sans-serif';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(text, canvas.width / 2, canvas.height / 2);
+      map = new CanvasTexture(canvas);
+    }
+  }
+  const material = new MeshBasicMaterial({
+    color: map ? 0xffffff : color,
+    map: map ?? null,
+    side: DoubleSide,
+  });
+  const mesh = new Mesh(new PlaneGeometry(4.2, 1.3), material);
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
 }
 
 export class Road {
@@ -56,6 +98,26 @@ export class Road {
   });
   private readonly box = new BoxGeometry(1, 1, 1);
   private readonly cone = new ConeGeometry(1, 1, 5);
+  private readonly junctions: { group: Group; at: number; side: number }[] = [];
+  private readonly jumps: {
+    group: Group;
+    at: number;
+    required: number;
+    length: number;
+  }[] = [];
+  private readonly gapMaterial = new MeshStandardMaterial({
+    color: 0x081424,
+    roughness: 0.2,
+    emissive: 0x08192c,
+  });
+  private readonly jumpMaterial = new MeshStandardMaterial({
+    color: 0xffd54a,
+    emissive: 0x9b470c,
+  });
+  private readonly hardJumpMaterial = new MeshStandardMaterial({
+    color: 0xff684e,
+    emissive: 0x9b281f,
+  });
 
   constructor() {
     this.ground = new Mesh(new PlaneGeometry(180, 180), this.groundMaterial);
@@ -65,7 +127,9 @@ export class Road {
     this.group.add(this.ground);
     for (let i = 0; i < 50; i++) {
       const z = -80 + i * 2.2;
-      this.strips.push({ mesh: this.add(this.asphalt, 0.06, 2.24), z });
+      const strip = this.add(this.asphalt, 0.06, 2.24);
+      strip.name = 'road-strip';
+      this.strips.push({ mesh: strip, z });
       for (const side of [-1, 1]) {
         this.verges.push({
           mesh: this.add(this.verge, 0.08, 2.24),
@@ -187,6 +251,89 @@ export class Road {
         side: i % 2 ? -1 : 1,
       });
     }
+    for (const junction of JUNCTIONS) {
+      const group = new Group();
+      group.name = `road-junction-${junction.at}`;
+      const branchWorld = junction.branch === 'sci-fi';
+      const branchColor = branchWorld ? 0x59dfff : 0xffd54a;
+      const mainColor = junction.main === 'sci-fi' ? 0x59dfff : 0xffd54a;
+      const branchMaterial = new MeshStandardMaterial({
+        color: branchWorld ? 0x142441 : 0x303c53,
+        emissive: branchWorld ? 0x0b274b : 0,
+        roughness: branchWorld ? 0.3 : 0.95,
+      });
+      const branch = new Mesh(this.box, branchMaterial);
+      branch.scale.set(6, 0.08, 22);
+      branch.position.x = junction.side * 3;
+      branch.receiveShadow = true;
+      group.add(branch);
+      for (const side of [-1, 1]) {
+        const edge = new Mesh(
+          this.box,
+          new MeshStandardMaterial({
+            color: branchColor,
+            emissive: branchColor,
+            emissiveIntensity: 0.3,
+          }),
+        );
+        edge.scale.set(5.8, 0.1, 0.18);
+        edge.position.set(junction.side * 3, 0.1, side * 10.5);
+        group.add(edge);
+      }
+      const junctionMaterial = new MeshStandardMaterial({
+        color: branchColor,
+        emissive: branchColor,
+        emissiveIntensity: 0.35,
+      });
+      const marker = new Mesh(this.box, junctionMaterial);
+      marker.scale.set(0.35, 2, 0.35);
+      marker.position.set(junction.side * 5, 1, -7);
+      group.add(marker);
+      const arrow = new Mesh(this.cone, junctionMaterial);
+      arrow.rotation.z = (-junction.side * Math.PI) / 2;
+      arrow.scale.set(0.8, 1.2, 0.3);
+      arrow.position.set(junction.side * 5, 2.4, -7);
+      group.add(arrow);
+      const branchLabel = sign(junction.branch.toUpperCase(), branchColor);
+      branchLabel.name = 'junction-branch-label';
+      branchLabel.position.set(junction.side * 4.5, 2.8, -8);
+      const mainLabel = sign(junction.main.toUpperCase(), mainColor);
+      mainLabel.name = 'junction-main-label';
+      mainLabel.position.set(-junction.side * 2, 2.8, -8);
+      group.add(branchLabel, mainLabel);
+      this.group.add(group);
+      this.junctions.push({ group, ...junction });
+    }
+    for (const jump of JUMPS) {
+      const group = new Group();
+      group.name = `bridge-jump-${jump.id}`;
+      const gap = new Mesh(this.box, this.gapMaterial);
+      gap.scale.set(18, 0.08, jump.length);
+      gap.position.y = 0.02;
+      group.add(gap);
+      const material =
+        jump.required === 3 ? this.jumpMaterial : this.hardJumpMaterial;
+      for (const side of [-1, 1]) {
+        const rail = new Mesh(this.box, material);
+        rail.scale.set(0.2, 0.18, jump.length);
+        rail.position.set(side * 6.5, 0.13, 0);
+        group.add(rail);
+        const ramp = new Mesh(this.box, material);
+        ramp.scale.set(3, 0.18, 0.6);
+        ramp.position.set(side * 3.5, 0.15, -jump.length / 2 - 1);
+        ramp.rotation.y = side * 0.45;
+        group.add(ramp);
+      }
+      for (let i = 0; i < 3; i++) {
+        const warning = new Mesh(this.cone, material);
+        warning.scale.set(0.5, 0.8, 0.3);
+        warning.rotation.x = Math.PI / 2;
+        warning.position.set((i - 1) * 2, 0.18, -jump.length / 2 - 2);
+        group.add(warning);
+      }
+      this.group.add(group);
+      this.jumps.push({ group, ...jump });
+    }
   }
 
   setEnvironment(environment: Environment): void {
@@ -199,6 +346,8 @@ export class Road {
     this.lane.color.setHex(sciFi ? 0x9668ff : 0xf2e9c0);
     this.white.emissive.setHex(sciFi ? 0x168db8 : 0);
     this.lane.emissive.setHex(sciFi ? 0x5e30bd : 0);
+    this.gapMaterial.color.setHex(sciFi ? 0x070e2b : 0x081424);
+    this.gapMaterial.emissive.setHex(sciFi ? 0x092d62 : 0x08192c);
     for (const item of this.scenery) {
       item.natural.visible = !sciFi;
       item.neon.visible = sciFi;
@@ -208,9 +357,11 @@ export class Road {
 
   update(distance: number): void {
     for (const strip of this.strips) {
-      const center = roadCenter(distance - strip.z);
+      const world = distance - strip.z;
+      const center = roadCenter(world);
       strip.mesh.position.set(center, 0, strip.z);
-      strip.mesh.scale.x = roadWidth(distance - strip.z);
+      strip.mesh.scale.x = roadWidth(world);
+      strip.mesh.visible = !jumpAt(world);
     }
     for (const [index, strip] of this.verges.entries()) {
       const side = index % 2 === 0 ? -1 : 1;
@@ -222,6 +373,8 @@ export class Road {
         z,
       );
       strip.mesh.scale.x = 2.2;
+      const junction = junctionAt(world);
+      strip.mesh.visible = !jumpAt(world) && junction?.side !== side;
     }
     for (const [index, strip] of this.edges.entries()) {
       const side = index % 2 === 0 ? -1 : 1;
@@ -233,6 +386,8 @@ export class Road {
         z,
       );
       strip.mesh.scale.x = 0.16;
+      const junction = junctionAt(world);
+      strip.mesh.visible = !jumpAt(world) && junction?.side !== side;
     }
     for (const [index, strip] of this.dashes.entries()) {
       const side = index % 2 === 0 ? -1 : 1;
@@ -244,6 +399,7 @@ export class Road {
         z,
       );
       strip.mesh.scale.x = 0.13;
+      strip.mesh.visible = !jumpAt(world);
     }
     for (const item of this.scenery) {
       const z = ((item.z + distance) % 105) - 78;
@@ -263,6 +419,20 @@ export class Road {
         0.07,
         z,
       );
+    }
+    for (const item of this.junctions) {
+      const z = distance - item.at;
+      item.group.visible = z > -85 && z < 35;
+      item.group.position.set(
+        roadCenter(item.at) + item.side * (roadWidth(item.at) / 2),
+        0.02,
+        z,
+      );
+    }
+    for (const item of this.jumps) {
+      const z = distance - item.at - item.length / 2;
+      item.group.visible = z > -85 && z < 35;
+      item.group.position.set(roadCenter(item.at + item.length / 2), 0, z);
     }
   }
 

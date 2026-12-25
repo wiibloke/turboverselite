@@ -19,7 +19,7 @@ import { VisualEffects } from '../effects/visuals.ts';
 export class GameView {
   readonly renderer = new WebGLRenderer({ antialias: true });
   readonly scene = new Scene();
-  readonly camera = new PerspectiveCamera(43, 1, 0.1, 150);
+  readonly camera = new PerspectiveCamera(48, 1, 0.1, 150);
   readonly road = new Road();
   readonly player = createCar();
   readonly enemies = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((index) => {
@@ -69,8 +69,9 @@ export class GameView {
     this.resize();
   }
 
-  switchEnvironment(): void {
-    this.environment = this.environment === 'real' ? 'sci-fi' : 'real';
+  setEnvironment(environment: Environment): void {
+    if (environment === this.environment) return;
+    this.environment = environment;
     const sciFi = this.environment === 'sci-fi';
     this.road.setEnvironment(this.environment);
     this.scene.background = new Color(sciFi ? 0x09172e : 0x173a51);
@@ -86,12 +87,19 @@ export class GameView {
     this.camera.lookAt(roadCenter(model.distance + 18) * 0.65, 0, -12);
     this.player.group.position.set(
       model.playerX + center,
-      0.05,
+      0.05 +
+        (model.jump ? Math.sin(model.jump.progress * Math.PI) * 3.8 : 0) +
+        (model.offRoad ? Math.sin(model.elapsed * 30) * 0.12 : 0),
       CONFIG.playerZ,
     );
-    this.player.group.visible = model.status !== 'over';
+    this.player.group.visible =
+      model.status !== 'over' &&
+      (model.respawnTimer <= 0 ||
+        model.respawnTimer < CONFIG.respawnDuration / 2);
     this.player.group.rotation.y = -model.steering * 0.16;
-    this.player.group.rotation.z = -model.steering * 0.035;
+    this.player.group.rotation.z =
+      -model.steering * 0.035 +
+      (model.offRoad ? -Math.sign(model.playerX) * 0.15 : 0);
     for (const [index, enemy] of model.enemies.entries()) {
       const visual = this.enemies[index];
       if (!visual) continue;

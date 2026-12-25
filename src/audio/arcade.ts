@@ -56,6 +56,8 @@ export class ArcadeAudio {
         enemy: [120, 35, 0.3, 'sawtooth'],
         pickup: [440, 1100, 0.24, 'sine'],
         collision: [140, 48, 0.22, 'triangle'],
+        crash: [100, 20, 0.75, 'sawtooth'],
+        world: [320, 640, 0.3, 'sine'],
         over: [160, 28, 0.65, 'sawtooth'],
         complete: [520, 1250, 0.65, 'triangle'],
       };
@@ -77,6 +79,33 @@ export class ArcadeAudio {
     oscillator.stop(time + duration + 0.02);
     oscillator.onended = () => {
       oscillator.disconnect();
+      gain.disconnect();
+    };
+    if (event === 'crash') this.boom();
+  }
+
+  private boom(): void {
+    if (!this.context) return;
+    const buffer = this.context.createBuffer(
+      1,
+      this.context.sampleRate * 0.6,
+      this.context.sampleRate,
+    );
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++)
+      data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const noise = this.context.createBufferSource();
+    const filter = this.context.createBiquadFilter();
+    const gain = this.context.createGain();
+    noise.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.value = 450;
+    gain.gain.value = 0.3;
+    noise.connect(filter).connect(gain).connect(this.context.destination);
+    noise.start();
+    noise.onended = () => {
+      noise.disconnect();
+      filter.disconnect();
       gain.disconnect();
     };
   }

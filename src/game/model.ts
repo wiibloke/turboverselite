@@ -1,6 +1,15 @@
 import {
   CONFIG,
+  JUMPS,
+  JUNCTIONS,
+  WIDE_ZONES,
+  junctionAt,
+  playerBoundary,
+  roadCenter,
   roadEdge,
+  roadWidth,
+  wideZoneAt,
+  type Environment,
   type GameEvent,
   type GameStatus,
   type PickupKind,
@@ -71,15 +80,28 @@ export class GameModel {
   steering = 0;
   damage = 0;
   bonusScore = 0;
+  distancePoints = 0;
+  accelerationTime = 0;
   speedMultiplier = 1;
   fireMultiplier = 1;
   shield = 0;
   collisionCooldown = 0;
   fireCooldown = 0;
   enemyTimer = 0.7;
-  pickupTimer = 2.8;
+  pickupNext: number = CONFIG.pickupDistance;
   spawnIndex = 0;
   pickupIndex = 0;
+  offRoad = false;
+  respawnTimer = 0;
+  crashes = 0;
+  crashReason: 'road' | 'jump' | undefined;
+  jump:
+    { id: number; at: number; length: number; progress: number } | undefined;
+  environment: Environment = 'real';
+  bonusTimer = 0;
+  private readonly passedJumps = new Set<number>();
+  private readonly passedJunctions = new Set<number>();
+  private readonly bonusSpawned = new Set<number>();
   events: GameEvent[] = [];
   bursts: Burst[] = [];
   enemies: Enemy[] = Array.from({ length: 10 }, () => ({
@@ -110,7 +132,7 @@ export class GameModel {
   }
 
   get score(): number {
-    return this.bonusScore + Math.floor(this.distance * CONFIG.distanceScore);
+    return this.bonusScore + Math.floor(this.distancePoints);
   }
 
   get finishZ(): number {
@@ -125,6 +147,31 @@ export class GameModel {
       : -130;
   }
 
+  get upcomingJump(): (typeof JUMPS)[number] | undefined {
+    const world = this.distance - CONFIG.playerZ;
+    return JUMPS.find((jump) => jump.at > world && jump.at - world < 95);
+  }
+
+  get upcomingJunction(): (typeof JUNCTIONS)[number] | undefined {
+    const world = this.distance - CONFIG.playerZ;
+    return (
+      junctionAt(world) ??
+      JUNCTIONS.find(
+        (junction) => junction.at > world && junction.at - world < 90,
+      )
+    );
+  }
+
+  get roadHint(): string {
+    const world = this.distance - CONFIG.playerZ;
+    const wide = wideZoneAt(world);
+    if (wide) return `WIDE ROAD • OUTER BONUS +${CONFIG.bonusPickupScore}`;
+    const narrow = WIDE_ZONES.find(
+      (zone) => world > zone.at + 42 && world < zone.at + 100,
+    );
+    return narrow ? 'ROAD NARROWS • MOVE IN!' : '';
+  }
+
   start(): void {
     this.status = 'playing';
     this.elapsed = 0;
@@ -134,15 +181,27 @@ export class GameModel {
     this.steering = 0;
     this.damage = 0;
     this.bonusScore = 0;
+    this.distancePoints = 0;
+    this.accelerationTime = 0;
     this.speedMultiplier = 1;
     this.fireMultiplier = 1;
     this.shield = 0;
     this.collisionCooldown = 0;
     this.fireCooldown = 0;
     this.enemyTimer = 0.7;
-    this.pickupTimer = 2.8;
+    this.pickupNext = CONFIG.pickupDistance;
     this.spawnIndex = 0;
     this.pickupIndex = 0;
+    this.offRoad = false;
+    this.respawnTimer = 0;
+    this.crashes = 0;
+    this.crashReason = undefined;
+    this.jump = undefined;
+    this.environment = 'real';
+    this.bonusTimer = 0;
+    this.passedJumps.clear();
+    this.passedJunctions.clear();
+    this.bonusSpawned.clear();
     this.events = [];
     this.bursts = [];
     for (const enemy of this.enemies) enemy.active = false;
@@ -158,6 +217,16 @@ export class GameModel {
       return;
     }
     this.elapsed = Math.min(CONFIG.duration, this.elapsed + dt);
+    if (this.respawnTimer > 0) {
+      this.respawnTimer = Math.max(0, this.respawnTimer - dt);
+      this.bonusTimer = Math.max(0, this.bonusTimer - dt);
+      this.updateBursts(dt);
+      if (this.elapsed >= CONFIG.duration) {
+        this.status = 'complete';
+        this.events.push('complete');
+      }
+      return;
+    }
     const targetSpeed = controls.brake
       ? CONFIG.brakingSpeed
       : controls.accelerate
@@ -170,32 +239,61 @@ export class GameModel {
         dt,
     );
     const travel = this.speed * this.speedMultiplier * dt;
+    const previousDistance = this.distance;
     this.distance += travel;
+    if (controls.brake) this.accelerationTime = 0;
+    else if (controls.accelerate) this.accelerationTime += dt;
+    else this.accelerationTime = Math.max(0, this.accelerationTime - dt * 1.5);
+    const scoreRate = controls.brake
+      ? CONFIG.brakingScoreRate
+      : 1 +
+        Math.min(
+          CONFIG.accelerationScoreCap,
+          this.accelerationTime * CONFIG.accelerationScoreRate,
+        );
+    this.distancePoints += travel * CONFIG.distanceScore * scoreRate;
     const direction = Number(controls.right) - Number(controls.left);
     this.steering = approach(
       this.steering,
       direction,
       CONFIG.steerResponse * dt,
     );
-    const edge = roadEdge(this.distance - CONFIG.playerZ);
-    this.playerX = clamp(
-      this.playerX + this.steering * CONFIG.steerSpeed * dt,
-      -edge,
-      edge,
-    );
+    const world = this.distance - CONFIG.playerZ;
+    const previousWorld = previousDistance - CONFIG.playerZ;
+    const boundary = playerBoundary(world, this.playerX);
+    this.playerX -=
+      (roadCenter(world) - roadCenter(previousWorld)) * CONFIG.roadDrift;
+    this.offRoad = Math.abs(this.playerX) > boundary - CONFIG.offRoadMargin;
+    const steering = this.offRoad ? CONFIG.offRoadSteering : 1;
+    this.playerX += this.steering * CONFIG.steerSpeed * steering * dt;
+    if (this.offRoad && direction === 0) {
+      this.playerX += Math.sign(this.playerX) * CONFIG.offRoadDrift * dt;
+    }
+    if (Math.abs(this.playerX) > boundary + CONFIG.crashMargin) {
+      if (this.jump) {
+        this.failJump();
+        return;
+      }
+      this.crashRoad();
+      return;
+    }
+    this.checkJump(previousWorld, world, controls);
+    if (this.status !== 'playing') return;
+    this.checkJunction(previousWorld, world);
     this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     this.shield = Math.max(0, this.shield - dt);
+    this.bonusTimer = Math.max(0, this.bonusTimer - dt);
     this.enemyTimer -= dt;
-    this.pickupTimer -= dt;
     if (this.enemyTimer <= 0) {
       this.spawnEnemy();
       this.enemyTimer = CONFIG.enemySpawn + this.random() * 0.6;
     }
-    if (this.pickupTimer <= 0) {
+    if (this.distance >= this.pickupNext) {
       this.spawnPickup();
-      this.pickupTimer = CONFIG.pickupSpawn + this.random() * 1.2;
+      this.pickupNext += CONFIG.pickupDistance;
     }
+    this.spawnBonuses();
     for (const enemy of this.enemies) {
       if (!enemy.active) continue;
       const previousZ = enemy.z;
@@ -207,7 +305,7 @@ export class GameModel {
       }
       const enemyEdge = roadEdge(this.distance - enemy.z);
       enemy.target = clamp(enemy.target, -enemyEdge, enemyEdge);
-      enemy.x = approach(enemy.x, enemy.target, 2.6 * dt);
+      enemy.x = approach(enemy.x, enemy.target, CONFIG.enemyLateralSpeed * dt);
       if (enemy.z > 22) enemy.active = false;
       if (
         enemy.active &&
@@ -257,8 +355,7 @@ export class GameModel {
       }
     }
     if (controls.shoot && this.fireCooldown <= 0) this.shoot();
-    for (const burst of this.bursts) burst.age += dt;
-    this.bursts = this.bursts.filter((burst) => burst.age < 1.6);
+    this.updateBursts(dt);
     if (this.status === 'playing' && this.elapsed >= CONFIG.duration) {
       this.status = 'complete';
       this.events.push('complete');
@@ -285,12 +382,58 @@ export class GameModel {
   private spawnPickup(): void {
     const pickup = this.pickups.find((item) => !item.active);
     if (!pickup) return;
-    const kinds: PickupKind[] = ['fire', 'speed', 'shield', 'fire', 'speed'];
+    const kinds: PickupKind[] = [
+      'fire',
+      'speed',
+      'speed',
+      'shield',
+      'fire',
+      'speed',
+      'speed',
+      'shield',
+    ];
     pickup.active = true;
     pickup.kind = kinds[this.pickupIndex % kinds.length] ?? 'fire';
-    pickup.x = [-3, 0, 3][this.pickupIndex % 3] ?? 0;
+    pickup.x =
+      pickup.kind === 'speed'
+        ? ([-2.5, 0, 2.5, 0][Math.floor(this.pickupIndex / 2) % 4] ?? 0)
+        : ([-3, 0, 3][this.pickupIndex % 3] ?? 0);
     pickup.z = -64;
     this.pickupIndex++;
+  }
+
+  private spawnBonuses(): void {
+    for (const zone of WIDE_ZONES) {
+      if (this.bonusSpawned.has(zone.at) || this.distance < zone.at - 64)
+        continue;
+      if (this.distance > zone.at + 20) continue;
+      const pickup = this.pickups.find((item) => !item.active);
+      if (!pickup) continue;
+      this.bonusSpawned.add(zone.at);
+      pickup.active = true;
+      pickup.kind = 'bonus';
+      pickup.x = zone.side * (roadWidth(zone.at) / 2 - 1.2);
+      pickup.z = -64;
+    }
+  }
+
+  private checkJunction(previousWorld: number, world: number): void {
+    const junction = JUNCTIONS.find(
+      (item) =>
+        previousWorld < item.at &&
+        world >= item.at &&
+        !this.passedJunctions.has(item.at),
+    );
+    if (!junction) return;
+    this.passedJunctions.add(junction.at);
+    const branch =
+      Math.sign(this.playerX) === junction.side &&
+      Math.abs(this.playerX) >= roadWidth(world) / 2 - 0.8;
+    const environment = branch ? junction.branch : junction.main;
+    if (environment !== this.environment) {
+      this.environment = environment;
+      this.events.push('world');
+    }
   }
 
   private collide(enemy: Enemy): void {
@@ -315,15 +458,89 @@ export class GameModel {
     }
   }
 
+  private checkJump(
+    previousWorld: number,
+    world: number,
+    controls: Controls,
+  ): void {
+    if (this.jump) {
+      this.jump.progress = clamp(
+        (world - this.jump.at) / this.jump.length,
+        0,
+        1,
+      );
+      if (world >= this.jump.at + this.jump.length) this.jump = undefined;
+      else if (!controls.accelerate || controls.brake) this.failJump();
+      return;
+    }
+    const jump = JUMPS.find(
+      (item) =>
+        previousWorld < item.at &&
+        world >= item.at &&
+        !this.passedJumps.has(item.id),
+    );
+    if (!jump) return;
+    this.passedJumps.add(jump.id);
+    if (
+      this.speedMultiplier < jump.required ||
+      this.speed < CONFIG.jumpTakeoffSpeed ||
+      !controls.accelerate ||
+      controls.brake
+    ) {
+      this.failJump();
+      return;
+    }
+    this.jump = { id: jump.id, at: jump.at, length: jump.length, progress: 0 };
+  }
+
+  private failJump(): void {
+    this.crashReason = 'jump';
+    this.damage = 100;
+    this.status = 'over';
+    this.burst(this.playerX, CONFIG.playerZ, 'enemy', 0xff7439);
+    this.burst(this.playerX, CONFIG.playerZ, 'enemy', 0xffd14c);
+    this.events.push('crash', 'over');
+  }
+
+  private crashRoad(): void {
+    this.crashes++;
+    this.crashReason = 'road';
+    this.burst(this.playerX, CONFIG.playerZ, 'enemy', 0xff7439);
+    this.events.push('crash');
+    if (this.speedMultiplier > 1) this.speedMultiplier /= 2;
+    else this.speed /= 2;
+    this.fireMultiplier = Math.max(1, this.fireMultiplier / 2);
+    this.playerX = 0;
+    this.steering = 0;
+    this.accelerationTime = 0;
+    this.offRoad = false;
+    this.respawnTimer = CONFIG.respawnDuration;
+    this.collisionCooldown = 1.5;
+    this.jump = undefined;
+  }
+
+  private updateBursts(dt: number): void {
+    for (const burst of this.bursts) burst.age += dt;
+    this.bursts = this.bursts.filter((burst) => burst.age < 1.6);
+  }
+
   private collect(kind: PickupKind): void {
     if (kind === 'speed')
       this.speedMultiplier = Math.min(4, this.speedMultiplier * 2);
     if (kind === 'fire')
       this.fireMultiplier = Math.min(8, this.fireMultiplier * 2);
     if (kind === 'shield') this.shield = CONFIG.shieldDuration;
-    this.bonusScore += CONFIG.pickupScore;
+    if (kind === 'bonus') this.bonusTimer = 1.5;
+    this.bonusScore +=
+      kind === 'bonus' ? CONFIG.bonusPickupScore : CONFIG.pickupScore;
     const color =
-      kind === 'speed' ? 0xffd54a : kind === 'fire' ? 0xff638d : 0x59dfff;
+      kind === 'speed'
+        ? 0xffd54a
+        : kind === 'fire'
+          ? 0xff638d
+          : kind === 'bonus'
+            ? 0xffad36
+            : 0x59dfff;
     this.burst(this.playerX, CONFIG.playerZ, 'pickup', color);
     this.events.push('pickup');
   }

@@ -21,11 +21,12 @@
           ><span id="shield" hidden>SHIELD <b id="shield-time">10s</b></span>
         </div>
         <div id="viewport" role="img" aria-label="Top-down racing road"></div>
+        <p id="hazard" role="status" hidden></p>
         <section id="overlay" aria-label="Game menu">
           <div>
             <p>01 / ORIGINAL ARCADE COMBAT RACING</p>
             <h2 id="overlay-title">READY TO RACE?</h2>
-            <p id="overlay-summary">60 seconds. One road. Make it count.</p>
+            <p id="overlay-summary">3 minutes. One road. Make it count.</p>
             <button id="play" type="button">PLAY</button>
           </div>
         </section>
@@ -33,9 +34,9 @@
       <footer>
         <button id="layout" type="button" aria-pressed="false">
           CONTROLS: ARROWS</button
-        ><button id="environment" type="button" aria-pressed="false">
+        ><span id="environment" role="status" aria-live="polite">
           WORLD: REAL
-        </button>
+        </span>
         <p id="status" role="status">Initializing renderer...</p>
       </footer>
     </main>

@@ -11,9 +11,18 @@
 - Polish milestone: real and sci-fi worlds with lighting, scenery, road and
   palette changes; world-switch ripple; pickup bubbles; explosions; physical
   finish line; confetti capped at two seconds; original synthesized audio.
-- The race ends at 60 seconds or 100% damage. Game Over / Level Complete show
+- The race ends at three minutes or 100% damage. Game Over / Level Complete show
   the final score and restart button. No campaign, VR, or mobile-specific
   controls were added.
+- Difficulty update: sharper drifting bends, short traversable junctions,
+  denser enemy traffic, off-road grip loss and in-place recovery with halved
+  power, and three bridge jumps with speed thresholds and crash effects.
+- Sustained acceleration raises the distance-score rate; braking reduces it.
+  Speed pickups are scheduled by distance, with at least four before each jump.
+- Junctions now select real or sci-fi by the lane driven, with signed straight
+  and branch routes. Wide sections offer 150-point outer-lane bonuses before
+  narrow sections; jumps are longer and require held acceleration as well as
+  speed. The canvas uses a responsive 9:16 portrait layout.
 
 ## Verification
 
@@ -21,11 +30,17 @@
   `npm run format:check`, and `npm run build` from this directory.
 - The tests cover movement, acceleration, braking, enemy spawning, shooting and
   cooldown, enemy destruction, pickup caps and scoring, shield expiry, collision
-  damage, frame-rate independence, world switching, finish and restart. All 12
-  tests pass.
+  damage, frame-rate independence, world switching, finish and restart, plus
+  sustained scoring, off-road recovery, jump thresholds, pickup spacing and
+  physical junction/jump rendering, lane-selected worlds, premium pickups and
+  held acceleration for jumps. All 20 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
-  full race reached LEVEL COMPLETE at 60 seconds and Restart reset the HUD.
+  full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset
+  the HUD; the extended race and hazards are covered by automated tests. The
+  three-minute timer and off-road crash/recovery warning were also checked in
+  the browser. A 390×844 portrait viewport rendered at 9:16 without horizontal
+  overflow.
 - Vite emits an informational Three.js bundle-size warning; production source
   maps are enabled. npm audit reported zero vulnerabilities.
 - Chrome and Safari are installed on this Mac. Edge and Firefox were not found;

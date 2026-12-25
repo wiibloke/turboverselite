@@ -22,11 +22,13 @@ const pickupColors: Record<PickupKind, number> = {
   speed: 0xffd54a,
   fire: 0xff638d,
   shield: 0x59dfff,
+  bonus: 0xffad36,
 };
 const pickupLabels: Record<PickupKind, string> = {
   speed: 'S',
   fire: 'F',
   shield: '+',
+  bonus: 'B',
 };
 
 function icon(kind: PickupKind): CanvasTexture {
@@ -61,6 +63,7 @@ export class VisualEffects {
     speed: new MeshBasicMaterial({ color: pickupColors.speed }),
     fire: new MeshBasicMaterial({ color: pickupColors.fire }),
     shield: new MeshBasicMaterial({ color: pickupColors.shield }),
+    bonus: new MeshBasicMaterial({ color: pickupColors.bonus }),
   };
   private readonly labels: Record<PickupKind, MeshBasicMaterial> = {
     speed: new MeshBasicMaterial({
@@ -75,6 +78,11 @@ export class VisualEffects {
     }),
     shield: new MeshBasicMaterial({
       map: icon('shield'),
+      transparent: true,
+      depthWrite: false,
+    }),
+    bonus: new MeshBasicMaterial({
+      map: icon('bonus'),
       transparent: true,
       depthWrite: false,
     }),

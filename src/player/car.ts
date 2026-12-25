@@ -121,8 +121,8 @@ export function createCar(variant = 0, color = 0x173d60): Car {
   const group = new Group();
   const body = new MeshPhysicalMaterial({
     color,
-    roughness: 0.28,
-    metalness: 0.4,
+    roughness: 0.22,
+    metalness: 0.55,
     clearcoat: 0.8,
     clearcoatRoughness: 0.2,
   });
@@ -155,7 +155,7 @@ export function createCar(variant = 0, color = 0x173d60): Car {
     color: variant === 0 ? 0x53e6ff : 0xff405f,
     map: glowMap,
     transparent: true,
-    opacity: variant === 0 ? 0.4 : 0.6,
+    opacity: variant === 0 ? 0.18 : 0.3,
     depthWrite: false,
   });
   const glow = new Mesh(geometries.glow, underglow);
@@ -213,7 +213,7 @@ export function createCar(variant = 0, color = 0x173d60): Car {
         color: 0x8aefff,
         map: glowMap,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.25,
         depthWrite: false,
       }),
     );

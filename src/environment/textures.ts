@@ -31,8 +31,8 @@ export function surfaceTexture(surface: Surface): DataTexture {
       const broad = Math.sin(x * 0.13 + Math.sin(y * 0.09)) * 0.5 + 0.5;
       let shade = 190 + noise * 48;
       if (surface === 'asphalt')
-        shade = 175 + noise * 40 + (broad > 0.8 ? 4 : 0);
-      if (surface === 'ground') shade = 170 + noise * 35 + broad * 10;
+        shade = 150 + noise * 35 + (broad > 0.8 ? 3 : 0);
+      if (surface === 'ground') shade = 140 + noise * 35 + broad * 15;
       if (surface === 'gravel')
         shade = 160 + noise * 60 + (noise > 0.9 ? 15 : 0);
       if (surface === 'sci-fi')
@@ -102,6 +102,63 @@ export function glowTexture(): DataTexture {
     }
   }
   const texture = new DataTexture(data, size, size, RGBAFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function sunTexture(): DataTexture {
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const radius = Math.hypot(
+        (x - size / 2) / (size / 2),
+        (y - size / 2) / (size / 2),
+      );
+      const alpha =
+        radius <= 0.68 ? 1 : Math.max(0, 1 - (radius - 0.68) / 0.32);
+      const index = (y * size + x) * 4;
+      data[index] = 255;
+      data[index + 1] = 255;
+      data[index + 2] = 255;
+      data[index + 3] = Math.round(alpha * 255);
+    }
+  }
+  const texture = new DataTexture(data, size, size, RGBAFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function cloudTexture(): DataTexture {
+  const width = 128;
+  const height = 64;
+  const data = new Uint8Array(width * height * 4);
+  const blobs = [
+    [0.25, 0.55, 0.18],
+    [0.45, 0.42, 0.23],
+    [0.65, 0.52, 0.2],
+    [0.8, 0.6, 0.13],
+  ] as const;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let alpha = 0;
+      for (const [cx, cy, radius] of blobs) {
+        const dx = (x / width - cx) / radius;
+        const dy = (y / height - cy) / (radius * 0.65);
+        alpha = Math.max(alpha, Math.exp(-(dx * dx + dy * dy) * 2));
+      }
+      const index = (y * width + x) * 4;
+      data[index] = 255;
+      data[index + 1] = 255;
+      data[index + 2] = 255;
+      data[index + 3] = Math.round(Math.max(0, alpha - 0.08) * 180);
+    }
+  }
+  const texture = new DataTexture(data, width, height, RGBAFormat);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
   texture.needsUpdate = true;

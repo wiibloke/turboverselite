@@ -1063,8 +1063,12 @@ export class GameModel {
   private crashRoad(): void {
     this.crashes++;
     this.crashReason = 'road';
-    this.burst(this.playerX, CONFIG.playerZ, 'enemy', 0xff7439);
+    this.burst(this.playerX, CONFIG.playerZ, 'explosion', 0xff7439);
     this.events.push('crash');
+    if (this.damage >= 100) {
+      this.explode();
+      return;
+    }
     if (this.speedMultiplier > 1)
       this.speedMultiplier = Math.max(
         1,

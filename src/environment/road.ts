@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   BufferAttribute,
   CanvasTexture,
+  Color,
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
@@ -162,6 +163,23 @@ function sign(text: string, color: number): Mesh {
   return mesh;
 }
 
+function terrainHill(): BufferGeometry {
+  const geometry = new PlaneGeometry(2, 2, 20, 20);
+  const positions = geometry.getAttribute('position');
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i);
+    const y = positions.getY(i);
+    const radius = Math.hypot(x, y);
+    const mound = Math.max(0, 1 - radius * radius) ** 1.3;
+    const ridge =
+      Math.sin(x * 8 + y * 5) * 0.08 + Math.cos(y * 11 - x * 3) * 0.04;
+    positions.setZ(i, mound * (0.85 + ridge));
+  }
+  geometry.rotateX(-Math.PI / 2);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 export function roadSegment(
   world: number,
   depth: number,
@@ -205,6 +223,7 @@ export class Road {
   private readonly gravelDummy = new Object3D();
   private readonly ground: Mesh;
   private readonly groundMap = surfaceTexture('ground');
+  private readonly hillMap = surfaceTexture('ground');
   private readonly asphaltMap = surfaceTexture('asphalt');
   private readonly sciFiMap = surfaceTexture('sci-fi');
   private readonly gravelMap = surfaceTexture('gravel');
@@ -219,23 +238,23 @@ export class Road {
   });
   private readonly shadowGeometry = new PlaneGeometry(1, 1);
   private readonly groundMaterial = new MeshStandardMaterial({
-    color: 0x426b43,
+    color: 0x263f2b,
     roughness: 1,
   });
   private readonly asphalt = new MeshStandardMaterial({
-    color: 0x66778a,
-    roughness: 0.95,
+    color: 0x3b4654,
+    roughness: 0.9,
   });
   private readonly verge = new MeshStandardMaterial({
-    color: 0x9b805c,
+    color: 0x5a5547,
     roughness: 1,
   });
   private readonly white = new MeshStandardMaterial({
-    color: 0xffed9c,
+    color: 0xb9c2c8,
     roughness: 0.8,
   });
   private readonly lane = new MeshStandardMaterial({
-    color: 0xf2e9c0,
+    color: 0xc7c7b8,
     roughness: 0.8,
   });
   private readonly box = new BoxGeometry(1, 1, 1);
@@ -243,7 +262,7 @@ export class Road {
   private readonly edgeGlowMaterial = new MeshBasicMaterial({
     color: 0xffd27d,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.2,
     blending: AdditiveBlending,
     depthWrite: false,
   });
@@ -302,7 +321,7 @@ export class Road {
     this.weatherMaterial,
   );
   private readonly cone = new ConeGeometry(1, 1, 5);
-  private readonly foliage = new SphereGeometry(1, 8, 6);
+  private readonly foliage = new ConeGeometry(1, 1.5, 9, 2);
   private readonly rock = new IcosahedronGeometry(1, 0);
   private readonly trunk = new CylinderGeometry(0.18, 0.3, 2, 8);
   private readonly tower = new CylinderGeometry(0.72, 0.95, 4.5, 8);
@@ -381,11 +400,7 @@ export class Road {
       this.trunkMaterial,
       96,
     );
-    this.hills = new InstancedMesh(
-      new SphereGeometry(1, 16, 10),
-      this.hillMaterial,
-      12,
-    );
+    this.hills = new InstancedMesh(terrainHill(), this.hillMaterial, 12);
     for (const mesh of [
       this.extraTrees,
       this.extraTrunks,
@@ -395,6 +410,16 @@ export class Road {
       mesh.frustumCulled = false;
       this.group.add(mesh);
     }
+    for (let index = 0; index < 144; index++)
+      this.extraTrees.setColorAt(
+        index,
+        new Color().setScalar(0.7 + (index % 5) * 0.075),
+      );
+    for (let index = 0; index < 12; index++)
+      this.hills.setColorAt(
+        index,
+        new Color().setScalar(0.75 + (index % 4) * 0.08),
+      );
     this.river.frustumCulled = false;
     this.beach.frustumCulled = false;
     this.group.add(this.river, this.beach);
@@ -487,6 +512,8 @@ export class Road {
     this.weather.frustumCulled = false;
     this.group.add(this.weather);
     this.groundMap.repeat.set(12, 12);
+    this.hillMap.repeat.set(3, 3);
+    this.hillMaterial.map = this.hillMap;
     this.asphaltMap.repeat.set(2, 3);
     this.sciFiMap.repeat.set(2, 3);
     this.gravelMap.repeat.set(2, 1);
@@ -582,7 +609,8 @@ export class Road {
         neon.visible = false;
         const bark = new MeshStandardMaterial({ color: 0x715141 });
         const green = new MeshStandardMaterial({
-          color: i % 2 ? 0x42a76a : 0x277e63,
+          color: i % 2 ? 0x204b36 : 0x173c2a,
+          roughness: 1,
         });
         const rock = new MeshStandardMaterial({
           color: 0x7e8a87,
@@ -594,19 +622,14 @@ export class Road {
           trunk.rotation.z = (i % 2 ? -1 : 1) * 0.08;
           trunk.castShadow = true;
           natural.add(trunk);
-          for (let level = 0; level < 4; level++) {
+          for (let level = 0; level < 3; level++) {
             const leaves = new Mesh(this.foliage, green);
-            const angle = level * 2.4;
             leaves.scale.set(
-              1.15 - level * 0.12,
-              0.9 - level * 0.08,
-              1.15 - level * 0.12,
+              1.05 - level * 0.22,
+              0.9 - level * 0.12,
+              1.05 - level * 0.22,
             );
-            leaves.position.set(
-              level === 3 ? 0 : Math.cos(angle) * 0.7,
-              2.3 + (level === 3 ? 0.8 : level * 0.2),
-              level === 3 ? 0 : Math.sin(angle) * 0.7,
-            );
+            leaves.position.set(0, 1.8 + level * 0.65, 0);
             leaves.castShadow = true;
             natural.add(leaves);
           }
@@ -811,8 +834,8 @@ export class Road {
 
   setEnvironment(environment: Environment): void {
     const sciFi = environment === 'sci-fi';
-    this.groundMaterial.color.setHex(sciFi ? 0x172e50 : 0x426b43);
-    this.asphalt.color.setHex(sciFi ? 0x253c66 : 0x66778a);
+    this.groundMaterial.color.setHex(sciFi ? 0x172e50 : 0x263f2b);
+    this.asphalt.color.setHex(sciFi ? 0x1b2b45 : 0x3b4654);
     this.asphalt.roughness = sciFi ? 0.35 : 0.85;
     this.asphalt.metalness = sciFi ? 0.25 : 0.08;
     this.asphalt.map = sciFi ? this.sciFiMap : this.asphaltMap;
@@ -825,7 +848,7 @@ export class Road {
     this.lane.emissive.setHex(sciFi ? 0x5e30bd : 0);
     this.gapMaterial.color.setHex(0x43372e);
     this.edgeGlowMaterial.color.setHex(sciFi ? 0x62eaff : 0xffd27d);
-    this.edgeGlowMaterial.opacity = sciFi ? 0.65 : 0.35;
+    this.edgeGlowMaterial.opacity = sciFi ? 0.35 : 0.18;
     for (const item of this.scenery) {
       item.natural.visible = !sciFi;
       item.neon.visible = sciFi;
@@ -841,11 +864,11 @@ export class Road {
   }
 
   private applyTheme(): void {
-    this.groundMaterial.color.setHex(this.theme.ground);
-    this.hillMaterial.color.setHex(this.theme.hill);
-    this.treeMaterial.color.setHex(this.theme.tree);
-    this.riverMaterial.color.setHex(this.theme.water);
-    this.beachMaterial.color.setHex(this.theme.sand);
+    this.groundMaterial.color.setHex(this.theme.ground).multiplyScalar(0.55);
+    this.hillMaterial.color.setHex(this.theme.hill).multiplyScalar(0.45);
+    this.treeMaterial.color.setHex(this.theme.tree).multiplyScalar(0.55);
+    this.riverMaterial.color.setHex(this.theme.water).multiplyScalar(0.55);
+    this.beachMaterial.color.setHex(this.theme.sand).multiplyScalar(0.7);
     this.river.visible = this.theme.river;
     this.beach.visible = this.theme.beach;
     this.weather.visible = this.theme.weather !== 'clear';
@@ -917,15 +940,11 @@ export class Road {
       this.gravelDummy.updateMatrix();
       this.extraTrunks.setMatrixAt(index, this.gravelDummy.matrix);
       for (let crown = 0; crown < 3; crown++) {
-        this.gravelDummy.position.set(
-          x + (crown === 0 ? -0.65 : crown === 1 ? 0.65 : 0),
-          (crown === 2 ? 2.8 : 2.1) * scale,
-          z,
-        );
+        this.gravelDummy.position.set(x, (1.8 + crown * 0.65) * scale, z);
         this.gravelDummy.scale.set(
-          (crown === 2 ? 0.8 : 0.95) * scale,
-          0.9 * scale,
-          0.9 * scale,
+          (1.05 - crown * 0.22) * scale,
+          (0.9 - crown * 0.1) * scale,
+          (1.05 - crown * 0.22) * scale,
         );
         this.gravelDummy.updateMatrix();
         this.extraTrees.setMatrixAt(index * 3 + crown, this.gravelDummy.matrix);
@@ -956,12 +975,12 @@ export class Road {
       this.gravelDummy.position.set(
         roadCenter(world, bend, level) +
           side * (roadWidth(world) / 2 + 20 + (index % 3) * 5),
-        -1,
+        -6.4,
         z,
       );
       this.gravelDummy.scale.set(
         8 + (index % 3) * 2,
-        4 + (index % 4),
+        8 + (index % 4),
         10 + (index % 3) * 3,
       );
       this.gravelDummy.rotation.set(0, index, 0);

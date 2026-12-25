@@ -356,6 +356,7 @@ test('off-road steering loses grip and a full crash respawns at the same distanc
   assert.equal(game.fireMultiplier, 4);
   assert.ok(game.respawnTimer > 0);
   assert.ok(game.events.includes('crash'));
+  assert.ok(game.bursts.some((burst) => burst.kind === 'explosion'));
   advance(game, 0.5);
   assert.equal(game.distance, crashDistance);
   advance(game, 0.5);
@@ -1082,12 +1083,12 @@ test('graphics quality caps mobile resolution and shadows while retaining deskto
   assert.deepEqual(renderQuality(390, 3, true), {
     pixelRatio: 1.5,
     shadowSize: 1024,
-    reflectionIntensity: 0.6,
+    reflectionIntensity: 0.35,
   });
   assert.deepEqual(renderQuality(1280, 3, false), {
     pixelRatio: 2,
     shadowSize: 2048,
-    reflectionIntensity: 0.8,
+    reflectionIntensity: 0.5,
   });
 });
 

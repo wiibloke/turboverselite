@@ -45,7 +45,7 @@ main {
 }
 #game-logo img {
   display: block;
-  width: clamp(300px, 60vw, 620px);
+  width: clamp(280px, 56vw, 580px);
   max-width: 100%;
   height: auto;
 }

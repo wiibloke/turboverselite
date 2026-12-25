@@ -31,7 +31,11 @@ import { Road } from '../environment/road.ts';
 import { createCar } from '../player/car.ts';
 import { VisualEffects } from '../effects/visuals.ts';
 import { renderQuality } from './quality.ts';
-import { glowTexture } from '../environment/textures.ts';
+import {
+  cloudTexture,
+  glowTexture,
+  sunTexture,
+} from '../environment/textures.ts';
 
 export class GameView {
   readonly renderer = new WebGLRenderer({ antialias: true });
@@ -46,9 +50,9 @@ export class GameView {
   environment: Environment = 'real';
   private level = 0;
   private theme: LevelTheme = LEVEL_THEMES[0];
-  private readonly ambient = new HemisphereLight(0xb9e7ff, 0x42513f, 2.1);
-  private readonly sun = new DirectionalLight(0xffedcf, 3.3);
-  private readonly fill = new DirectionalLight(0x8ccfff, 1.25);
+  private readonly ambient = new HemisphereLight(0xb9e7ff, 0x26372b, 1);
+  private readonly sun = new DirectionalLight(0xffedcf, 2.5);
+  private readonly fill = new DirectionalLight(0x8ccfff, 0.6);
   private readonly effects = new VisualEffects();
   private readonly reflectionGenerator = new PMREMGenerator(this.renderer);
   private readonly room = new RoomEnvironment();
@@ -74,7 +78,7 @@ export class GameView {
   );
   private readonly sunCore = new Sprite(
     new SpriteMaterial({
-      map: glowTexture(),
+      map: sunTexture(),
       color: 0xfff1bd,
       transparent: true,
       opacity: 1,
@@ -83,6 +87,22 @@ export class GameView {
       fog: false,
       toneMapped: false,
     }),
+  );
+  private readonly cloudMap = cloudTexture();
+  private readonly clouds = Array.from(
+    { length: 5 },
+    () =>
+      new Sprite(
+        new SpriteMaterial({
+          map: this.cloudMap,
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.45,
+          depthWrite: false,
+          depthTest: false,
+          fog: false,
+        }),
+      ),
   );
   private slowFrames = 0;
   private shadowsDisabled = false;
@@ -104,9 +124,10 @@ export class GameView {
       this.effects.group,
       this.sunGlow,
       this.sunCore,
+      ...this.clouds,
     );
-    this.sunGlow.scale.setScalar(32);
-    this.sunCore.scale.setScalar(12);
+    this.sunGlow.scale.setScalar(48);
+    this.sunCore.scale.setScalar(18);
     this.sunCore.renderOrder = 1;
     this.sun.position.set(-15, 25, 8);
     this.fill.position.set(15, 12, -12);
@@ -137,7 +158,7 @@ export class GameView {
       this.sun.castShadow = false;
     }
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 0.95;
     this.renderer.domElement.setAttribute('aria-hidden', 'true');
     viewport.append(this.renderer.domElement);
     this.camera.position.set(0, 16, 28);
@@ -213,6 +234,23 @@ export class GameView {
       this.camera.position.z - 180,
     );
     this.sunCore.position.copy(this.sunGlow.position);
+    for (const [index, cloud] of this.clouds.entries()) {
+      const count =
+        this.theme.weather === 'mist' || this.theme.weather === 'rain'
+          ? 5
+          : this.theme.weather === 'snow'
+            ? 4
+            : 3;
+      cloud.visible = index < count;
+      const base = (index - 2) * 42;
+      const drift = ((model.distance * 0.12 + index * 31) % 180) - 90;
+      cloud.position.set(
+        this.camera.position.x + base + drift,
+        this.camera.position.y + 8 + (index % 3) * 5,
+        this.camera.position.z - 155 - index * 8,
+      );
+      cloud.scale.set(32 + (index % 2) * 12, 10 + (index % 3) * 2, 1);
+    }
     const falling = model.crashReason === 'jump' && model.fallTimer > 0;
     if (falling !== this.playerFalling) {
       this.playerFalling = falling;
@@ -322,6 +360,8 @@ export class GameView {
     this.sunGlow.material.dispose();
     this.sunCore.material.map?.dispose();
     this.sunCore.material.dispose();
+    this.cloudMap.dispose();
+    for (const cloud of this.clouds) cloud.material.dispose();
     this.renderer.dispose();
   }
 
@@ -361,17 +401,21 @@ export class GameView {
       );
       gradient.addColorStop(
         0,
-        new Color(this.theme.sky).multiplyScalar(0.65).getStyle(),
+        this.theme.weather === 'mist' || this.theme.weather === 'rain'
+          ? '#4d8fbd'
+          : '#3d9bea',
       );
-      gradient.addColorStop(0.18, new Color(this.theme.fog).getStyle());
-      gradient.addColorStop(1, new Color(this.theme.fog).getStyle());
+      gradient.addColorStop(0.18, '#b5e4ff');
+      gradient.addColorStop(1, '#b5e4ff');
       context.fillStyle = gradient;
       context.fillRect(0, 0, this.skyCanvas.width, this.skyCanvas.height);
       this.skyTexture.needsUpdate = true;
       this.scene.background = this.skyTexture;
     }
     this.scene.fog = new Fog(
-      this.theme.fog,
+      this.theme.weather === 'mist' || this.theme.weather === 'rain'
+        ? 0x7fa6bd
+        : 0x9bc8df,
       this.theme.weather === 'mist' ? 75 : 100,
       this.theme.weather === 'mist' ? 160 : 200,
     );

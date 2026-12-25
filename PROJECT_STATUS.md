@@ -55,8 +55,11 @@
   halos, glowing road edges, anisotropic textures, and adaptive mobile pixel
   ratio/shadow resolution to preserve performance. The rear-view camera has a
   horizon about 15% down and longer road draw distance; a fixed sun follows it.
+  The sun is larger against a bright blue sky with moving procedural clouds;
+  terrain, trees, road and lighting use darker, more natural colors.
 - The supplied TURBO VERSE LITE logo artwork is used at the top; player and
   enemy cars share a more sculpted supercar body, lights, skirts and diffuser.
+  The logo copy is lightly posterized and optimized for faster mobile loading.
 - Each level has a fixed weather/theme palette, extra instanced trees and hills,
   left-side beaches and river crossings. Rear opponents spawn at the far edge
   for more reaction time; leaderboard codes accept letters and numbers.

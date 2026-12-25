@@ -90,7 +90,8 @@ level 5; level 10 uses single-lane wrapped routes.
   heat, with extra trees, hills, rivers and left-side beaches. Rear opponents
   appear at the far edge to give more reaction time.
 - Roadside hay bales, traffic lights and overhead sign posts can be hit for
-  extra damage. At 100% damage the car explodes before Game Over appears.
+  extra damage. Off-road crashes and 100% damage use the same large explosion;
+  at 100% damage Game Over appears afterward.
 - Opponent bullets deal 3% damage, missiles 5%, and mines 8%. Mines travel
   slowly in their lane; missiles are faster and visually distinct.
 - The game uses original procedural geometry and synthesized Web Audio

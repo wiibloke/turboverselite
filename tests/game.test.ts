@@ -10,6 +10,7 @@ import {
   RACE_PACE,
   splitSchedule,
   splitProfile,
+  splitHeading,
   WIDE_ZONES,
   pickupSchedule,
   junctionAt,
@@ -67,8 +68,87 @@ test('starts, scrolls and steers across the road', () => {
   advance(game, 0.6, { ...emptyControls(), right: true });
   assert.ok(game.distance > 8);
   assert.ok(game.playerX > 3);
-  advance(game, 0.9, { ...emptyControls(), left: true });
+  advance(game, 1, { ...emptyControls(), left: true });
   assert.ok(game.playerX < -2);
+});
+
+test('straights stay stable and steering counters gentle outward corner drift', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  setRaceTime(game, 18);
+  advance(game, 8);
+  assert.equal(game.playerX, 0);
+  assert.equal(game.crashes, 0);
+  const coasting = new GameModel(() => 0.5);
+  const steering = new GameModel(() => 0.5);
+  for (const model of [coasting, steering]) {
+    model.start();
+    model.enemyTimer = Infinity;
+    model.pickupNext = Infinity;
+    setRaceTime(model, 42);
+  }
+  advance(coasting, 6);
+  advance(steering, 0.3, { ...emptyControls(), right: true });
+  advance(steering, 5.7);
+  assert.ok(coasting.playerX < -0.5);
+  assert.ok(coasting.playerX > -4);
+  assert.ok(steering.playerX - coasting.playerX > 2);
+  assert.equal(coasting.crashes, 0);
+});
+
+test('opponents and pickups keep their road-relative lanes through bends', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  setRaceTime(game, 42);
+  const enemy = game.enemies[0]!;
+  enemy.active = true;
+  enemy.x = 2;
+  enemy.target = 2;
+  enemy.z = -20;
+  enemy.speed = 0;
+  enemy.timer = Infinity;
+  enemy.fireTimer = Infinity;
+  const pickup = game.pickups[0]!;
+  pickup.active = true;
+  pickup.x = -2;
+  pickup.z = -30;
+  const enemyWorld = game.distance - enemy.z;
+  const pickupWorld = game.distance - pickup.z;
+  advance(game, 1);
+  assert.equal(enemy.x, 2);
+  assert.equal(pickup.x, -2);
+  assert.ok(Math.abs(game.distance - enemy.z - enemyWorld) < 0.001);
+  assert.ok(Math.abs(game.distance - pickup.z - pickupWorld) < 0.001);
+});
+
+test('split branch orientation follows its own tangent', () => {
+  const zone = splitSchedule(6)[0]!;
+  const world = zone.at + zone.length * 0.25;
+  assert.equal(splitHeading(world, 1, 1), 0);
+  assert.ok(splitHeading(world, 6, 1) > 0);
+  assert.ok(splitHeading(world, 6, -1) < 0);
+});
+
+test('roadside obstacles stay at their fixed road-relative position', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.level = 1;
+  const obstacle = game.levelObstacles[0]!;
+  const road = new Road();
+  road.update(obstacle.at + CONFIG.playerZ, [], 1, [], 0, [obstacle], 1);
+  const visual = road.group.getObjectByName('road-obstacle-1');
+  assert.ok(visual);
+  const offset =
+    obstacle.side *
+    (roadWidth(obstacle.at) / 2 + (obstacle.kind === 'hay' ? 0.4 : 1));
+  const point = roadPoint(obstacle.at, obstacle.at, 1, 1, offset);
+  assert.equal(visual.position.x, point.x);
+  assert.equal(visual.position.z, point.z);
+  assert.equal(visual.rotation.y, point.heading);
 });
 
 test('acceleration and braking respond independently', () => {

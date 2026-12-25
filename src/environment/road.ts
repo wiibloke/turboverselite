@@ -32,6 +32,7 @@ import {
   SPLIT_TRANSITION,
   splitSchedule,
   splitProfile,
+  splitHeading,
   junctionAt,
   roadPoint,
   roadWidth,
@@ -546,6 +547,7 @@ export class Road {
     });
     for (let index = 0; index < 4; index++) {
       const group = new Group();
+      group.name = `road-obstacle-${index + 1}`;
       const hay = new Group();
       const bale = new Mesh(this.box, hayMaterial);
       bale.scale.set(1.6, 0.9, 1.2);
@@ -1276,7 +1278,11 @@ export class Road {
             location.z,
           );
           this.gravelDummy.scale.set(0.18, 0.7, 3);
-          this.gravelDummy.rotation.set(0, location.heading, 0);
+          this.gravelDummy.rotation.set(
+            0,
+            location.heading + splitHeading(world, level, side),
+            0,
+          );
           this.gravelDummy.updateMatrix();
           this.barriers.setMatrixAt(barrierIndex++, this.gravelDummy.matrix);
         }

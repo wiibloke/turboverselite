@@ -9,7 +9,6 @@ export const CONFIG = {
   roadSecondaryBend: 0.9,
   roadSecondaryFrequency: 0.029,
   roadWidthFrequency: 0.014,
-  roadDrift: 0.78,
   playerZ: 8,
   playerWidth: 1.75,
   playerLength: 3.5,
@@ -24,6 +23,7 @@ export const CONFIG = {
   coastSpeed: 25,
   steerSpeed: 11,
   steerResponse: 10,
+  cornerDrift: 6,
   enemySpawn: 1.65,
   enemyMinSpeed: 18,
   enemyMaxSpeed: 30,
@@ -516,6 +516,18 @@ export function splitProfile(
   return { active: true, blend: smooth, offset, height, lanes: zone.lanes };
 }
 
+export function splitHeading(
+  world: number,
+  level: number,
+  side: number,
+): number {
+  const delta =
+    (splitProfile(world + 1, level, side).offset -
+      splitProfile(world - 1, level, side).offset) /
+    2;
+  return delta === 0 ? 0 : -Math.atan(delta);
+}
+
 export function obstacleSchedule(level: number): RoadObstacle[] {
   const kinds: ObstacleKind[] = ['hay', 'signal', 'sign'];
   return [0.18, 0.38, 0.62, 0.82].map((fraction, index) => ({
@@ -598,6 +610,10 @@ export function roadPoint(
     z: CONFIG.playerZ - frame.forward - Math.sin(heading) * offset,
     heading,
   };
+}
+
+export function roadCurvature(world: number, level: number): number {
+  return trackFrame(world + 6, world - 6, level, RACE_DISTANCE).heading / 12;
 }
 
 export function roadHeading(distance: number, bend = 1, level = 1): number {

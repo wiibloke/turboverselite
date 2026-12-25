@@ -26,6 +26,7 @@ import {
   roadPoint,
   roadWidth,
   splitProfile,
+  splitHeading,
   type LandingSurface,
   type PickupKind,
   type EnemyAmmoKind,
@@ -661,6 +662,13 @@ export class VisualEffects {
       if (trail) trail.visible = visual.visible;
       if (bullet?.active) {
         const location = point(bullet.z, bullet.x);
+        const heading =
+          location.heading +
+          splitHeading(
+            model.distance - bullet.z,
+            model.level,
+            model.splitBranch,
+          );
         visual.position.set(
           location.x,
           1 +
@@ -671,7 +679,9 @@ export class VisualEffects {
             ).height,
           location.z,
         );
+        visual.rotation.y = heading;
         trail?.position.set(visual.position.x, 1, location.z + 0.8);
+        if (trail) trail.rotation.y = heading;
       }
     }
     for (const [index, visual] of this.enemyBullets.entries()) {
@@ -700,7 +710,14 @@ export class VisualEffects {
             ).height,
           location.z,
         );
-        visual.rotation.y = location.heading + Math.atan2(bullet.vx, bullet.vz);
+        visual.rotation.y =
+          location.heading +
+          splitHeading(
+            model.distance - bullet.z,
+            model.level,
+            model.splitBranch,
+          ) +
+          Math.atan2(bullet.vx, bullet.vz);
         glow?.position.copy(visual.position);
         glow?.rotation.set(0, visual.rotation.y, 0);
         glow?.scale.setScalar(bullet.kind === 'mine' ? 1.4 : 1);

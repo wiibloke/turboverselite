@@ -22,6 +22,7 @@ import {
   CONFIG,
   LEVEL_THEMES,
   splitProfile,
+  splitHeading,
   roadCenter,
   roadPoint,
   type Environment,
@@ -298,7 +299,17 @@ export class GameView {
           ? 1 - (1.2 - model.explosionTimer) * 0.5
           : 1,
     );
-    this.player.group.rotation.y = -model.steering * 0.16 + model.spinAngle;
+    this.player.group.rotation.y =
+      -Math.max(
+        -1,
+        Math.min(
+          1,
+          (model.steering * CONFIG.steerSpeed + model.cornerDrift) /
+            CONFIG.steerSpeed,
+        ),
+      ) *
+        0.16 +
+      model.spinAngle;
     this.player.group.rotation.z =
       -model.steering * 0.035 +
       (model.offRoad ? -Math.sign(model.playerX) * 0.15 : 0) +
@@ -327,6 +338,7 @@ export class GameView {
       );
       visual.group.rotation.y =
         location.heading +
+        splitHeading(model.distance - enemy.z, model.level, model.splitBranch) +
         (enemy.target < enemy.x ? 0.13 : enemy.target > enemy.x ? -0.13 : 0);
     }
     this.effects.update(model, dt);

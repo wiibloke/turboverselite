@@ -15,7 +15,7 @@ import {
   pickupSchedule,
   junctionAt,
   playerBoundary,
-  roadCenter,
+  roadCurvature,
   roadEdge,
   roadWidth,
   wideZoneAt,
@@ -355,6 +355,16 @@ export class GameModel {
     return Math.max(10, this.speed * this.speedMultiplier * CONFIG.worldPace);
   }
 
+  get cornerDrift(): number {
+    const track = this.track;
+    return (
+      roadCurvature(this.distance - CONFIG.playerZ, this.level) *
+      this.raceSpeed *
+      CONFIG.cornerDrift *
+      (1 - track.blend)
+    );
+  }
+
   get upcomingJump(): Jump | undefined {
     const world = this.distance - CONFIG.playerZ;
     return this.levelJumps.find(
@@ -630,11 +640,6 @@ export class GameModel {
       ? playerBoundary(world, this.playerX) * (1 - track.blend) +
         (track.lanes * 2 - 0.8) * track.blend
       : playerBoundary(world, this.playerX);
-    this.playerX -=
-      (roadCenter(world, this.levelConfig.bend, this.level) -
-        roadCenter(previousWorld, this.levelConfig.bend, this.level)) *
-      CONFIG.roadDrift *
-      (1 - track.blend);
     this.offRoad = Math.abs(this.playerX) > boundary - CONFIG.offRoadMargin;
     const steering = this.offRoad
       ? CONFIG.offRoadSteering
@@ -646,6 +651,8 @@ export class GameModel {
             ? 0.72
             : 1;
     this.playerX += this.steering * CONFIG.steerSpeed * steering * dt;
+    this.playerX += this.cornerDrift * dt;
+    this.offRoad = Math.abs(this.playerX) > boundary - CONFIG.offRoadMargin;
     if (this.landing)
       this.playerX +=
         Math.sin(this.elapsed * 5) *

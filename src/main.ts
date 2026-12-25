@@ -18,7 +18,7 @@ import {
 } from './ui/leaderboard.ts';
 import { Notifications } from './ui/notifications.ts';
 import { fireProgress, speedProgress } from './ui/meters.ts';
-import { trackNote, trackPath } from './ui/tracks.ts';
+import { trackNote, trackScene } from './ui/tracks.ts';
 import './style.css';
 
 const viewport = document.querySelector<HTMLDivElement>('#viewport');
@@ -386,7 +386,7 @@ if (view) {
   for (const level of LEVELS) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="${trackPath(level.id)}"></path></svg><strong>${level.id} • ${level.name}</strong><small>${trackNote(level.id)}</small>`;
+    button.innerHTML = `${trackScene(level.id)}<strong>${level.id} • ${level.name}</strong><small>${trackNote(level.id)}</small>`;
     button.addEventListener('click', () => {
       levelPanel.hidden = true;
       startRace(level.id);

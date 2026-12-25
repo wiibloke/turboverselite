@@ -69,7 +69,8 @@
 - Falling off the road adds 20% damage and uses the same explosion effect.
 - Tracks split from level 3 into two four-lane routes, narrow progressively to
   two-lane tracks by level 10, and wrap over/under from level 5. The level selector
-  shows circular track previews and short track/weather notes.
+  shows original circuit layouts with straights, hairpins and chicanes, plus
+  weather and surface backgrounds.
 - Splits have advance warnings, slower separation, motorway pillars and barriers;
   barriers keep the car on track and add damage on contact.
 - Opponents keep their own speed; player acceleration/braking changes passing.

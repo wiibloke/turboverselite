@@ -7,7 +7,8 @@ import {
   SRGBColorSpace,
 } from 'three';
 
-export type Surface = 'asphalt' | 'ground' | 'gravel' | 'sci-fi';
+export type Surface =
+  'asphalt' | 'ground' | 'gravel' | 'sci-fi' | 'water' | 'sand';
 
 function random(x: number, y: number, seed: number): number {
   let value =
@@ -36,6 +37,11 @@ export function surfaceTexture(surface: Surface): DataTexture {
         shade = 140 + noise * 95 + (noise > 0.9 ? 25 : 0);
       if (surface === 'sci-fi')
         shade = 155 + noise * 35 + (x % 64 === 0 || y % 64 === 0 ? 45 : 0);
+      if (surface === 'water')
+        shade =
+          175 + noise * 20 + Math.sin(y * 0.18 + Math.sin(x * 0.05) * 2) * 30;
+      if (surface === 'sand')
+        shade = 190 + noise * 35 + Math.sin(y * 0.08 + x * 0.025) * 10;
       data[index] = shade;
       data[index + 1] = shade;
       data[index + 2] = shade;

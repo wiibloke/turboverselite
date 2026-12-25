@@ -62,13 +62,29 @@ export const CONFIG = {
   afterburnerWidthStep: 0.18,
   pickupScore: 50,
   bonusPickupScore: 150,
+  landingMinLength: 28,
+  landingMaxLength: 70,
+  landingTargetDuration: 1.1,
 } as const;
 
 export const JUMPS = [
-  { id: 1, at: 1250, required: 3, length: 36 },
-  { id: 2, at: 2550, required: 4, length: 48 },
-  { id: 3, at: 3600, required: 4, length: 56 },
+  { id: 1, at: 1250, required: 3, length: 36, surface: 'water' },
+  { id: 2, at: 2550, required: 4, length: 48, surface: 'sand' },
+  { id: 3, at: 3600, required: 4, length: 56, surface: 'gravel' },
 ] as const;
+
+export type LandingSurface = 'water' | 'sand' | 'gravel';
+
+export const LANDING_SURFACES = {
+  water: { speed: 0.55, steering: 0.62, drift: 2.2, color: 0x49b9e6 },
+  sand: { speed: 0.7, steering: 0.72, drift: 3.2, color: 0xe8bc73 },
+  gravel: { speed: 0.85, steering: 0.82, drift: 1.8, color: 0xa78a68 },
+} as const;
+
+export function landingSurface(level: number, id: number): LandingSurface {
+  const surfaces: LandingSurface[] = ['water', 'sand', 'gravel'];
+  return surfaces[(level - 2 + id - 1) % surfaces.length] ?? 'water';
+}
 
 export interface Jump {
   id: number;
@@ -76,11 +92,12 @@ export interface Jump {
   required: number;
   length: number;
   time?: number;
+  surface?: LandingSurface;
 }
 
 export interface RoadPatch {
   id: number;
-  kind: 'gravel' | 'snow';
+  kind: 'gravel' | 'snow' | 'water' | 'sand';
   at: number;
   time: number;
   duration: number;
@@ -254,6 +271,7 @@ export type GameEvent =
   | 'pickup'
   | 'collision'
   | 'crash'
+  | 'landing'
   | 'world'
   | 'over'
   | 'complete';

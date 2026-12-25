@@ -138,6 +138,8 @@ export class Road {
   private readonly asphaltMap = surfaceTexture('asphalt');
   private readonly sciFiMap = surfaceTexture('sci-fi');
   private readonly gravelMap = surfaceTexture('gravel');
+  private readonly waterMap = surfaceTexture('water');
+  private readonly sandMap = surfaceTexture('sand');
   private readonly shadowMap = shadowTexture();
   private readonly shadowMaterial = new MeshBasicMaterial({
     map: this.shadowMap,
@@ -200,6 +202,25 @@ export class Road {
     color: 0xc8e6f5,
     roughness: 0.85,
   });
+  private readonly waterMaterial = new MeshStandardMaterial({
+    color: 0x3b9fc8,
+    roughness: 0.25,
+    metalness: 0.1,
+    emissive: 0x103e62,
+  });
+  private readonly sandMaterial = new MeshStandardMaterial({
+    color: 0xe4b777,
+    roughness: 1,
+  });
+  private readonly waterRimMaterial = new MeshStandardMaterial({
+    color: 0x9be9ff,
+    roughness: 0.3,
+    emissive: 0x287b9a,
+  });
+  private readonly sandRimMaterial = new MeshStandardMaterial({
+    color: 0xf3d59b,
+    roughness: 1,
+  });
   private readonly jumpMaterial = new MeshStandardMaterial({
     color: 0xffd54a,
     emissive: 0x9b470c,
@@ -210,6 +231,8 @@ export class Road {
     this.asphaltMap.repeat.set(2, 3);
     this.sciFiMap.repeat.set(2, 3);
     this.gravelMap.repeat.set(2, 1);
+    this.waterMap.repeat.set(2, 2);
+    this.sandMap.repeat.set(2, 2);
     this.groundMaterial.map = this.groundMap;
     this.asphalt.map = this.asphaltMap;
     this.verge.map = this.gravelMap;
@@ -217,6 +240,10 @@ export class Road {
     this.rimMaterial.map = this.gravelMap;
     this.gravelPatchMaterial.map = this.gravelMap;
     this.snowPatchMaterial.map = this.gravelMap;
+    this.waterMaterial.map = this.waterMap;
+    this.sandMaterial.map = this.sandMap;
+    this.waterRimMaterial.map = this.waterMap;
+    this.sandRimMaterial.map = this.sandMap;
     this.ground = new Mesh(new PlaneGeometry(180, 180), this.groundMaterial);
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.set(0, -0.12, -25);
@@ -478,7 +505,7 @@ export class Road {
       this.group.add(warningGroup);
       this.jumpWarnings.push({ group: warningGroup, at: 0 });
     }
-    for (let index = 0; index < 8; index++) {
+    for (let index = 0; index < 14; index++) {
       const group = new Group();
       group.name = `road-patch-${index + 1}`;
       const mesh = new Mesh(ribbon(), this.gravelPatchMaterial);
@@ -502,7 +529,7 @@ export class Road {
     this.lane.color.setHex(sciFi ? 0x9668ff : 0xf2e9c0);
     this.white.emissive.setHex(sciFi ? 0x168db8 : 0);
     this.lane.emissive.setHex(sciFi ? 0x5e30bd : 0);
-    this.gapMaterial.color.setHex(sciFi ? 0x24344b : 0x43372e);
+    this.gapMaterial.color.setHex(0x43372e);
     for (const item of this.scenery) {
       item.natural.visible = !sciFi;
       item.neon.visible = sciFi;
@@ -519,6 +546,8 @@ export class Road {
     this.asphaltMap.offset.y = distance / 110;
     this.sciFiMap.offset.y = distance / 110;
     this.groundMap.offset.y = distance / 15;
+    this.waterMap.offset.x = distance / 180;
+    this.waterMap.offset.y = distance / 140;
     for (const strip of this.strips) {
       const world = distance - strip.z;
       const center = roadCenter(world, bend);
@@ -611,6 +640,20 @@ export class Road {
       const warning = this.jumpWarnings[index];
       if (warning) warning.group.visible = false;
       if (!jump) continue;
+      const surface = jump.surface ?? 'gravel';
+      item.gap.material =
+        surface === 'water'
+          ? this.waterMaterial
+          : surface === 'sand'
+            ? this.sandMaterial
+            : this.gapMaterial;
+      for (const rim of item.rims)
+        rim.material =
+          surface === 'water'
+            ? this.waterRimMaterial
+            : surface === 'sand'
+              ? this.sandRimMaterial
+              : this.rimMaterial;
       item.group.name = `bridge-jump-${jump.id}`;
       item.group.position.set(roadCenter(jump.at, bend), 0, distance - jump.at);
       updateRibbon(item.gap, jump.at, jump.length, bend, 1, 0, 0.02);
@@ -660,7 +703,11 @@ export class Road {
       item.mesh.material =
         patch.kind === 'snow'
           ? this.snowPatchMaterial
-          : this.gravelPatchMaterial;
+          : patch.kind === 'water'
+            ? this.waterMaterial
+            : patch.kind === 'sand'
+              ? this.sandMaterial
+              : this.gravelPatchMaterial;
       updateRibbon(item.mesh, patch.at, patch.length, bend, 0.92, 0, 0.085);
     }
   }

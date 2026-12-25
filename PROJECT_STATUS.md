@@ -35,8 +35,9 @@
   speed. The canvas fills the viewport; the HUD remains in-game and the
   surrounding header/footer text is removed.
 - Jump warnings appear 320 road units ahead, roadside signs appear earlier than
-  the gap, and a brief slow-motion approach gives reaction time. Failed jumps
-  animate the car falling into the hole before the Game Over overlay appears.
+  the gap, and a brief slow-motion approach gives reaction time. Gaps and
+  short landing zones are water, sand or gravel; insufficient jump speed lands
+  in the surface with speed/steering effects instead of a fatal hole.
 - Fire pickups now expire after 10 seconds per pickup; stacked boosts decay one
   tier at a time. Collecting at least 80% of encountered fire pickups locks ×8
   while that rate is maintained. A top-left meter shows firepower, speed and
@@ -73,10 +74,10 @@
   damage, frame-rate independence, world switching, finish and restart, plus
   sustained scoring, off-road recovery, jump thresholds, pickup spacing and
   physical junction/jump rendering, lane-selected worlds, premium pickups and
-  held acceleration for jumps, early warning/slow motion and the falling crash,
+  held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
-  jump ramps, icon warnings, afterburner collisions and cookie leaderboard
-  validation. All 38 tests pass.
+  jump ramps, icon warnings, afterburner collisions, cookie leaderboard
+  validation and recoverable landing surfaces. All 40 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

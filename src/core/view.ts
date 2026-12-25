@@ -136,7 +136,12 @@ export class GameView {
             progress * progress * 8
         : 0.05 +
             (model.jump ? Math.sin(model.jump.progress * Math.PI) * 3.8 : 0) +
-            (model.offRoad ? Math.sin(model.elapsed * 30) * 0.12 : 0),
+            (model.offRoad ? Math.sin(model.elapsed * 30) * 0.12 : 0) +
+            (model.landing
+              ? model.landing.surface === 'water'
+                ? -0.08
+                : -0.04
+              : 0),
       CONFIG.playerZ - (falling ? progress * 4 : 0),
     );
     this.player.group.visible =
@@ -148,7 +153,8 @@ export class GameView {
     this.player.group.rotation.z =
       -model.steering * 0.035 +
       (model.offRoad ? -Math.sign(model.playerX) * 0.15 : 0) +
-      (falling ? progress * 0.7 : 0);
+      (falling ? progress * 0.7 : 0) +
+      (model.landing ? Math.sin(model.landing.age * 12) * 0.06 : 0);
     this.player.group.rotation.x = falling ? -progress * 0.8 : 0;
     for (const [index, enemy] of model.enemies.entries()) {
       const visual = this.enemies[index];

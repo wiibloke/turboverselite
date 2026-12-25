@@ -43,10 +43,13 @@ and portrait mobile-sized screens; controls remain keyboard-based.
   (minimum ×1), and keeps the score and race time.
 - Junctions open onto short side roads labeled REAL or SCI-FI. Bridge jumps
   now require 3×/4× speed thresholds and held acceleration through takeoff and
-  landing; 4× also clears a 3× jump. A failed jump is immediate Game Over.
+  landing; 4× also clears a 3× jump. Insufficient speed or released acceleration
+  lands the car in the surface instead of ending the run.
   Speed pickups are placed generously before each jump. Roadside and HUD
   warnings appear early, and the approach briefly slows down to give you time
-  to react. A failed jump shows the car falling into the gap before Game Over.
+  to react. Water, sand and gravel fill the gaps and short landing zones;
+  insufficient speed lands in the surface instead of causing a fatal hole.
+  Water slows and slides most, sand drags and drifts, and gravel gives firmer grip.
 - Wide road sections reward risky outer-lane driving; steer back toward the
   center before the road narrows.
 - The default road has four lanes. Enemies can fire from ahead or behind;

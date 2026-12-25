@@ -310,7 +310,7 @@ test('off-road steering loses grip and a full crash respawns at the same distanc
   assert.ok(game.distance > crashDistance);
 });
 
-test('bridge jumps require their speed threshold and failures are instant game over', () => {
+test('bridge jumps require their speed threshold and failures land in a recoverable surface', () => {
   const jump = LEVELS[3]!.jumps[0];
   assert.ok(jump);
   const failing = new GameModel(() => 0.5);
@@ -320,10 +320,11 @@ test('bridge jumps require their speed threshold and failures are instant game o
   failing.pickupNext = Infinity;
   failing.elapsed = jump.time - 0.01;
   failing.step(0.05, emptyControls());
-  assert.equal(failing.status, 'over');
-  assert.equal(failing.crashReason, 'jump');
-  assert.equal(failing.damage, 100);
-  assert.ok(failing.events.includes('crash'));
+  assert.equal(failing.status, 'playing');
+  assert.equal(failing.damage, 0);
+  assert.ok(failing.landing);
+  assert.ok(failing.levelJumps[0]!.length <= 70);
+  assert.ok(failing.events.includes('landing'));
   const passing = new GameModel(() => 0.5);
   passing.start();
   passing.level = 4;
@@ -346,7 +347,8 @@ test('bridge jumps require their speed threshold and failures are instant game o
   tooSlow.speedMultiplier = 1;
   tooSlow.elapsed = hard.time - 0.01;
   tooSlow.step(0.05, emptyControls());
-  assert.equal(tooSlow.status, 'over');
+  assert.equal(tooSlow.status, 'playing');
+  assert.ok(tooSlow.landing);
   const faster = new GameModel(() => 0.5);
   faster.start();
   faster.level = 3;
@@ -463,7 +465,7 @@ test('wide zones offer outer-lane premium pickups before a sharp narrowing', () 
   assert.ok(game.bonusTimer > 0);
 });
 
-test('long jumps require acceleration at takeoff and throughout the gap', () => {
+test('long jumps require acceleration at takeoff and throughout the gap or land in a surface', () => {
   const jump = LEVELS[4]!.jumps[0];
   assert.ok(jump);
   assert.ok(jump.length >= 36);
@@ -474,7 +476,8 @@ test('long jumps require acceleration at takeoff and throughout the gap', () => 
   noGas.speed = CONFIG.maxSpeed;
   noGas.elapsed = jump.time - 0.01;
   noGas.step(0.05, emptyControls());
-  assert.equal(noGas.status, 'over');
+  assert.equal(noGas.status, 'playing');
+  assert.ok(noGas.landing);
   const released = new GameModel(() => 0.5);
   released.start();
   released.level = 5;
@@ -484,7 +487,8 @@ test('long jumps require acceleration at takeoff and throughout the gap', () => 
   released.step(0.05, { ...emptyControls(), accelerate: true });
   assert.equal(released.status, 'playing');
   released.step(0.05, emptyControls());
-  assert.equal(released.status, 'over');
+  assert.equal(released.status, 'playing');
+  assert.ok(released.landing);
 });
 
 test('jump warnings arrive early and slow motion gives time to react', () => {
@@ -508,7 +512,7 @@ test('jump warnings arrive early and slow motion gives time to react', () => {
   assert.equal(game.status, 'playing');
 });
 
-test('a failed jump animates the fall before showing Game Over', () => {
+test('a failed jump enters a surface and recovers without Game Over', () => {
   const jump = LEVELS[1]!.jumps[0];
   assert.ok(jump);
   const game = new GameModel(() => 0.5);
@@ -518,18 +522,15 @@ test('a failed jump animates the fall before showing Game Over', () => {
   game.pickupNext = Infinity;
   game.elapsed = jump.time - 0.01;
   game.step(0.05, emptyControls());
-  assert.equal(game.status, 'over');
+  assert.equal(game.status, 'playing');
   assert.equal(game.showGameOver, false);
-  assert.ok(game.fallTimer > 0);
-  assert.equal(game.fallProgress, 0);
+  assert.equal(game.fallTimer, 0);
+  assert.ok(game.landing);
   assert.equal(game.events.includes('over'), false);
-  advance(game, 0.6);
-  assert.ok(game.fallProgress > 0.4);
-  assert.equal(game.showGameOver, false);
-  advance(game, 0.7);
-  assert.equal(game.showGameOver, true);
-  assert.equal(game.fallProgress, 1);
-  assert.ok(game.events.includes('over'));
+  game.distance = game.landing.start + game.landing.length + CONFIG.playerZ + 1;
+  game.step(0.05, emptyControls());
+  assert.equal(game.landing, undefined);
+  assert.equal(game.status, 'playing');
 });
 
 test('roadside jump warnings are visible before the gap', () => {
@@ -857,4 +858,35 @@ test('leaderboard is cookie-only, opt-in, validated and limited to ten', () => {
   board.deny();
   assert.equal(value, undefined);
   assert.equal(board.entries.length, 0);
+});
+
+test('water, sand and gravel slow and steer differently after a jump', () => {
+  const travel = (surface: 'water' | 'sand' | 'gravel') => {
+    const game = new GameModel(() => 0.5);
+    game.start();
+    game.enemyTimer = Infinity;
+    game.pickupNext = Infinity;
+    game.landing = { surface, start: -8, length: 100, age: 0 };
+    const before = game.distance;
+    game.step(0.05, emptyControls());
+    return game.distance - before;
+  };
+  assert.ok(travel('water') < travel('sand'));
+  assert.ok(travel('sand') < travel('gravel'));
+  assert.ok(travel('gravel') < CONFIG.baseSpeed * 0.05);
+});
+
+test('successful jumps land on a short surface patch and show the matching icon', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.level = 2;
+  game.elapsed = 34.99;
+  game.speed = CONFIG.maxSpeed;
+  game.step(0.05, { ...emptyControls(), accelerate: true });
+  assert.ok(game.jump);
+  game.distance = game.jump.at + game.jump.length + CONFIG.playerZ + 1;
+  game.step(0.05, { ...emptyControls(), accelerate: true });
+  assert.equal(game.jump, undefined);
+  assert.equal(game.landing?.surface, 'water');
+  assert.equal(getHazard(game)?.kind, 'water');
 });

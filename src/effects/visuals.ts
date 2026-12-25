@@ -16,6 +16,7 @@ import {
   CONFIG,
   roadCenter,
   roadWidth,
+  type LandingSurface,
   type PickupKind,
 } from '../config/game.ts';
 import type { GameModel } from '../game/model.ts';
@@ -66,6 +67,25 @@ export class VisualEffects {
   private readonly sparks: Mesh[] = [];
   private readonly smoke: Mesh[] = [];
   private readonly snow: Mesh[] = [];
+  private readonly landingParticles: Mesh[] = [];
+  private readonly landingMaterials: Record<LandingSurface, MeshBasicMaterial> =
+    {
+      water: new MeshBasicMaterial({
+        color: 0x73dcff,
+        transparent: true,
+        opacity: 0.75,
+      }),
+      sand: new MeshBasicMaterial({
+        color: 0xe8bb72,
+        transparent: true,
+        opacity: 0.75,
+      }),
+      gravel: new MeshBasicMaterial({
+        color: 0xb49a7c,
+        transparent: true,
+        opacity: 0.75,
+      }),
+    };
   private readonly bubbles: Mesh[] = [];
   private readonly confetti: Mesh[] = [];
   private readonly pickupMaterials: Record<PickupKind, MeshBasicMaterial> = {
@@ -277,6 +297,15 @@ export class VisualEffects {
       this.group.add(flake);
       this.snow.push(flake);
     }
+    for (let i = 0; i < 18; i++) {
+      const particle = new Mesh(
+        new SphereGeometry(0.16, 6, 4),
+        this.landingMaterials.water,
+      );
+      particle.visible = false;
+      this.group.add(particle);
+      this.landingParticles.push(particle);
+    }
     for (let i = 0; i < 48; i++) {
       const colors = [0xff638d, 0xffd54a, 0x59dfff, 0x74f4a8, 0x9b7bff];
       const confetti = new Mesh(
@@ -335,6 +364,18 @@ export class VisualEffects {
       model.distance - CONFIG.playerZ,
       model.levelConfig.bend,
     );
+    for (const [index, particle] of this.landingParticles.entries()) {
+      particle.visible = !!model.landing && model.status === 'playing';
+      if (!model.landing || !particle.visible) continue;
+      particle.material = this.landingMaterials[model.landing.surface];
+      const phase = (model.landing.age * 3 + index * 0.37) % 1;
+      particle.position.set(
+        model.playerX + center + Math.sin(index * 2.4) * (0.6 + phase * 1.8),
+        0.2 + Math.sin(phase * Math.PI) * 1.1,
+        CONFIG.playerZ + 1.2 + phase * 3,
+      );
+      particle.scale.setScalar(0.5 + phase * 0.8);
+    }
     for (const [index, visual] of this.bullets.entries()) {
       const bullet = model.bullets[index];
       visual.visible = bullet?.active ?? false;

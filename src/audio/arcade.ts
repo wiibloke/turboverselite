@@ -58,6 +58,7 @@ export class ArcadeAudio {
         pickup: [440, 1100, 0.24, 'sine'],
         collision: [140, 48, 0.22, 'triangle'],
         crash: [100, 20, 0.75, 'sawtooth'],
+        landing: [220, 65, 0.28, 'triangle'],
         world: [320, 640, 0.3, 'sine'],
         over: [160, 28, 0.65, 'sawtooth'],
         complete: [520, 1250, 0.65, 'triangle'],

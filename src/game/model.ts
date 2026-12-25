@@ -2,7 +2,9 @@ import {
   CONFIG,
   JUNCTIONS,
   LEVELS,
+  LANDING_SURFACES,
   WIDE_ZONES,
+  landingSurface,
   junctionAt,
   playerBoundary,
   roadCenter,
@@ -11,6 +13,7 @@ import {
   wideZoneAt,
   type Environment,
   type Jump,
+  type LandingSurface,
   type LevelDefinition,
   type RoadPatch,
   type GameEvent,
@@ -122,13 +125,25 @@ export class GameModel {
   fallTimer = 0;
   fallStartHeight = 0;
   jump:
-    { id: number; at: number; length: number; progress: number } | undefined;
+    | {
+        id: number;
+        at: number;
+        length: number;
+        progress: number;
+        surface: LandingSurface;
+      }
+    | undefined;
+  landing:
+    | { surface: LandingSurface; start: number; length: number; age: number }
+    | undefined;
   environment: Environment = 'real';
   bonusTimer = 0;
   spinTimer = 0;
   afterburner = false;
   private readonly snowTriggered = new Set<number>();
   private readonly passedJumps = new Set<number>();
+  private readonly jumpPositions = new Map<number, number>();
+  private readonly jumpLengths = new Map<number, number>();
   private readonly passedJunctions = new Set<number>();
   private readonly bonusSpawned = new Set<number>();
   events: GameEvent[] = [];
@@ -205,17 +220,19 @@ export class GameModel {
       at:
         this.jump?.id === index + 1
           ? this.jump.at
-          : world + (jump.time - this.elapsed) * speed,
+          : (this.jumpPositions.get(index + 1) ??
+            world + (jump.time - this.elapsed) * speed),
       required: jump.required,
-      length: jump.length,
+      length: this.jumpLengths.get(index + 1) ?? jump.length,
       time: jump.time,
+      surface: landingSurface(this.level, index + 1),
     }));
   }
 
   get levelPatches(): RoadPatch[] {
     const world = this.distance - CONFIG.playerZ;
     const speed = Math.max(15, this.speed * this.speedMultiplier);
-    return [
+    const patches: RoadPatch[] = [
       ...this.levelConfig.gravel.map((time, index) => ({
         id: index + 1,
         kind: 'gravel' as const,
@@ -232,6 +249,30 @@ export class GameModel {
       duration: 4,
       length: Math.max(35, speed * 4),
     }));
+    for (const jump of this.levelJumps) {
+      patches.push({
+        id: 100 + jump.id,
+        kind: jump.surface ?? 'gravel',
+        time: jump.time ?? 0,
+        at: jump.at + jump.length,
+        duration: 1,
+        length: this.landingLength(jump.surface ?? 'gravel'),
+      });
+    }
+    return patches;
+  }
+
+  get landingSurface(): LandingSurface | undefined {
+    return this.landing?.surface;
+  }
+
+  private landingLength(surface: LandingSurface): number {
+    const speed = Math.max(15, this.speed * this.speedMultiplier);
+    return clamp(
+      speed * LANDING_SURFACES[surface].speed * CONFIG.landingTargetDuration,
+      CONFIG.landingMinLength,
+      CONFIG.landingMaxLength,
+    );
   }
 
   get gravelActive(): boolean {
@@ -376,12 +417,15 @@ export class GameModel {
     this.fallTimer = 0;
     this.fallStartHeight = 0;
     this.jump = undefined;
+    this.landing = undefined;
     this.environment = 'real';
     this.bonusTimer = 0;
     this.spinTimer = 0;
     this.afterburner = false;
     this.snowTriggered.clear();
     this.passedJumps.clear();
+    this.jumpPositions.clear();
+    this.jumpLengths.clear();
     this.passedJunctions.clear();
     this.bonusSpawned.clear();
     this.events = [];
@@ -435,7 +479,10 @@ export class GameModel {
     );
     this.afterburner = controls.accelerate && !controls.brake;
     const timeScale = this.jumpTimeScale;
-    const travel = this.speed * this.speedMultiplier * dt * timeScale;
+    const surface = this.landing?.surface;
+    const surfaceFactor = surface ? LANDING_SURFACES[surface].speed : 1;
+    const travel =
+      this.speed * this.speedMultiplier * dt * timeScale * surfaceFactor;
     const previousDistance = this.distance;
     this.distance += travel;
     if (controls.brake) this.accelerationTime = 0;
@@ -457,6 +504,11 @@ export class GameModel {
     );
     const world = this.distance - CONFIG.playerZ;
     const previousWorld = previousDistance - CONFIG.playerZ;
+    if (this.landing) {
+      this.landing.age += dt;
+      if (world >= this.landing.start + this.landing.length)
+        this.landing = undefined;
+    }
     const boundary = playerBoundary(world, this.playerX);
     this.playerX -=
       (roadCenter(world, this.levelConfig.bend) -
@@ -465,12 +517,19 @@ export class GameModel {
     this.offRoad = Math.abs(this.playerX) > boundary - CONFIG.offRoadMargin;
     const steering = this.offRoad
       ? CONFIG.offRoadSteering
-      : this.snowActive
-        ? 0.45
-        : this.gravelActive
-          ? 0.72
-          : 1;
+      : this.landing
+        ? LANDING_SURFACES[this.landing.surface].steering
+        : this.snowActive
+          ? 0.45
+          : this.gravelActive
+            ? 0.72
+            : 1;
     this.playerX += this.steering * CONFIG.steerSpeed * steering * dt;
+    if (this.landing)
+      this.playerX +=
+        Math.sin(this.elapsed * 5) *
+        LANDING_SURFACES[this.landing.surface].drift *
+        dt;
     if (this.gravelActive)
       this.playerX += Math.sin(this.elapsed * 4) * 2.8 * dt;
     if (this.snowActive) {
@@ -491,7 +550,7 @@ export class GameModel {
     }
     if (Math.abs(this.playerX) > boundary + CONFIG.crashMargin) {
       if (this.jump) {
-        this.failJump();
+        this.crashRoad();
         return;
       }
       this.crashRoad();
@@ -806,8 +865,14 @@ export class GameModel {
         0,
         1,
       );
-      if (world >= this.jump.at + this.jump.length) this.jump = undefined;
-      else if (!controls.accelerate || controls.brake) this.failJump();
+      if (world >= this.jump.at + this.jump.length) {
+        this.land(
+          this.jump.surface,
+          world,
+          this.landingLength(this.jump.surface),
+        );
+        this.jump = undefined;
+      } else if (!controls.accelerate || controls.brake) this.failJump();
       return;
     }
     const jump = this.levelJumps.find(
@@ -818,31 +883,45 @@ export class GameModel {
     );
     if (!jump) return;
     this.passedJumps.add(jump.id);
+    this.jumpPositions.set(jump.id, world);
     if (
       this.speedMultiplier < jump.required ||
       this.speed < CONFIG.jumpTakeoffSpeed ||
       !controls.accelerate ||
       controls.brake
     ) {
-      this.failJump();
+      this.failJump(jump);
       return;
     }
-    this.jump = { id: jump.id, at: world, length: jump.length, progress: 0 };
+    this.jump = {
+      id: jump.id,
+      at: world,
+      length: jump.length,
+      progress: 0,
+      surface: jump.surface ?? 'gravel',
+    };
   }
 
-  private failJump(): void {
+  private failJump(jump?: Jump): void {
     if (this.status === 'over') return;
-    this.crashReason = 'jump';
-    this.damage = 100;
-    this.status = 'over';
-    this.fallStartHeight = this.jump
-      ? Math.sin(this.jump.progress * Math.PI) * 3.8
-      : 0.15;
-    this.fallTimer = CONFIG.jumpFallDuration;
+    const surface = this.jump?.surface ?? jump?.surface ?? 'gravel';
+    const world = this.distance - CONFIG.playerZ;
+    const length = this.landingLength(surface);
+    const id = this.jump?.id ?? jump?.id;
+    if (id !== undefined) {
+      const original = this.jump?.length ?? jump?.length ?? length;
+      const progress = this.jump ? Math.max(0, world - this.jump.at) : 0;
+      this.jumpLengths.set(id, Math.min(original, progress + length));
+    }
+    this.land(surface, world, length);
     this.jump = undefined;
-    this.burst(this.playerX, CONFIG.playerZ, 'enemy', 0xff7439);
-    this.burst(this.playerX, CONFIG.playerZ, 'enemy', 0xffd14c);
-    this.events.push('crash');
+  }
+
+  private land(surface: LandingSurface, world: number, length: number): void {
+    this.landing = { surface, start: world, length, age: 0 };
+    this.crashReason = undefined;
+    this.fallTimer = 0;
+    this.events.push('landing');
   }
 
   private crashRoad(): void {
@@ -872,6 +951,7 @@ export class GameModel {
     this.respawnTimer = CONFIG.respawnDuration;
     this.collisionCooldown = 1.5;
     this.jump = undefined;
+    this.landing = undefined;
   }
 
   private updateBursts(dt: number): void {

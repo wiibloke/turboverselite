@@ -218,7 +218,7 @@ main {
         var(--notice-gap)
     )
   );
-  height: var(--notice-size);
+  height: calc(var(--notice-size) + 14px);
   pointer-events: none;
   transition: width 0.22s ease;
 }
@@ -229,7 +229,7 @@ main {
   position: absolute;
   left: calc(var(--notice-index) * (var(--notice-size) + var(--notice-gap)));
   width: var(--notice-size);
-  height: var(--notice-size);
+  height: calc(var(--notice-size) + 14px);
   display: grid;
   place-items: center;
   border: 2px solid #ffd54a;
@@ -241,13 +241,25 @@ main {
   animation: notice-in 0.22s ease-out;
 }
 .notice svg {
-  width: 70%;
-  height: 70%;
+  width: calc(var(--notice-size) * 0.7);
+  height: calc(var(--notice-size) * 0.7);
+  align-self: start;
+  margin-top: 3px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.notice-word {
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 0.48rem;
+  line-height: 1;
+  color: #edf5ff;
 }
 .notice[data-kind='jump'] {
   border-color: #ffb34f;
@@ -266,6 +278,14 @@ main {
 .notice[data-kind='gravel'] {
   border-color: #e5a76b;
   color: #ffd19b;
+}
+.notice[data-kind='water'] {
+  border-color: #62d9ff;
+  color: #a7eeff;
+}
+.notice[data-kind='sand'] {
+  border-color: #edc17d;
+  color: #ffe1a3;
 }
 .notice[data-kind='rear'] {
   border-color: #ff638d;

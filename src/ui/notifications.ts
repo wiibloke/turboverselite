@@ -23,7 +23,21 @@ export class Notifications {
     element.dataset.kind = notice.kind;
     element.title = notice.label;
     element.setAttribute('aria-label', notice.label);
-    element.innerHTML = `<svg viewBox="0 0 26 26" aria-hidden="true"><path d="${notice.icon}"></path></svg>`;
+    const words: Record<string, string> = {
+      jump: 'JUMP',
+      danger: 'CRASH',
+      snow: 'SNOW',
+      gravel: 'GRAVEL',
+      rear: 'REAR',
+      junction: 'TURN',
+      bonus: 'BONUS',
+      road: 'ROAD',
+      fire: 'FIRE',
+      water: 'WATER',
+      sand: 'SAND',
+    };
+    const word = words[notice.kind] ?? notice.kind.toUpperCase();
+    element.innerHTML = `<svg viewBox="0 0 26 26" aria-hidden="true"><path d="${notice.icon}"></path></svg><span class="notice-word">${word}</span>`;
     this.container.append(element);
     const item = { notice, element, timer: 0 };
     item.timer = window.setTimeout(() => this.remove(item), 5000);

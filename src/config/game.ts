@@ -56,6 +56,10 @@ export const CONFIG = {
   accelerationScoreCap: 1.2,
   brakingScoreRate: 0.35,
   enemyScore: 10,
+  afterburnerBaseLength: 2.5,
+  afterburnerLengthStep: 1.3,
+  afterburnerBaseWidth: 0.65,
+  afterburnerWidthStep: 0.18,
   pickupScore: 50,
   bonusPickupScore: 150,
 } as const;

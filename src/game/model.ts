@@ -126,6 +126,7 @@ export class GameModel {
   environment: Environment = 'real';
   bonusTimer = 0;
   spinTimer = 0;
+  afterburner = false;
   private readonly snowTriggered = new Set<number>();
   private readonly passedJumps = new Set<number>();
   private readonly passedJunctions = new Set<number>();
@@ -176,6 +177,20 @@ export class GameModel {
 
   get levelScore(): number {
     return this.bonusScore + Math.floor(this.distancePoints);
+  }
+
+  get afterburnerLength(): number {
+    return (
+      CONFIG.afterburnerBaseLength +
+      (this.speedMultiplier - 1) * CONFIG.afterburnerLengthStep
+    );
+  }
+
+  get afterburnerWidth(): number {
+    return (
+      CONFIG.afterburnerBaseWidth +
+      (this.speedMultiplier - 1) * CONFIG.afterburnerWidthStep
+    );
   }
 
   get levelConfig(): LevelDefinition {
@@ -364,6 +379,7 @@ export class GameModel {
     this.environment = 'real';
     this.bonusTimer = 0;
     this.spinTimer = 0;
+    this.afterburner = false;
     this.snowTriggered.clear();
     this.passedJumps.clear();
     this.passedJunctions.clear();
@@ -382,6 +398,7 @@ export class GameModel {
   step(dt: number, controls: Controls): void {
     dt = Math.min(dt, 0.05);
     if (this.status !== 'playing') {
+      this.afterburner = false;
       if (this.fallTimer > 0) {
         this.fallTimer = Math.max(0, this.fallTimer - dt);
         if (this.fallTimer === 0) this.events.push('over');
@@ -395,6 +412,7 @@ export class GameModel {
     this.spinTimer = Math.max(0, this.spinTimer - dt);
     this.updateFirePower(dt);
     if (this.respawnTimer > 0) {
+      this.afterburner = false;
       this.respawnTimer = Math.max(0, this.respawnTimer - dt);
       this.bonusTimer = Math.max(0, this.bonusTimer - dt);
       this.updateBursts(dt);
@@ -415,6 +433,7 @@ export class GameModel {
       (targetSpeed > this.speed ? CONFIG.acceleration : CONFIG.deceleration) *
         dt,
     );
+    this.afterburner = controls.accelerate && !controls.brake;
     const timeScale = this.jumpTimeScale;
     const travel = this.speed * this.speedMultiplier * dt * timeScale;
     const previousDistance = this.distance;
@@ -526,6 +545,20 @@ export class GameModel {
           : enemy.z < CONFIG.playerZ - 5 && enemy.z > -45)
       ) {
         this.fireEnemy(enemy);
+      }
+      if (
+        enemy.active &&
+        this.afterburner &&
+        Math.abs(enemy.x - this.playerX) <
+          this.afterburnerWidth + CONFIG.enemyWidth / 2 &&
+        Math.min(previousZ, enemy.z) <=
+          CONFIG.playerZ + this.afterburnerLength + 1.5 &&
+        Math.max(previousZ, enemy.z) >= CONFIG.playerZ + 1.2
+      ) {
+        enemy.active = false;
+        this.bonusScore += CONFIG.enemyScore;
+        this.burst(enemy.x, enemy.z, 'enemy', 0xffa437);
+        this.events.push('enemy');
       }
       if (
         enemy.active &&

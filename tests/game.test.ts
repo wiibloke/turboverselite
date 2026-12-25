@@ -15,6 +15,11 @@ import { createCar } from '../src/player/car.ts';
 import { surfaceTexture } from '../src/environment/textures.ts';
 import { Mesh } from 'three';
 import { getHazard } from '../src/ui/hazard.ts';
+import {
+  Leaderboard,
+  qualifies,
+  type CookieStore,
+} from '../src/ui/leaderboard.ts';
 
 function advance(
   model: GameModel,
@@ -792,4 +797,64 @@ test('jump gaps and ramps follow the road curvature instead of floating straight
   assert.ok(Math.abs(positions.getX(1) - roadWidth(jump.at) / 2) < 0.01);
   assert.equal(ramp.position.z, 1.5);
   assert.ok(ramp.rotation.x > 0);
+});
+
+test('afterburner grows with speed and destroys enemies behind the player', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  game.step(0.05, { ...emptyControls(), accelerate: true });
+  assert.equal(game.afterburner, true);
+  const small = game.afterburnerLength;
+  game.speedMultiplier = 4;
+  assert.ok(game.afterburnerLength > small);
+  const enemy = game.enemies[0];
+  assert.ok(enemy);
+  enemy.active = true;
+  enemy.x = 0;
+  enemy.z = CONFIG.playerZ + 3;
+  enemy.speed = 0;
+  enemy.target = 0;
+  enemy.timer = Infinity;
+  game.step(0.05, { ...emptyControls(), accelerate: true });
+  assert.equal(enemy.active, false);
+  assert.equal(game.bonusScore, CONFIG.enemyScore);
+  game.step(0.05, { ...emptyControls(), brake: true });
+  assert.equal(game.afterburner, false);
+});
+
+test('leaderboard is cookie-only, opt-in, validated and limited to ten', () => {
+  let value: string | undefined;
+  let writes = 0;
+  const cookies: CookieStore = {
+    read: () => value,
+    write: (next) => {
+      value = next;
+      writes++;
+      return true;
+    },
+    clear: () => {
+      value = undefined;
+      return true;
+    },
+  };
+  const board = new Leaderboard(cookies);
+  board.load();
+  assert.equal(board.consent, 'unknown');
+  assert.equal(writes, 0);
+  assert.equal(board.save('ABC', 100), false);
+  assert.equal(writes, 0);
+  assert.equal(board.allow(), true);
+  assert.equal(writes, 1);
+  assert.equal(board.save('ab', 100), false);
+  assert.equal(board.save('abc', 100), true);
+  assert.equal(board.entries[0]?.initials, 'ABC');
+  for (let i = 0; i < 12; i++) board.save('XYZ', 200 + i);
+  assert.equal(board.entries.length, 10);
+  assert.equal(board.entries[0]?.score, 211);
+  assert.equal(qualifies(board.entries, 100), false);
+  board.deny();
+  assert.equal(value, undefined);
+  assert.equal(board.entries.length, 0);
 });

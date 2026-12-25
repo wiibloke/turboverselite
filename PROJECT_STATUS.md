@@ -22,8 +22,8 @@
 - The TURBO VERSE LITE title stays centered in the gameplay area below the
   score line and above the start/level menu, with stacked TURBO/VERSE words,
   a bottom-right LITE stamp, and warm metallic/real plus neon sci-fi halves.
-  The logo is doubled in size with a stronger sci-fi glow; start/level text
-  sits near the car so it does not compete with the title.
+  The logo is enlarged again with a stronger sci-fi glow; start/level text
+  sits above the car so it does not clip over the vehicle.
 - Difficulty update: sharper drifting bends, short traversable junctions,
   denser enemy traffic, off-road grip loss and in-place recovery with halved
   power, and three bridge jumps with speed thresholds and crash effects.
@@ -49,6 +49,16 @@
   sci-fi structures, improved lighting and shadows, and pooled effect trails.
 - Enemies can approach from behind and fire from ahead or behind; enemy shots
   are distinct, dodgeable, and blocked by shield.
+- Accelerating activates a speed-scaled afterburner that destroys trailing
+  enemies for points. Progress notifications are icon-only, queue from center
+  to right up to five, stay centered, auto-clear after five seconds, and puff
+  away when replaced.
+- The optional TOP 10 leaderboard stores only three initials and scores in a
+  cookie after explicit consent; denial/removal clears access, and no other
+  personal details are stored.
+- The logo is hidden during gameplay and shown on start/level screens.
+- The TURBO word has subtle left-trailing flames; the start/level menu moves
+  up responsively so it stays clear of the car.
 - Speed pickups advance in 0.5× steps to the same 4× maximum, with more
   pickups available before jumps. Tree contact shadows render immediately and
   the real shadow frustum is expanded; canvas and procedural surface resolution
@@ -65,14 +75,16 @@
   physical junction/jump rendering, lane-selected worlds, premium pickups and
   held acceleration for jumps, early warning/slow motion and the falling crash,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
-  jump ramps, and icon warnings. All 36 tests pass.
+  jump ramps, icon warnings, afterburner collisions and cookie leaderboard
+  validation. All 38 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset
   the HUD; the extended race and hazards are covered by automated tests. The
   90-second timer and off-road crash/recovery warning were also checked in
   the browser. The game fills portrait and desktop viewports without overflow;
-  the top-left firepower meter was verified at 390×844.
+  the firepower popup, logo visibility, cookie consent and five-icon queue
+  expiry were verified in-browser.
 - Vite emits an informational Three.js bundle-size warning; production source
   maps are enabled. npm audit reported zero vulnerabilities.
 - Chrome and Safari are installed on this Mac. Edge and Firefox were not found;

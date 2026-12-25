@@ -10,8 +10,30 @@
     <main id="app">
       <section id="game" aria-label="TURBO VERSE LITE arcade game">
         <h1 id="game-logo" aria-label="TURBO VERSE LITE">
-          <span class="real">TURBO</span><span class="sci-fi">VERSE</span
-          ><small>LITE</small>
+          <span class="real"
+            >TURBO<svg
+              class="logo-fire"
+              viewBox="0 0 500 150"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="logo-fire-gradient">
+                  <stop stop-color="#ff6437" />
+                  <stop offset=".55" stop-color="#ffb84f" />
+                  <stop offset="1" stop-color="#fff0a1" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M500 20C420 8 390 46 320 30S220 58 150 38 70 58 0 32C75 64 100 42 160 67S260 52 320 70 420 42 500 55Z"
+              />
+              <path
+                d="M500 62C420 48 385 82 315 68S220 98 145 75 70 98 0 72C75 108 105 83 160 105S260 92 320 110 420 82 500 95Z"
+              />
+              <path
+                d="M500 108C420 94 385 125 315 110S220 140 145 118 70 140 0 115C75 145 105 125 160 140S260 128 320 143 420 125 500 135Z"
+              /></svg></span
+          ><span class="sci-fi">VERSE</span><small>LITE</small>
         </h1>
         <div id="hud" aria-label="Game information">
           <div class="hud-stats">
@@ -30,29 +52,64 @@
             >
             <span id="timer">1:30</span>
             <span id="level">LEVEL 1/10</span>
+            <button id="leaderboard-button" type="button">TOP 10</button>
           </div>
-        </div>
-        <div id="power-indicator" aria-label="Firepower boost" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M13 2 4 14h7l-1 8 10-12h-7l1-8Z" />
-          </svg>
-          <div><b id="power-value">×1</b><span id="power-time">10s</span></div>
         </div>
         <div id="viewport" role="img" aria-label="Top-down racing road"></div>
-        <div id="hazard" role="status" hidden>
-          <svg viewBox="0 0 26 26" aria-hidden="true">
-            <path id="hazard-icon" d="" />
-          </svg>
-          <div>
-            <strong id="hazard-title"></strong><span id="hazard-detail"></span>
-          </div>
-        </div>
+        <div
+          id="hazard"
+          role="status"
+          aria-label="Game notifications"
+          aria-live="polite"
+        ></div>
         <section id="overlay" aria-label="Game menu">
           <div>
             <h2 id="overlay-title">READY TO RACE?</h2>
             <p id="progress">LEVEL 1/10 • OPEN ROAD</p>
             <p id="overlay-summary">90 seconds. Ten levels. Make it count.</p>
             <button id="play" type="button">PLAY</button>
+          </div>
+        </section>
+        <section id="leaderboard-panel" aria-label="Top 10 leaderboard" hidden>
+          <div>
+            <button
+              id="leaderboard-close"
+              type="button"
+              aria-label="Close leaderboard"
+            >
+              ×
+            </button>
+            <h2>TOP 10</h2>
+            <ol id="leaderboard-list"></ol>
+            <div id="leaderboard-consent">
+              <p>
+                Optional leaderboard cookie only. It stores three initials and
+                scores on this browser. No name, email, tracking, or other
+                personal details are stored.
+              </p>
+              <p>
+                Removing cookies or choosing No removes access to this
+                leaderboard.
+              </p>
+              <button id="leaderboard-allow" type="button">ALLOW COOKIE</button>
+              <button id="leaderboard-deny" type="button">NO THANKS</button>
+            </div>
+            <form id="leaderboard-form" novalidate hidden>
+              <label for="leaderboard-initials">3 INITIALS</label>
+              <input
+                id="leaderboard-initials"
+                maxlength="3"
+                pattern="[A-Za-z]{3}"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <span id="leaderboard-score"></span>
+              <button type="submit">SAVE SCORE</button>
+            </form>
+            <button id="leaderboard-clear" type="button" hidden>
+              REMOVE COOKIE
+            </button>
+            <p id="leaderboard-message" role="status"></p>
           </div>
         </section>
         <p id="status" class="sr-only" role="status">

@@ -136,6 +136,28 @@ export class VisualEffects {
     new OctahedronGeometry(0.45),
     new MeshBasicMaterial({ color: 0xfff27a }),
   );
+  private readonly afterburnerOuter = new Mesh(
+    new ConeGeometry(0.5, 1, 16),
+    new MeshBasicMaterial({
+      color: 0xff7437,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    }),
+  );
+  private readonly afterburnerInner = new Mesh(
+    new ConeGeometry(0.32, 1, 16),
+    new MeshBasicMaterial({
+      color: 0x8df6ff,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }),
+  );
+  private readonly afterburnerCore = new Mesh(
+    new SphereGeometry(0.32, 10, 8),
+    new MeshBasicMaterial({ color: 0xfff2a0 }),
+  );
   private readonly shieldRing = new Mesh(
     this.haloGeometry,
     new MeshBasicMaterial({
@@ -273,6 +295,13 @@ export class VisualEffects {
     this.ripple.rotation.x = -Math.PI / 2;
     this.ripple.visible = false;
     this.group.add(this.shield, this.shieldRing, this.muzzle, this.ripple);
+    this.afterburnerOuter.rotation.x = Math.PI / 2;
+    this.afterburnerInner.rotation.x = Math.PI / 2;
+    this.group.add(
+      this.afterburnerOuter,
+      this.afterburnerInner,
+      this.afterburnerCore,
+    );
     for (let i = 0; i < 24; i++) {
       const tile = new Mesh(
         this.finishGeometry,
@@ -387,6 +416,41 @@ export class VisualEffects {
       model.status === 'playing' && model.fireCooldown > 0.13;
     this.muzzle.position.set(model.playerX + center, 0.8, CONFIG.playerZ - 2);
     this.muzzle.scale.setScalar(model.fireMultiplier >= 4 ? 1.3 : 0.8);
+    this.afterburnerOuter.visible =
+      model.afterburner && model.status === 'playing';
+    this.afterburnerInner.visible =
+      model.afterburner && model.status === 'playing';
+    this.afterburnerCore.visible =
+      model.afterburner && model.status === 'playing';
+    if (model.afterburner) {
+      const flicker = 0.9 + Math.sin(model.elapsed * 35) * 0.1;
+      const x = model.playerX + center;
+      const length = model.afterburnerLength * flicker;
+      this.afterburnerOuter.position.set(
+        x,
+        0.65,
+        CONFIG.playerZ + 1.8 + length / 2,
+      );
+      this.afterburnerOuter.scale.set(
+        model.afterburnerWidth * 1.4,
+        length,
+        model.afterburnerWidth,
+      );
+      this.afterburnerInner.position.set(
+        x,
+        0.65,
+        CONFIG.playerZ + 1.8 + length * 0.34,
+      );
+      this.afterburnerInner.scale.set(
+        model.afterburnerWidth * 0.8,
+        length * 0.7,
+        model.afterburnerWidth * 0.8,
+      );
+      this.afterburnerCore.position.set(x, 0.65, CONFIG.playerZ + 1.8);
+      this.afterburnerCore.scale.setScalar(
+        0.75 + Math.sin(model.elapsed * 40) * 0.1,
+      );
+    }
     let sparkIndex = 0;
     let bubbleIndex = 0;
     let smokeIndex = 0;

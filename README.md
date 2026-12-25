@@ -58,6 +58,12 @@ and portrait mobile-sized screens; controls remain keyboard-based.
 - Cars use rounded procedural bodies, glass cabins and detailed wheels. The
   road and scenery use original procedural textures, softer lighting and
   immediate contact shadows; rendering is doubled for sharper visuals.
+- Hold accelerate for a rear afterburner that grows with speed and destroys
+  cars in its flame for 10 points.
+- The optional TOP 10 leaderboard stores only three initials and scores in a
+  browser cookie. It asks for consent first; no name, email, tracking, or
+  other personal details are stored. Removing cookies or denying consent
+  removes access to the leaderboard.
 - The game uses original procedural geometry and synthesized Web Audio
   effects; no external artwork, soundtrack, AI, cloud, or paid API is used.
 

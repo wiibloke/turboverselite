@@ -5,11 +5,14 @@ import {
   Float32BufferAttribute,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   SphereGeometry,
+  PlaneGeometry,
   TorusGeometry,
 } from 'three';
+import { glowTexture } from '../environment/textures.ts';
 
 export interface Car {
   group: Group;
@@ -26,7 +29,9 @@ const geometries = {
   spoke: new BoxGeometry(0.055, 0.32, 0.055),
   cap: new SphereGeometry(0.1, 10, 8),
   lamp: new SphereGeometry(1, 12, 8),
+  glow: new PlaneGeometry(1, 1),
 };
+const glowMap = glowTexture();
 
 function material(
   color: number,
@@ -112,7 +117,7 @@ function addMesh(
   return mesh;
 }
 
-export function createCar(variant = 0, color = 0xff5b36): Car {
+export function createCar(variant = 0, color = 0x173d60): Car {
   const group = new Group();
   const body = new MeshPhysicalMaterial({
     color,
@@ -136,22 +141,41 @@ export function createCar(variant = 0, color = 0xff5b36): Car {
   const lamp = material(0xf0ffff, 0x8aefff, 0.18);
   const rear = material(0xff394f, 0xff1640, 0.25);
   const accent = material(
-    variant === 1 ? 0x74e5ff : variant === 2 ? 0xffcf62 : 0x17283a,
+    variant === 1
+      ? 0x74e5ff
+      : variant === 2
+        ? 0xffcf62
+        : variant === 3
+          ? 0xff6b45
+          : 0x58eaff,
     0,
     0.35,
   );
+  const underglow = new MeshBasicMaterial({
+    color: variant === 0 ? 0x53e6ff : 0xff405f,
+    map: glowMap,
+    transparent: true,
+    opacity: variant === 0 ? 0.4 : 0.6,
+    depthWrite: false,
+  });
+  const glow = new Mesh(geometries.glow, underglow);
+  glow.name = 'car-underglow';
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.08;
+  glow.scale.set(variant === 0 ? 3.8 : 4.2, variant === 0 ? 5.8 : 6.2, 1);
+  group.add(glow);
 
   box(group, dark, 0, 0.4, 0, 1.85, 0.18, 3.5);
   const shell = addMesh(
     group,
     loft([
-      { z: -1.95, width: 0.78, bottom: 0.5, top: 0.82 },
+      { z: -2.05, width: 0.72, bottom: 0.42, top: 0.72 },
       { z: -1.55, width: 1.02, bottom: 0.48, top: 1.02 },
       { z: -0.8, width: 1.08, bottom: 0.48, top: 1.08 },
       { z: 0.25, width: 1.04, bottom: 0.48, top: 1.06 },
       { z: 1.2, width: 1.1, bottom: 0.48, top: 1.08 },
       { z: 1.75, width: 0.98, bottom: 0.5, top: 0.96 },
-      { z: 1.95, width: 0.8, bottom: 0.55, top: 0.82 },
+      { z: 2.05, width: 0.8, bottom: 0.48, top: 0.82 },
     ]),
     body,
   );
@@ -183,6 +207,20 @@ export function createCar(variant = 0, color = 0xff5b36): Car {
     head.scale.set(0.29, 0.12, 0.13);
     head.rotation.y = side * -0.15;
     group.add(head);
+    const beam = new Mesh(
+      geometries.glow,
+      new MeshBasicMaterial({
+        color: 0x8aefff,
+        map: glowMap,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+      }),
+    );
+    beam.rotation.x = -Math.PI / 2;
+    beam.position.set(side * 0.68, 0.18, -2.1);
+    beam.scale.set(1.1, 1.6, 1);
+    group.add(beam);
     const tail = new Mesh(geometries.lamp, rear);
     tail.position.set(side * 0.67, 0.82, 1.83);
     tail.scale.set(0.3, 0.1, 0.1);
@@ -190,6 +228,21 @@ export function createCar(variant = 0, color = 0xff5b36): Car {
     box(group, dark, side * 0.65, 0.58, -1.91, 0.42, 0.17, 0.08);
     box(group, trim, side * 0.86, 1.05, 0.1, 0.09, 0.08, 0.65);
     box(group, dark, side * 0.87, 0.6, 0.05, 0.08, 0.08, 1.3);
+    box(group, dark, side * 1.02, 0.46, 0.15, 0.18, 0.12, 2.3);
+    box(group, accent, side * 1.06, 0.5, 0.15, 0.04, 0.04, 2.1);
+    const intake = box(group, dark, side * 0.96, 0.72, 0.65, 0.08, 0.25, 0.65);
+    intake.rotation.z = side * -0.18;
+    const lightStrip = box(
+      group,
+      lamp,
+      side * 0.68,
+      0.87,
+      -1.86,
+      0.42,
+      0.045,
+      0.08,
+    );
+    lightStrip.rotation.y = side * -0.2;
     const mirror = new Mesh(geometries.cap, body);
     mirror.position.set(side * 1.04, 1.12, -0.48);
     mirror.scale.set(1.5, 0.65, 1);
@@ -223,11 +276,17 @@ export function createCar(variant = 0, color = 0xff5b36): Car {
       cap.position.set(side * 1.35, 0.48, z);
       cap.scale.x = 0.45;
       group.add(cap);
+      box(group, rear, side * 1.22, 0.48, z + 0.18, 0.08, 0.18, 0.12);
     }
   }
   box(group, dark, 0, 0.56, -1.93, 0.65, 0.13, 0.1);
   box(group, trim, 0, 0.78, -1.93, 0.42, 0.045, 0.08);
   box(group, dark, 0, 0.62, 1.92, 1.2, 0.17, 0.1);
+  box(group, dark, 0, 0.38, -2.02, 1.65, 0.12, 0.28);
+  box(group, accent, 0, 0.4, -2.15, 1.5, 0.04, 0.08);
+  box(group, dark, 0, 0.4, 2.02, 1.65, 0.14, 0.28);
+  for (const side of [-1, 1])
+    box(group, dark, side * 0.45, 0.42, 2.08, 0.18, 0.18, 0.3);
   if (variant === 0) {
     box(group, accent, 0, 1.08, -1.03, 0.23, 0.025, 0.75);
     box(group, accent, 0, 1.06, 1.18, 0.23, 0.025, 0.75);

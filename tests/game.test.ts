@@ -3,9 +3,13 @@ import { test } from 'node:test';
 import {
   CONFIG,
   JUMPS,
+  JUNCTIONS,
   LEVELS,
+  LEVEL_THEMES,
   RACE_DISTANCE,
   RACE_PACE,
+  splitSchedule,
+  splitProfile,
   WIDE_ZONES,
   pickupSchedule,
   junctionAt,
@@ -13,13 +17,15 @@ import {
   roadWidth,
 } from '../src/config/game.ts';
 import { GameModel, emptyControls } from '../src/game/model.ts';
-import { Road } from '../src/environment/road.ts';
+import { Road, roadSegment } from '../src/environment/road.ts';
 import { createCar } from '../src/player/car.ts';
 import { surfaceTexture } from '../src/environment/textures.ts';
 import { Mesh } from 'three';
 import { getHazard, WARNING_ICON } from '../src/ui/hazard.ts';
 import { fireProgress, speedProgress } from '../src/ui/meters.ts';
 import { mergeControls, readHandedness } from '../src/input/touch.ts';
+import { renderQuality } from '../src/core/quality.ts';
+import { trackNote, trackPath } from '../src/ui/tracks.ts';
 import {
   Leaderboard,
   qualifies,
@@ -206,12 +212,12 @@ test('damage reaches 100, ends gameplay, and restart resets all state', () => {
   assert.equal(game.bullets.filter((bullet) => bullet.active).length, 0);
 });
 
-test('finishes at 90 seconds, shows a physical line and awards distance points', () => {
+test('finishes at 180 seconds, shows a physical line and awards distance points', () => {
   const game = new GameModel(() => 0.5);
   game.start();
   game.enemyTimer = 1000;
   game.pickupNext = Infinity;
-  for (let i = 0; i < 88 * 60; i++) {
+  for (let i = 0; i < (CONFIG.duration - 2) * 60; i++) {
     game.playerX = 0;
     game.step(1 / 60, emptyControls());
   }
@@ -228,7 +234,7 @@ test('finishes at 90 seconds, shows a physical line and awards distance points',
   assert.equal(game.distance, distance);
 });
 
-test('fixed level maps take 90 seconds at normal speed and finish faster with acceleration', () => {
+test('fixed level maps take 180 seconds at normal speed and finish faster with acceleration', () => {
   const normal = new GameModel(() => 0.5);
   const accelerated = new GameModel(() => 0.5);
   for (const game of [normal, accelerated]) {
@@ -236,7 +242,7 @@ test('fixed level maps take 90 seconds at normal speed and finish faster with ac
     game.enemyTimer = Infinity;
     game.pickupNext = Infinity;
   }
-  for (let i = 0; i < 55 * 60; i++) {
+  for (let i = 0; i < 110 * 60; i++) {
     normal.playerX = 0;
     accelerated.playerX = 0;
     normal.step(1 / 60, emptyControls());
@@ -419,29 +425,31 @@ test('pickup schedules are sparse but provide enough speed before each level jum
     14,
   );
   assert.ok(
-    hard.filter((item) => item.kind === 'speed' && item.time < 26).length >= 6,
+    hard.filter((item) => item.kind === 'speed' && item.time < 55).length >= 6,
   );
-  assert.equal(junctionAt(650)?.side, -1);
-  assert.ok(playerBoundary(650, -1) > playerBoundary(650, 1));
+  assert.equal(junctionAt(JUNCTIONS[0]!.at)?.side, -1);
+  assert.ok(
+    playerBoundary(JUNCTIONS[0]!.at, -1) > playerBoundary(JUNCTIONS[0]!.at, 1),
+  );
 });
 
 test('bridge gaps and junction branches are physically rendered at their road positions', () => {
   const road = new Road();
   road.update(0);
   const jump = road.group.getObjectByName('bridge-jump-1');
-  const junction = road.group.getObjectByName('road-junction-650');
+  const junction = road.group.getObjectByName(
+    `road-junction-${JUNCTIONS[0]!.at}`,
+  );
   assert.ok(jump);
   assert.ok(junction);
   assert.equal(jump.visible, false);
   assert.equal(junction.visible, false);
-  road.update(650 + CONFIG.playerZ);
+  road.update(JUNCTIONS[0]!.at + CONFIG.playerZ);
   assert.equal(junction.visible, true);
   road.update(JUMPS[0]!.at + CONFIG.playerZ);
   assert.equal(jump.visible, true);
   const strip = road.group.children.find(
-    (child) =>
-      child.name === 'road-strip' &&
-      Math.abs(child.position.z - CONFIG.playerZ) < 0.01,
+    (child) => child.name === 'road-strip' && !child.visible,
   );
   assert.ok(strip);
   assert.equal(strip.visible, false);
@@ -452,14 +460,14 @@ test('junctions switch worlds based on the car lane and reset on restart', () =>
   game.start();
   game.enemyTimer = Infinity;
   game.pickupNext = Infinity;
-  game.distance = 650 + CONFIG.playerZ - 0.1;
+  game.distance = JUNCTIONS[0]!.at + CONFIG.playerZ - 0.1;
   game.playerX = -8;
   game.step(0.05, emptyControls());
   assert.equal(game.environment, 'sci-fi');
   assert.ok(game.events.includes('world'));
   game.start();
   assert.equal(game.environment, 'real');
-  game.distance = 650 + CONFIG.playerZ - 0.1;
+  game.distance = JUNCTIONS[0]!.at + CONFIG.playerZ - 0.1;
   game.playerX = 0;
   game.step(0.05, emptyControls());
   assert.equal(game.environment, 'real');
@@ -662,7 +670,9 @@ test('enemies can approach from behind and fire toward the player from either di
   const behind = game.enemies.find((enemy) => enemy.fromBehind);
   assert.ok(behind);
   assert.ok(behind.z > CONFIG.playerZ);
+  assert.ok(behind.z >= 27);
   behind.x = 0;
+  behind.z = 20;
   behind.fireTimer = 0;
   game.step(0.05, emptyControls());
   const rearShot = game.enemyBullets.find((bullet) => bullet.active);
@@ -698,13 +708,13 @@ test('enemy bullets damage the player but can be dodged or blocked by shield', (
   bullet.z = CONFIG.playerZ - 1;
   bullet.vz = CONFIG.enemyProjectileSpeed;
   game.step(0.05, emptyControls());
-  assert.equal(game.damage, CONFIG.enemyShotDamage);
+  assert.equal(game.damage, CONFIG.enemyAmmoDamage.bullet);
   game.playerX = 3;
   bullet.active = true;
   bullet.x = 0;
   bullet.z = CONFIG.playerZ - 1;
   game.step(0.05, emptyControls());
-  assert.equal(game.damage, CONFIG.enemyShotDamage);
+  assert.equal(game.damage, CONFIG.enemyAmmoDamage.bullet);
   game.playerX = 0;
   game.shield = 10;
   game.shotCooldown = 0;
@@ -712,7 +722,27 @@ test('enemy bullets damage the player but can be dodged or blocked by shield', (
   bullet.x = 0;
   bullet.z = CONFIG.playerZ - 1;
   game.step(0.05, emptyControls());
-  assert.equal(game.damage, CONFIG.enemyShotDamage);
+  assert.equal(game.damage, CONFIG.enemyAmmoDamage.bullet);
+});
+
+test('opponent bullets, missiles and mines deal increasing damage up to eight percent', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  for (const kind of ['bullet', 'missile', 'mine'] as const) {
+    const bullet = game.enemyBullets[0]!;
+    bullet.active = true;
+    bullet.kind = kind;
+    bullet.x = 0;
+    bullet.z = CONFIG.playerZ - 1;
+    bullet.vz = CONFIG.enemyProjectileSpeed;
+    game.shotCooldown = 0;
+    const before = game.damage;
+    game.step(0.05, emptyControls());
+    assert.equal(game.damage - before, CONFIG.enemyAmmoDamage[kind]);
+  }
+  assert.equal(CONFIG.enemyAmmoDamage.mine, 8);
 });
 
 test('speed pickups advance in eight half steps from 1 to 5', () => {
@@ -779,9 +809,9 @@ test('trees have immediate contact shadows as well as real shadow casting', () =
   assert.equal(shadows, 30);
 });
 
-test('campaign has ten 90-second levels with progressive hazards', () => {
+test('campaign has ten 180-second levels with progressive hazards', () => {
   assert.equal(LEVELS.length, 10);
-  assert.equal(CONFIG.duration, 90);
+  assert.equal(CONFIG.duration, 180);
   assert.equal(LEVELS[0]!.jumps.length, 0);
   assert.equal(LEVELS[1]!.jumps[0]!.required, 1);
   assert.equal(LEVELS[2]!.jumps[0]!.required, 2);
@@ -819,11 +849,11 @@ test('gravel and snow activate by level and snow can spin the car', () => {
   const game = new GameModel(() => 0.5);
   game.start();
   game.level = 4;
-  setRaceTime(game, 18);
+  setRaceTime(game, LEVELS[3]!.gravel[0]!);
   assert.equal(game.gravelActive, true);
   assert.equal(game.snowActive, false);
   game.level = 6;
-  setRaceTime(game, 24.99);
+  setRaceTime(game, LEVELS[5]!.snow[0]! - 0.01);
   game.enemyTimer = Infinity;
   game.pickupNext = Infinity;
   game.step(0.05, emptyControls());
@@ -836,14 +866,14 @@ test('warnings have large icon semantics and jump warnings include reaction time
   const game = new GameModel(() => 0.5);
   game.start();
   game.level = 2;
-  setRaceTime(game, 32);
+  setRaceTime(game, LEVELS[1]!.jumps[0]!.time - 3);
   const warning = getHazard(game);
   assert.ok(warning);
   assert.equal(warning.title, 'JUMP AHEAD');
   assert.ok(warning.detail.includes('3s'));
   assert.ok(warning.icon.length > 10);
   game.level = 6;
-  setRaceTime(game, 26);
+  setRaceTime(game, LEVELS[5]!.snow[0]! + 1);
   assert.equal(getHazard(game)?.kind, 'snow');
 });
 
@@ -863,6 +893,21 @@ test('jump gaps and ramps follow the road curvature instead of floating straight
   assert.ok(Math.abs(positions.getX(1) - roadWidth(jump.at) / 2) < 0.01);
   assert.equal(ramp.position.z, 1.5);
   assert.ok(ramp.rotation.x > 0);
+});
+
+test('road segments are clipped at jump edges instead of overlapping the gap', () => {
+  const jump = { id: 1, at: 100, length: 20, required: 1 };
+  const unchanged = roadSegment(98, 2.2, [jump]);
+  assert.ok(unchanged);
+  assert.equal(unchanged.center, 98);
+  assert.ok(Math.abs(unchanged.depth - 2.2) < 0.0001);
+  const before = roadSegment(99.5, 2.2, [jump]);
+  assert.ok(before);
+  assert.ok(before.center + before.depth / 2 < jump.at);
+  assert.equal(roadSegment(105, 2.2, [jump]), undefined);
+  const after = roadSegment(120.5, 2.2, [jump]);
+  assert.ok(after);
+  assert.ok(after.center - after.depth / 2 > jump.at + jump.length);
 });
 
 test('afterburner grows with speed and destroys enemies behind the player', () => {
@@ -914,9 +959,18 @@ test('leaderboard is cookie-only, opt-in, validated and limited to ten', () => {
   assert.equal(board.allow(), true);
   assert.equal(writes, 1);
   assert.equal(board.save('ab', 100), false);
-  assert.equal(board.save('abc', 100, 1700000000000), true);
+  assert.equal(board.save('abc', 100, 1700000000000, 3), true);
   assert.equal(board.entries[0]?.initials, 'ABC');
   assert.equal(board.entries[0]?.achievedAt, 1700000000000);
+  assert.equal(board.entries[0]?.level, 3);
+  const restored = new Leaderboard(cookies);
+  restored.load();
+  assert.equal(restored.entries[0]?.level, 3);
+  assert.equal(board.save('A1B', 150), true);
+  assert.equal(
+    board.entries.some((entry) => entry.initials === 'A1B'),
+    true,
+  );
   for (let i = 0; i < 12; i++) board.save('XYZ', 200 + i);
   assert.equal(board.entries.length, 10);
   assert.equal(board.entries[0]?.score, 211);
@@ -946,7 +1000,7 @@ test('successful jumps land on a short surface patch and show the matching icon'
   const game = new GameModel(() => 0.5);
   game.start();
   game.level = 2;
-  beforeJump(game, 35);
+  beforeJump(game, LEVELS[1]!.jumps[0]!.time);
   game.speed = CONFIG.maxSpeed;
   game.step(0.05, { ...emptyControls(), accelerate: true });
   assert.ok(game.jump);
@@ -1022,4 +1076,65 @@ test('ammo drops are reduced by roughly thirty percent after the first kill', ()
     if (game.events.includes('ammo-drop')) drops.push(kills);
   }
   assert.deepEqual(drops, [1, 6, 9, 15, 18, 24, 27, 30]);
+});
+
+test('graphics quality caps mobile resolution and shadows while retaining desktop detail', () => {
+  assert.deepEqual(renderQuality(390, 3, true), {
+    pixelRatio: 1.5,
+    shadowSize: 1024,
+    reflectionIntensity: 0.6,
+  });
+  assert.deepEqual(renderQuality(1280, 3, false), {
+    pixelRatio: 2,
+    shadowSize: 2048,
+    reflectionIntensity: 0.8,
+  });
+});
+
+test('roadside obstacles damage the player and 100 percent triggers a dramatic explosion', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  const obstacle = game.levelObstacles[0]!;
+  game.distance = obstacle.at + CONFIG.playerZ - 0.1;
+  game.playerX =
+    obstacle.side *
+    (roadWidth(obstacle.at) / 2 + (obstacle.kind === 'hay' ? 0.4 : 1));
+  game.damage = 90;
+  game.step(0.05, emptyControls());
+  assert.equal(game.status, 'over');
+  assert.equal(game.damage, 100);
+  assert.ok(game.explosionTimer > 0);
+  assert.equal(game.showGameOver, false);
+  assert.ok(game.bursts.some((burst) => burst.kind === 'explosion'));
+  advance(game, 1.3);
+  assert.equal(game.showGameOver, true);
+  assert.equal(LEVEL_THEMES.length, 10);
+});
+
+test('level selection starts any campaign level without carrying a prior score', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.bankedScore = 500;
+  game.startLevel(7);
+  assert.equal(game.level, 7);
+  assert.equal(game.status, 'playing');
+  assert.equal(game.score, 0);
+  game.startLevel(99);
+  assert.equal(game.level, 7);
+});
+
+test('tracks split progressively and wrap over and under with circular previews', () => {
+  assert.equal(splitSchedule(2).length, 0);
+  assert.equal(splitSchedule(3)[0]?.lanes, 4);
+  assert.equal(splitSchedule(6)[0]?.lanes, 3);
+  assert.equal(splitSchedule(8)[0]?.lanes, 2);
+  assert.equal(splitSchedule(10)[0]?.lanes, 1);
+  const zone = splitSchedule(10)[0]!;
+  const middle = zone.at + zone.length / 2;
+  assert.ok(splitProfile(middle, 10, 1).height > 0);
+  assert.ok(splitProfile(middle, 10, -1).height < 0);
+  assert.notEqual(trackPath(1), trackPath(10));
+  assert.ok(trackNote(10).includes('single wrap'));
 });

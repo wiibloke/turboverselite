@@ -31,10 +31,10 @@ export function surfaceTexture(surface: Surface): DataTexture {
       const broad = Math.sin(x * 0.13 + Math.sin(y * 0.09)) * 0.5 + 0.5;
       let shade = 190 + noise * 48;
       if (surface === 'asphalt')
-        shade = 165 + noise * 65 + (broad > 0.8 ? 8 : 0);
-      if (surface === 'ground') shade = 150 + noise * 75 + broad * 20;
+        shade = 175 + noise * 40 + (broad > 0.8 ? 4 : 0);
+      if (surface === 'ground') shade = 170 + noise * 35 + broad * 10;
       if (surface === 'gravel')
-        shade = 140 + noise * 95 + (noise > 0.9 ? 25 : 0);
+        shade = 160 + noise * 60 + (noise > 0.9 ? 15 : 0);
       if (surface === 'sci-fi')
         shade = 155 + noise * 35 + (x % 64 === 0 || y % 64 === 0 ? 45 : 0);
       if (surface === 'water')
@@ -54,6 +54,7 @@ export function surfaceTexture(surface: Surface): DataTexture {
   texture.wrapT = RepeatWrapping;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
+  texture.anisotropy = 8;
   texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;
@@ -74,6 +75,30 @@ export function shadowTexture(): DataTexture {
       data[index + 1] = 15;
       data[index + 2] = 24;
       data[index + 3] = Math.round(alpha * alpha * 160);
+    }
+  }
+  const texture = new DataTexture(data, size, size, RGBAFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function glowTexture(): DataTexture {
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const distance = Math.hypot(
+        (x - size / 2) / (size / 2),
+        (y - size / 2) / (size / 2),
+      );
+      const alpha = Math.max(0, 1 - distance) ** 2;
+      const index = (y * size + x) * 4;
+      data[index] = 255;
+      data[index + 1] = 255;
+      data[index + 2] = 255;
+      data[index + 3] = Math.round(alpha * 255);
     }
   }
   const texture = new DataTexture(data, size, size, RGBAFormat);

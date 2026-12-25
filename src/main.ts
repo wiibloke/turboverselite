@@ -9,8 +9,8 @@ import {
 } from './input/touch.ts';
 import { GameView } from './core/view.ts';
 import { ArcadeAudio } from './audio/arcade.ts';
-import { CONFIG, LEVELS } from './config/game.ts';
-import { getHazard, WARNING_ICON } from './ui/hazard.ts';
+import { CONFIG, LEVELS, LEVEL_THEMES } from './config/game.ts';
+import { getHazard } from './ui/hazard.ts';
 import {
   Leaderboard,
   browserCookieStore,
@@ -18,6 +18,7 @@ import {
 } from './ui/leaderboard.ts';
 import { Notifications } from './ui/notifications.ts';
 import { fireProgress, speedProgress } from './ui/meters.ts';
+import { trackNote, trackPath } from './ui/tracks.ts';
 import './style.css';
 
 const viewport = document.querySelector<HTMLDivElement>('#viewport');
@@ -39,7 +40,9 @@ const keyboardArrows =
 const keyboardQaop =
   document.querySelector<HTMLButtonElement>('#keyboard-qaop');
 const controlMessage = document.querySelector('#control-message');
-const environment = document.querySelector<HTMLElement>('#environment');
+const levelPanel = document.querySelector<HTMLElement>('#level-panel');
+const levelOptions = document.querySelector<HTMLElement>('#level-options');
+const levelClose = document.querySelector<HTMLButtonElement>('#level-close');
 const overlay = document.querySelector<HTMLElement>('#overlay');
 const title = document.querySelector<HTMLElement>('#overlay-title');
 const summary = document.querySelector<HTMLElement>('#overlay-summary');
@@ -53,8 +56,6 @@ const fireMeter = document.querySelector<HTMLElement>('#fire-meter');
 const shield = document.querySelector<HTMLElement>('#shield');
 const shieldTime = document.querySelector('#shield-time');
 const hazard = document.querySelector<HTMLElement>('#hazard');
-const timer = document.querySelector('#timer');
-const level = document.querySelector('#level');
 const progress = document.querySelector('#progress');
 const leaderboardButton = document.querySelector<HTMLButtonElement>(
   '#leaderboard-button',
@@ -106,7 +107,9 @@ if (
   !keyboardArrows ||
   !keyboardQaop ||
   !controlMessage ||
-  !environment ||
+  !levelPanel ||
+  !levelOptions ||
+  !levelClose ||
   !overlay ||
   !title ||
   !summary
@@ -122,7 +125,9 @@ try {
   status.textContent =
     'WebGL 2 could not start. Enable hardware acceleration or try a supported browser.';
   title.textContent = 'WEBGL UNAVAILABLE';
+  title.hidden = false;
   summary.textContent = status.textContent;
+  summary.hidden = false;
   play.disabled = true;
 }
 
@@ -179,7 +184,6 @@ if (view) {
   let previousLocked = false;
   let previousCollected = 0;
   let previousHazard = '';
-  let lastEnemyShotNotice = -Infinity;
   let offered = false;
   let submittedScore: number | undefined;
 
@@ -205,13 +209,14 @@ if (view) {
       score.textContent = String(entry.score).padStart(6, '0');
       row.append(score);
       const date = document.createElement('small');
-      date.textContent =
+      const timestamp =
         entry.achievedAt === undefined
           ? '—'
           : new Date(entry.achievedAt).toLocaleString(undefined, {
               dateStyle: 'short',
               timeStyle: 'short',
             });
+      date.textContent = `LEVEL ${entry.level ?? '—'}/${LEVELS.length} • ${timestamp}`;
       if (entry.achievedAt !== undefined)
         date.title = new Date(entry.achievedAt).toISOString();
       row.append(date);
@@ -227,7 +232,7 @@ if (view) {
       submittedScore !== model.score;
     leaderboardForm.hidden = leaderboard.consent !== 'allowed' || !eligible;
     if (leaderboardScore)
-      leaderboardScore.textContent = `SCORE ${String(model.score).padStart(6, '0')}`;
+      leaderboardScore.textContent = `SCORE ${String(model.score).padStart(6, '0')} • LEVEL ${model.level}/${LEVELS.length}`;
     leaderboardMessage.textContent =
       leaderboard.message ||
       (leaderboard.consent === 'allowed' && !eligible
@@ -273,15 +278,23 @@ if (view) {
   leaderboardForm?.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!leaderboardInitials) return;
-    if (leaderboard.save(leaderboardInitials.value, model.score)) {
+    if (
+      leaderboard.save(
+        leaderboardInitials.value,
+        model.score,
+        Date.now(),
+        model.level,
+      )
+    ) {
       submittedScore = model.score;
       leaderboardInitials.value = '';
     }
     renderLeaderboard();
   });
 
-  play.addEventListener('click', () => {
-    if (model.status === 'complete' && model.level < LEVELS.length)
+  function startRace(level?: number): void {
+    if (level !== undefined) model.startLevel(level);
+    else if (model.status === 'complete' && model.level < LEVELS.length)
       model.nextLevel();
     else if (model.status === 'over') model.retryLevel();
     else model.start();
@@ -290,8 +303,8 @@ if (view) {
     keyboard.clear();
     touch.clear();
     audio.unlock();
-    play.blur();
-    overlay.hidden = true;
+    play?.blur();
+    if (overlay) overlay.hidden = true;
     if (logo) logo.hidden = true;
     if (game) game.dataset.menu = 'false';
     previousSpeed = model.speedMultiplier;
@@ -299,8 +312,34 @@ if (view) {
     previousFire = model.fireMultiplier;
     previousLocked = model.firePowerLocked;
     previousCollected = model.fireCollected;
-    lastEnemyShotNotice = -Infinity;
     if (model.level === 1) submittedScore = undefined;
+  }
+  play.addEventListener('click', (event) => {
+    if (event.shiftKey) {
+      levelPanel.hidden = false;
+      return;
+    }
+    startRace();
+  });
+  play.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.shiftKey) {
+      event.preventDefault();
+      levelPanel.hidden = false;
+    }
+  });
+  for (const level of LEVELS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="${trackPath(level.id)}"></path></svg><strong>${level.id} • ${level.name}</strong><small>${trackNote(level.id)}</small>`;
+    button.addEventListener('click', () => {
+      levelPanel.hidden = true;
+      startRace(level.id);
+    });
+    levelOptions.append(button);
+  }
+  levelClose.addEventListener('click', () => {
+    levelPanel.hidden = true;
+    play.focus();
   });
   layout.addEventListener('click', () => {
     keyboard.clear();
@@ -330,7 +369,8 @@ if (view) {
     previous = now;
     if (
       (leaderboardPanel && !leaderboardPanel.hidden) ||
-      (controlsPanel && !controlsPanel.hidden)
+      (controlsPanel && !controlsPanel.hidden) ||
+      (levelPanel && !levelPanel.hidden)
     ) {
       gameView.update(model, 0);
       audio.update(model.speed * model.speedMultiplier, false);
@@ -348,30 +388,11 @@ if (view) {
     if (gameView.environment !== model.environment)
       gameView.setEnvironment(model.environment);
     gameView.update(model, wallDt);
-    const enemyShot = model.events.includes('enemy-shoot');
-    for (const event of model.events) {
-      if (event === 'ammo-drop')
-        notifications.push({
-          key: `ammo:${now}`,
-          kind: 'ammo',
-          icon: WARNING_ICON,
-          label: 'AMMO DROPPED',
-        });
-      if (
-        event === 'enemy-shoot' &&
-        model.realElapsed - lastEnemyShotNotice >= 1.25
-      ) {
-        notifications.push({
-          key: `enemy-fire:${now}`,
-          kind: 'enemy-fire',
-          icon: WARNING_ICON,
-          label:
-            model.rearWarning > 0
-              ? 'REAR FIRE • DODGE THE SHOTS'
-              : 'ENEMY FIRE • DODGE THE SHOTS',
-        });
-        lastEnemyShotNotice = model.realElapsed;
-      }
+    if (model.events.includes('world') && game) {
+      game.dataset.worldTransition = 'true';
+      window.setTimeout(() => {
+        if (game) game.dataset.worldTransition = 'false';
+      }, 700);
     }
     model.events = [];
     audio.update(
@@ -409,7 +430,6 @@ if (view) {
       );
       fireMeter.setAttribute('aria-valuenow', String(model.fireMultiplier));
     }
-    if (level) level.textContent = `LEVEL ${model.level}/${LEVELS.length}`;
     const changed = model.fireMultiplier !== previousFire;
     const collected = model.fireCollected !== previousCollected;
     const locked = model.firePowerLocked && !previousLocked;
@@ -433,17 +453,15 @@ if (view) {
     previousCollected = model.fireCollected;
     if (shield) shield.hidden = model.shield <= 0;
     if (shieldTime) shieldTime.textContent = `${Math.ceil(model.shield)}s`;
-    const remaining = Math.ceil(CONFIG.duration - model.elapsed);
-    if (timer)
-      timer.textContent = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
-    environment!.textContent =
-      model.environment === 'real' ? 'WORLD: REAL' : 'WORLD: SCI-FI';
-    environment!.dataset.world = model.environment;
     if (hazard) {
       const warning = getHazard(model);
       if (warning && (model.status === 'playing' || model.fallTimer > 0)) {
         const key = `${warning.kind}:${warning.title}`;
-        if (key !== previousHazard && (warning.kind !== 'rear' || !enemyShot))
+        if (
+          key !== previousHazard &&
+          warning.title !== 'ROAD NARROWS' &&
+          warning.kind !== 'rear'
+        )
           notifications.push({
             key: `${key}:${now}`,
             kind: warning.kind,
@@ -457,6 +475,8 @@ if (view) {
     }
     if (model.showGameOver || model.status === 'complete') {
       overlay!.hidden = false;
+      title!.hidden = false;
+      summary!.hidden = false;
       title!.textContent =
         model.status === 'over'
           ? 'GAME OVER'
@@ -465,7 +485,7 @@ if (view) {
             : 'LEVEL COMPLETE';
       summary!.textContent = `${model.crashReason === 'jump' ? 'JUMP FAILED • ' : ''}LEVEL SCORE: ${String(model.levelScore).padStart(6, '0')} • TOTAL: ${String(model.score).padStart(6, '0')}`;
       if (progress)
-        progress.textContent = `LEVEL ${model.level}/${LEVELS.length} • ${model.levelConfig.name}`;
+        progress.textContent = `LEVEL ${model.level}/${LEVELS.length} • ${model.levelConfig.name} • ${LEVEL_THEMES[model.level - 1]?.name ?? ''}`;
       play!.textContent =
         model.status === 'over'
           ? 'RETRY LEVEL'
@@ -482,13 +502,15 @@ if (view) {
         openLeaderboard();
       }
     } else if (model.status === 'ready') {
+      title!.hidden = true;
+      summary!.hidden = true;
       if (progress)
-        progress.textContent = `LEVEL 1/${LEVELS.length} • ${LEVELS[0]!.name}`;
-      summary!.textContent = '90 seconds. Ten levels. Make it count.';
+        progress.textContent = `LEVEL 1/${LEVELS.length} • ${LEVELS[0]!.name} • ${LEVEL_THEMES[0].name}`;
+      summary!.textContent = '3 minutes at normal speed. Ten levels.';
     }
     status!.textContent =
       model.status === 'ready'
-        ? 'PRESS RACE • 90 SECONDS • ARROWS / QAOP • SPACE TO FIRE'
+        ? 'PRESS RACE • 3 MINUTES • ARROWS / QAOP • SPACE TO FIRE'
         : model.status === 'playing'
           ? `${keyboard.layout === 'arrows' ? '← → STEER • ↑ GAS • ↓ BRAKE' : 'A / O STEER • Q GAS • P BRAKE'} • SPACE FIRE • ${Math.floor(Math.ceil(CONFIG.duration - model.elapsed) / 60)}:${String(Math.ceil(CONFIG.duration - model.elapsed) % 60).padStart(2, '0')}`
           : model.status === 'complete' && model.level < LEVELS.length

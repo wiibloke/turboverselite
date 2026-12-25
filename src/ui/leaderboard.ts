@@ -1,7 +1,10 @@
+import { LEVELS } from '../config/game.ts';
+
 export interface LeaderboardEntry {
   initials: string;
   score: number;
   achievedAt?: number;
+  level?: number;
 }
 
 export interface CookieStore {
@@ -14,7 +17,7 @@ export const LEADERBOARD_COOKIE = 'turboVerseLiteLeaderboard';
 
 export function normalizeInitials(value: string): string | undefined {
   const initials = value.trim().toUpperCase();
-  return /^[A-Z]{3}$/.test(initials) ? initials : undefined;
+  return /^[A-Z0-9]{3}$/.test(initials) ? initials : undefined;
 }
 
 export function parseLeaderboard(
@@ -60,11 +63,20 @@ export function parseLeaderboard(
         entry.achievedAt <= 8640000000000000
           ? entry.achievedAt
           : undefined;
-      entries.push(
-        achievedAt === undefined
-          ? { initials, score: entry.score }
-          : { initials, score: entry.score, achievedAt },
-      );
+      const level =
+        'level' in entry &&
+        typeof entry.level === 'number' &&
+        Number.isInteger(entry.level) &&
+        entry.level >= 1 &&
+        entry.level <= LEVELS.length
+          ? entry.level
+          : undefined;
+      entries.push({
+        initials,
+        score: entry.score,
+        ...(achievedAt === undefined ? {} : { achievedAt }),
+        ...(level === undefined ? {} : { level }),
+      });
     }
     return entries.sort((a, b) => b.score - a.score).slice(0, 10);
   } catch {
@@ -89,6 +101,7 @@ export function addLeaderboardEntry(
   initials: string,
   score: number,
   achievedAt = Date.now(),
+  level?: number,
 ): LeaderboardEntry[] {
   const normalized = normalizeInitials(initials);
   if (!normalized || !qualifies(entries, score)) return entries;
@@ -98,7 +111,22 @@ export function addLeaderboardEntry(
     )
   )
     return entries;
-  return [...entries, { initials: normalized, score, achievedAt }]
+  const validLevel =
+    level !== undefined &&
+    Number.isInteger(level) &&
+    level >= 1 &&
+    level <= LEVELS.length
+      ? level
+      : undefined;
+  return [
+    ...entries,
+    {
+      initials: normalized,
+      score,
+      achievedAt,
+      ...(validLevel === undefined ? {} : { level: validLevel }),
+    },
+  ]
     .sort((a, b) => b.score - a.score)
     .slice(0, 10);
 }
@@ -138,7 +166,7 @@ export class Leaderboard {
       }
       this.consent = 'allowed';
       this.message =
-        'Leaderboard cookie enabled. Only initials, scores, and date/time are stored.';
+        'Leaderboard cookie enabled. Only initials, scores, levels, and date/time are stored.';
       return true;
     } catch {
       this.message = 'Cookie access is unavailable in this browser.';
@@ -160,13 +188,18 @@ export class Leaderboard {
       : 'Leaderboard disabled. No cookie is stored.';
   }
 
-  save(initials: string, score: number, achievedAt = Date.now()): boolean {
+  save(
+    initials: string,
+    score: number,
+    achievedAt = Date.now(),
+    level?: number,
+  ): boolean {
     if (this.consent !== 'allowed') {
       this.message = 'Allow the leaderboard cookie before saving a score.';
       return false;
     }
     if (!normalizeInitials(initials)) {
-      this.message = 'Enter exactly 3 letters (A–Z).';
+      this.message = 'Enter exactly 3 letters or numbers (A–Z, 0–9).';
       return false;
     }
     if (!qualifies(this.entries, score)) {
@@ -178,6 +211,7 @@ export class Leaderboard {
       initials,
       score,
       achievedAt,
+      level,
     );
     try {
       if (!this.cookies.write(serializeLeaderboard(entries))) {

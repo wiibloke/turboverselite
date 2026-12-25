@@ -1,27 +1,42 @@
 import {
   ACESFilmicToneMapping,
   Color,
+  CanvasTexture,
   DirectionalLight,
   Fog,
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  PCFShadowMap,
   PerspectiveCamera,
+  PMREMGenerator,
   Scene,
+  Sprite,
+  SpriteMaterial,
   Texture,
   WebGLRenderer,
 } from 'three';
-import { CONFIG, roadCenter, type Environment } from '../config/game.ts';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  CONFIG,
+  LEVEL_THEMES,
+  splitProfile,
+  roadCenter,
+  type Environment,
+  type LevelTheme,
+} from '../config/game.ts';
 import { GameModel } from '../game/model.ts';
 import { Road } from '../environment/road.ts';
 import { createCar } from '../player/car.ts';
 import { VisualEffects } from '../effects/visuals.ts';
+import { renderQuality } from './quality.ts';
+import { glowTexture } from '../environment/textures.ts';
 
 export class GameView {
   readonly renderer = new WebGLRenderer({ antialias: true });
   readonly scene = new Scene();
-  readonly camera = new PerspectiveCamera(48, 1, 0.1, 150);
+  readonly camera = new PerspectiveCamera(55, 1, 0.1, 230);
   readonly road = new Road();
   readonly player = createCar();
   readonly enemies = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((index) => {
@@ -29,17 +44,57 @@ export class GameView {
     return createCar((index % 3) + 1, colors[index % 3] ?? 0x577dff);
   });
   environment: Environment = 'real';
+  private level = 0;
+  private theme: LevelTheme = LEVEL_THEMES[0];
   private readonly ambient = new HemisphereLight(0xb9e7ff, 0x42513f, 2.1);
   private readonly sun = new DirectionalLight(0xffedcf, 3.3);
   private readonly fill = new DirectionalLight(0x8ccfff, 1.25);
   private readonly effects = new VisualEffects();
+  private readonly reflectionGenerator = new PMREMGenerator(this.renderer);
+  private readonly room = new RoomEnvironment();
+  private readonly reflections = this.reflectionGenerator.fromScene(
+    this.room,
+    0.04,
+  );
   private readonly observer: ResizeObserver | undefined;
   private playerFalling = false;
+  private readonly skyCanvas = document.createElement('canvas');
+  private readonly skyTexture = new CanvasTexture(this.skyCanvas);
+  private readonly sunGlow = new Sprite(
+    new SpriteMaterial({
+      map: glowTexture(),
+      color: 0xffd27d,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+      toneMapped: false,
+    }),
+  );
+  private readonly sunCore = new Sprite(
+    new SpriteMaterial({
+      map: glowTexture(),
+      color: 0xfff1bd,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+      toneMapped: false,
+    }),
+  );
+  private slowFrames = 0;
+  private shadowsDisabled = false;
 
   constructor(private readonly viewport: HTMLElement) {
+    this.skyCanvas.width = 2;
+    this.skyCanvas.height = 256;
     this.player.group.visible = false;
     this.scene.background = new Color(0x173a51);
     this.scene.fog = new Fog(0x173a51, 65, 130);
+    this.scene.environment = this.reflections.texture;
+    this.scene.environmentIntensity = 0.8;
     this.scene.add(
       this.ambient,
       this.sun,
@@ -47,18 +102,23 @@ export class GameView {
       this.road.group,
       this.player.group,
       this.effects.group,
+      this.sunGlow,
+      this.sunCore,
     );
+    this.sunGlow.scale.setScalar(32);
+    this.sunCore.scale.setScalar(12);
+    this.sunCore.renderOrder = 1;
     this.sun.position.set(-15, 25, 8);
     this.fill.position.set(15, 12, -12);
     this.sun.castShadow = true;
-    this.sun.target.position.set(0, 0, -25);
+    this.sun.target.position.set(0, 0, -45);
     this.scene.add(this.sun.target);
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.camera.left = -45;
     this.sun.shadow.camera.right = 45;
-    this.sun.shadow.camera.top = 65;
+    this.sun.shadow.camera.top = 120;
     this.sun.shadow.camera.bottom = -45;
-    this.sun.shadow.camera.far = 130;
+    this.sun.shadow.camera.far = 180;
     this.sun.shadow.camera.updateProjectionMatrix();
     this.sun.shadow.normalBias = 0.04;
     this.sun.shadow.bias = -0.0002;
@@ -66,16 +126,22 @@ export class GameView {
       enemy.group.visible = false;
       this.scene.add(enemy.group);
     }
-    this.renderer.setPixelRatio(
-      Math.min(4, (window.devicePixelRatio || 1) * 2),
-    );
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    if (
+      this.renderer.capabilities.maxTextureSize < 2048 ||
+      (navigator.hardwareConcurrency ?? 4) < 4
+    ) {
+      this.shadowsDisabled = true;
+      this.renderer.shadowMap.enabled = false;
+      this.sun.castShadow = false;
+    }
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.domElement.setAttribute('aria-hidden', 'true');
     viewport.append(this.renderer.domElement);
-    this.camera.position.set(0, 34, 32);
-    this.camera.lookAt(0, 0, -12);
+    this.camera.position.set(0, 16, 28);
+    this.camera.lookAt(0, 1, -8);
     if (typeof ResizeObserver !== 'undefined') {
       this.observer = new ResizeObserver(this.resize);
       this.observer.observe(viewport);
@@ -91,31 +157,62 @@ export class GameView {
     const sciFi = this.environment === 'sci-fi';
     this.road.setEnvironment(this.environment);
     this.scene.background = new Color(sciFi ? 0x09172e : 0x173a51);
-    this.scene.fog = new Fog(sciFi ? 0x09172e : 0x173a51, 65, 130);
+    this.scene.fog = new Fog(sciFi ? 0x09172e : 0x173a51, 100, 200);
     this.ambient.color.setHex(sciFi ? 0x8cafff : 0xb9e7ff);
     this.ambient.groundColor.setHex(sciFi ? 0x192644 : 0x42513f);
     this.sun.color.setHex(sciFi ? 0x72e5ff : 0xfff0c8);
     this.fill.color.setHex(sciFi ? 0x9e78ff : 0x8ccfff);
+    this.applyTheme();
     this.effects.switchWorld();
   }
 
   update(model: GameModel, dt: number): void {
+    if (dt > 0.035 && dt < 0.15) this.slowFrames++;
+    else if (dt < 0.025) this.slowFrames = Math.max(0, this.slowFrames - 1);
+    if (this.slowFrames > 45 && !this.shadowsDisabled) {
+      this.shadowsDisabled = true;
+      this.renderer.shadowMap.enabled = false;
+      this.sun.castShadow = false;
+    }
+    if (this.level !== model.level) {
+      this.level = model.level;
+      this.theme = this.road.setTheme(model.level);
+      this.applyTheme();
+    }
     this.road.update(
       model.distance,
       model.levelJumps,
       model.levelConfig.bend,
       model.levelPatches,
+      model.realElapsed,
+      model.levelObstacles,
+      model.level,
     );
     const center = roadCenter(
       model.distance - CONFIG.playerZ,
       model.levelConfig.bend,
+      model.level,
     );
-    this.camera.position.x = center * 0.65;
+    const track = model.track;
+    this.camera.position.x = center * 0.65 + model.playerX * 0.15;
     this.camera.lookAt(
-      roadCenter(model.distance + 18, model.levelConfig.bend) * 0.65,
-      0,
-      -12,
+      roadCenter(model.distance + 18, model.levelConfig.bend, model.level) *
+        0.65,
+      1,
+      -8,
     );
+    const sunX =
+      this.camera.position.x +
+      30 * this.camera.aspect -
+      (roadCenter(model.distance + 80, model.levelConfig.bend, model.level) -
+        roadCenter(model.distance, model.levelConfig.bend, model.level)) *
+        1.2;
+    this.sunGlow.position.set(
+      sunX,
+      this.camera.position.y - 8,
+      this.camera.position.z - 180,
+    );
+    this.sunCore.position.copy(this.sunGlow.position);
     const falling = model.crashReason === 'jump' && model.fallTimer > 0;
     if (falling !== this.playerFalling) {
       this.playerFalling = falling;
@@ -136,20 +233,30 @@ export class GameView {
             Math.sin(progress * Math.PI) * 1.4 -
             progress * progress * 8
         : 0.05 +
-            (model.jump ? Math.sin(model.jump.progress * Math.PI) * 3.8 : 0) +
+            (model.jump
+              ? Math.sin(model.jump.progress * Math.PI) ** 2 * 3.8
+              : 0) +
             (model.offRoad ? Math.sin(model.elapsed * 30) * 0.12 : 0) +
             (model.landing
               ? model.landing.surface === 'water'
-                ? -0.08
-                : -0.04
+                ? -0.08 * Math.min(1, model.landing.age / 0.3)
+                : -0.04 * Math.min(1, model.landing.age / 0.3)
               : 0),
       CONFIG.playerZ - (falling ? progress * 4 : 0),
     );
+    this.player.group.position.x += track.offset;
+    this.player.group.position.y += track.height;
     this.player.group.visible =
-      (model.status === 'playing' || falling) &&
+      (model.status === 'playing' || falling || model.explosionTimer > 0.8) &&
       (model.respawnTimer <= 0 ||
         model.respawnTimer < CONFIG.respawnDuration / 2);
-    this.player.group.scale.setScalar(falling ? 1 - progress * 0.55 : 1);
+    this.player.group.scale.setScalar(
+      falling
+        ? 1 - progress * 0.55
+        : model.explosionTimer > 0
+          ? 1 - (1.2 - model.explosionTimer) * 0.5
+          : 1,
+    );
     this.player.group.rotation.y = -model.steering * 0.16 + model.spinAngle;
     this.player.group.rotation.z =
       -model.steering * 0.035 +
@@ -162,8 +269,17 @@ export class GameView {
       if (!visual) continue;
       visual.group.visible = enemy.active;
       visual.group.position.set(
-        enemy.x + roadCenter(model.distance - enemy.z, model.levelConfig.bend),
-        0.05,
+        enemy.x +
+          roadCenter(
+            model.distance - enemy.z,
+            model.levelConfig.bend,
+            model.level,
+          ) +
+          splitProfile(model.distance - enemy.z, model.level, model.splitBranch)
+            .offset,
+        0.05 +
+          splitProfile(model.distance - enemy.z, model.level, model.splitBranch)
+            .height,
         enemy.z,
       );
       visual.group.rotation.y =
@@ -198,21 +314,78 @@ export class GameView {
       }
       material.dispose();
     }
+    this.reflections.dispose();
+    this.reflectionGenerator.dispose();
+    this.room.dispose();
+    this.skyTexture.dispose();
+    this.sunGlow.material.map?.dispose();
+    this.sunGlow.material.dispose();
+    this.sunCore.material.map?.dispose();
+    this.sunCore.material.dispose();
     this.renderer.dispose();
   }
 
   private resize = (): void => {
     const { width, height } = this.viewport.getBoundingClientRect();
     if (!width || !height) return;
-    this.renderer.setPixelRatio(
-      Math.min(4, (window.devicePixelRatio || 1) * 2),
+    const quality = renderQuality(
+      width,
+      window.devicePixelRatio || 1,
+      window.matchMedia?.('(pointer: coarse)').matches ?? false,
     );
+    this.renderer.setPixelRatio(quality.pixelRatio);
+    if (this.sun.shadow.mapSize.x !== quality.shadowSize) {
+      this.sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    this.scene.environmentIntensity = quality.reflectionIntensity;
+    if (this.shadowsDisabled) {
+      this.renderer.shadowMap.enabled = false;
+      this.sun.castShadow = false;
+    }
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    this.camera.fov = Math.max(
-      38,
-      Math.min(48, 48 - (this.camera.aspect - 0.65) * 15),
-    );
+    this.camera.fov = 55;
     this.camera.updateProjectionMatrix();
   };
+
+  private applyTheme(): void {
+    const context = this.skyCanvas.getContext('2d');
+    if (context) {
+      const gradient = context.createLinearGradient(
+        0,
+        0,
+        0,
+        this.skyCanvas.height,
+      );
+      gradient.addColorStop(
+        0,
+        new Color(this.theme.sky).multiplyScalar(0.65).getStyle(),
+      );
+      gradient.addColorStop(0.18, new Color(this.theme.fog).getStyle());
+      gradient.addColorStop(1, new Color(this.theme.fog).getStyle());
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, this.skyCanvas.width, this.skyCanvas.height);
+      this.skyTexture.needsUpdate = true;
+      this.scene.background = this.skyTexture;
+    }
+    this.scene.fog = new Fog(
+      this.theme.fog,
+      this.theme.weather === 'mist' ? 75 : 100,
+      this.theme.weather === 'mist' ? 160 : 200,
+    );
+    this.ambient.color.setHex(this.theme.light);
+    this.sun.color.setHex(this.theme.light);
+    const sunColor =
+      this.theme.weather === 'heat'
+        ? 0xffa437
+        : this.theme.weather === 'clear'
+          ? 0xffd27d
+          : 0xe8f7ff;
+    this.sunGlow.material.color.setHex(sunColor);
+    this.sunCore.material.color.setHex(
+      this.theme.weather === 'heat' ? 0xffe1a3 : 0xfff4d6,
+    );
+  }
 }

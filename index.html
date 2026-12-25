@@ -10,30 +10,11 @@
     <main id="app">
       <section id="game" aria-label="TURBO VERSE LITE arcade game">
         <h1 id="game-logo" aria-label="TURBO VERSE LITE">
-          <span class="real"
-            >TURBO<svg
-              class="logo-fire"
-              viewBox="0 0 500 150"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient id="logo-fire-gradient">
-                  <stop stop-color="#ff6437" />
-                  <stop offset=".55" stop-color="#ffb84f" />
-                  <stop offset="1" stop-color="#fff0a1" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M500 20C420 8 390 46 320 30S220 58 150 38 70 58 0 32C75 64 100 42 160 67S260 52 320 70 420 42 500 55Z"
-              />
-              <path
-                d="M500 62C420 48 385 82 315 68S220 98 145 75 70 98 0 72C75 108 105 83 160 105S260 92 320 110 420 82 500 95Z"
-              />
-              <path
-                d="M500 108C420 94 385 125 315 110S220 140 145 118 70 140 0 115C75 145 105 125 160 140S260 128 320 143 420 125 500 135Z"
-              /></svg></span
-          ><span class="sci-fi">VERSE</span><small>LITE</small>
+          <img
+            src="./src/assets/turbo-verse-logo.png"
+            alt=""
+            draggable="false"
+          />
         </h1>
         <div id="hud" aria-label="Game information">
           <div class="hud-tools">
@@ -103,13 +84,6 @@
               >SHIELD <b id="shield-time">10s</b></span
             >
           </div>
-          <div class="hud-info">
-            <span id="environment" role="status" aria-live="polite"
-              >WORLD: REAL</span
-            >
-            <span id="timer">1:30</span>
-            <span id="level">LEVEL 1/10</span>
-          </div>
         </div>
         <div id="viewport" role="img" aria-label="Top-down racing road"></div>
         <div
@@ -120,9 +94,7 @@
         ></div>
         <section id="overlay" aria-label="Game menu">
           <div>
-            <h2 id="overlay-title">READY TO RACE?</h2>
-            <p id="progress">LEVEL 1/10 • OPEN ROAD</p>
-            <p id="overlay-summary">90 seconds. Ten levels. Make it count.</p>
+            <h2 id="overlay-title" hidden>READY TO RACE?</h2>
             <div class="overlay-actions">
               <button id="play" type="button">
                 <svg viewBox="0 0 180 64" aria-hidden="true">
@@ -165,6 +137,10 @@
                 <span class="sr-only">RACE</span>
               </button>
             </div>
+            <p id="progress">LEVEL 1/10 • OPEN ROAD</p>
+            <p id="overlay-summary" hidden>
+              3 minutes at normal speed. Ten levels.
+            </p>
           </div>
         </section>
         <div id="touch-controls" data-hand="right" hidden>
@@ -220,15 +196,23 @@
             <button id="controls-close" type="button">CLOSE</button>
           </div>
         </section>
+        <section id="level-panel" aria-label="Select level" hidden>
+          <div>
+            <h2>SELECT LEVEL</h2>
+            <div id="level-options"></div>
+            <button id="level-close" type="button">CLOSE</button>
+          </div>
+        </section>
         <section id="leaderboard-panel" aria-label="Top 10 leaderboard" hidden>
           <div>
             <h2>TOP 10</h2>
             <ol id="leaderboard-list"></ol>
             <div id="leaderboard-consent">
               <p>
-                Optional leaderboard cookie only. It stores three initials,
-                scores, and the date/time on this browser. No name, email,
-                tracking, or other personal details are stored.
+                Optional leaderboard cookie only. It stores three letters or
+                numbers, scores, the level reached, and the date/time on this
+                browser. No name, email, tracking, or other personal details are
+                stored.
               </p>
               <p>
                 Removing cookies or choosing No deletes the current leaderboard
@@ -242,7 +226,7 @@
               <input
                 id="leaderboard-initials"
                 maxlength="3"
-                pattern="[A-Za-z]{3}"
+                pattern="[A-Za-z0-9]{3}"
                 autocomplete="off"
                 spellcheck="false"
               />

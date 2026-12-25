@@ -11,7 +11,7 @@
 - Polish milestone: real and sci-fi worlds with lighting, scenery, road and
   palette changes; world-switch ripple; pickup bubbles; explosions; physical
   finish line; confetti capped at two seconds; original synthesized audio.
-- The campaign has ten fixed maps, each 90 seconds at normal speed. Acceleration
+- The campaign has ten fixed maps, each 180 seconds at normal speed. Acceleration
   and speed pickups cover the map faster; the timer reflects distance progress.
   Level completion shows progress and
   cumulative score with a Next Level button; Game Over retries the current
@@ -51,6 +51,23 @@
 - Graphics upgrade: curved sports-car bodies and cabins, detailed wheels and
   lights, procedural asphalt/ground/gravel textures, organic scenery, rounded
   sci-fi structures, improved lighting and shadows, and pooled effect trails.
+- Next-gen rendering: procedural reflection lighting, car underglow and headlight
+  halos, glowing road edges, anisotropic textures, and adaptive mobile pixel
+  ratio/shadow resolution to preserve performance. The rear-view camera has a
+  horizon about 15% down and longer road draw distance; a fixed sun follows it.
+- The supplied TURBO VERSE LITE logo artwork is used at the top; player and
+  enemy cars share a more sculpted supercar body, lights, skirts and diffuser.
+- Each level has a fixed weather/theme palette, extra instanced trees and hills,
+  left-side beaches and river crossings. Rear opponents spawn at the far edge
+  for more reaction time; leaderboard codes accept letters and numbers.
+- Roadside hay bales, traffic lights and overhead sign posts are collidable;
+  reaching 100% damage plays a dramatic explosion before Game Over.
+  Danger objects and enemy projectiles have red outer glows.
+- Tracks split from level 3 into two four-lane routes, narrow progressively to
+  single tracks by level 10, and wrap over/under from level 5. The level selector
+  shows circular track previews and short track/weather notes.
+- Opponent ammo has three distinct levels: bullets 3%, missiles 5%, mines 8%.
+  Dropped ammo shows matching cartridges, missiles or mines and a type label.
 - Enemies can approach from behind and fire from ahead or behind; enemy shots
   are distinct, dodgeable, and blocked by shield.
 - Accelerating activates a speed-scaled afterburner that destroys trailing
@@ -71,8 +88,8 @@
   empty and fills over its three doubling upgrades to ×8.
   Pickup freshness fades gradually in the speed meter without changing held
   speed; fire drains in real time as its boosts expire and stays full when locked.
-- Enemy shots and dropped ammo use larger glowing red warning icons; enemy
-  projectiles have amber glows and dropped ammo is highlighted in red.
+- Enemy projectiles have amber glows; dropped ammo is highlighted in red on
+  the road without notification icons.
 - Leaderboard entries include date/time, and initials are requested only for
   qualifying top-10 scores. The menu has a Leaderboard button below Race,
   and cookie removal is a hyperlink below Close, with confirmation.
@@ -100,12 +117,12 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 47 tests pass.
+  validation and recoverable landing surfaces. All 53 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset
   the HUD; the extended race and hazards are covered by automated tests. The
-  90-second timer and off-road crash/recovery warning were also checked in
+  race timer and off-road crash/recovery warning were also checked in
   the browser. The game fills portrait and desktop viewports without overflow;
   the firepower popup, logo visibility, cookie consent and five-icon queue
   expiry were verified in-browser.

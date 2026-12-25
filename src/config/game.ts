@@ -1,5 +1,5 @@
 export const CONFIG = {
-  duration: 90,
+  duration: 180,
   roadWidth: 16,
   roadVariation: 1.5,
   roadBend: 4.6,
@@ -28,7 +28,7 @@ export const CONFIG = {
   enemyLateralSpeed: 2.8,
   enemyFireCooldown: 3,
   enemyProjectileSpeed: 34,
-  enemyShotDamage: 6,
+  enemyAmmoDamage: { bullet: 3, missile: 5, mine: 8 },
   enemyRearSpeed: 10,
   enemyWidth: 1.7,
   enemyLength: 3.4,
@@ -48,7 +48,7 @@ export const CONFIG = {
   jumpTakeoffSpeed: 34,
   jumpWarningSeconds: 4,
   jumpSlowSeconds: 2,
-  jumpSlowFactor: 0.35,
+  jumpSlowFactor: 0.65,
   jumpAirFactor: 0.75,
   jumpFallDuration: 1.2,
   shieldDuration: 10,
@@ -70,11 +70,157 @@ export const CONFIG = {
 
 export const RACE_PACE = CONFIG.baseSpeed * CONFIG.worldPace;
 export const RACE_DISTANCE = RACE_PACE * CONFIG.duration;
+const LEVEL_TIME_SCALE = CONFIG.duration / 90;
+
+export const LEVEL_THEMES = [
+  {
+    name: 'FROST FOREST',
+    weather: 'snow',
+    sky: 0x294b68,
+    fog: 0x294b68,
+    ground: 0x6a8390,
+    hill: 0x8fa8ba,
+    tree: 0x356b72,
+    water: 0x79cde7,
+    sand: 0xdce8e8,
+    light: 0xbdefff,
+    river: true,
+    beach: false,
+  },
+  {
+    name: 'MISTY PINES',
+    weather: 'mist',
+    sky: 0x31575f,
+    fog: 0x31575f,
+    ground: 0x3e6557,
+    hill: 0x587d78,
+    tree: 0x1e604f,
+    water: 0x62aebc,
+    sand: 0xa9b6a0,
+    light: 0xc3f1e8,
+    river: true,
+    beach: false,
+  },
+  {
+    name: 'RIVER VALLEY',
+    weather: 'rain',
+    sky: 0x23475e,
+    fog: 0x23475e,
+    ground: 0x426b43,
+    hill: 0x537e6b,
+    tree: 0x247b53,
+    water: 0x3eadd3,
+    sand: 0xc4c49b,
+    light: 0xb8e8ff,
+    river: true,
+    beach: true,
+  },
+  {
+    name: 'COASTAL RUN',
+    weather: 'clear',
+    sky: 0x276e87,
+    fog: 0x276e87,
+    ground: 0x527e53,
+    hill: 0x6b967a,
+    tree: 0x2d8b62,
+    water: 0x39c8e4,
+    sand: 0xf0d39a,
+    light: 0xd8f7ff,
+    river: true,
+    beach: true,
+  },
+  {
+    name: 'GOLDEN WOODS',
+    weather: 'clear',
+    sky: 0x6a6a64,
+    fog: 0x6a6a64,
+    ground: 0x6b7342,
+    hill: 0x8a8b62,
+    tree: 0xb0913e,
+    water: 0x5caeb8,
+    sand: 0xe8c17d,
+    light: 0xffe7ad,
+    river: true,
+    beach: false,
+  },
+  {
+    name: 'WHITEOUT',
+    weather: 'snow',
+    sky: 0x4c6e87,
+    fog: 0x4c6e87,
+    ground: 0x8aa0a8,
+    hill: 0xa8bac7,
+    tree: 0x4e7e87,
+    water: 0x8bd8f1,
+    sand: 0xe5edf0,
+    light: 0xd4f3ff,
+    river: true,
+    beach: true,
+  },
+  {
+    name: 'SUNSET BEACH',
+    weather: 'clear',
+    sky: 0x805a73,
+    fog: 0x805a73,
+    ground: 0x876c55,
+    hill: 0x9b7366,
+    tree: 0x4b8c68,
+    water: 0x58b8cf,
+    sand: 0xf3bd83,
+    light: 0xffd8b0,
+    river: true,
+    beach: true,
+  },
+  {
+    name: 'DESERT OASIS',
+    weather: 'heat',
+    sky: 0x9b674d,
+    fog: 0x9b674d,
+    ground: 0xb88a55,
+    hill: 0xc68b5b,
+    tree: 0x547d4d,
+    water: 0x57c6c8,
+    sand: 0xf1c77f,
+    light: 0xffe1a3,
+    river: true,
+    beach: true,
+  },
+  {
+    name: 'VOLCANIC COAST',
+    weather: 'heat',
+    sky: 0x633c53,
+    fog: 0x633c53,
+    ground: 0x5f4c52,
+    hill: 0x85535a,
+    tree: 0x6f6a50,
+    water: 0x5eabc4,
+    sand: 0xd49b71,
+    light: 0xffb78b,
+    river: true,
+    beach: true,
+  },
+  {
+    name: 'TROPICAL HEAT',
+    weather: 'heat',
+    sky: 0x3e7d8c,
+    fog: 0x3e7d8c,
+    ground: 0x547b47,
+    hill: 0x5d8a69,
+    tree: 0x258b58,
+    water: 0x35d4d8,
+    sand: 0xffda91,
+    light: 0xffefb1,
+    river: true,
+    beach: true,
+  },
+] as const;
+
+export type LevelTheme = (typeof LEVEL_THEMES)[number];
 
 export const JUMPS = [
   { id: 1, at: 1250, required: 3, length: 36, surface: 'water' },
-  { id: 2, at: 2550, required: 4, length: 48, surface: 'sand' },
-  { id: 3, at: 3600, required: 4, length: 56, surface: 'gravel' },
+  { id: 2, at: 2100, required: 4, length: 48, surface: 'sand' },
+  { id: 3, at: 2700, required: 4, length: 56, surface: 'gravel' },
 ] as const;
 
 export type LandingSurface = 'water' | 'sand' | 'gravel';
@@ -118,7 +264,7 @@ export interface LevelDefinition {
   snow: number[];
 }
 
-export const LEVELS: LevelDefinition[] = [
+const LEVEL_LAYOUTS: LevelDefinition[] = [
   {
     id: 1,
     name: 'OPEN ROAD',
@@ -235,7 +381,7 @@ export const LEVELS: LevelDefinition[] = [
     id: 10,
     name: 'TURBO FINISH',
     bend: 1.85,
-    enemyFactor: 1.4,
+    enemyFactor: 1.8,
     jumps: [
       { time: 16, required: 4, length: 72 },
       { time: 36, required: 4, length: 76 },
@@ -247,24 +393,106 @@ export const LEVELS: LevelDefinition[] = [
   },
 ];
 
+export const LEVELS: LevelDefinition[] = LEVEL_LAYOUTS.map((level) => ({
+  ...level,
+  jumps: level.jumps.map((jump) => ({
+    ...jump,
+    time: jump.time * LEVEL_TIME_SCALE,
+  })),
+  gravel: level.gravel.map((time) => time * LEVEL_TIME_SCALE),
+  snow: level.snow.map((time) => time * LEVEL_TIME_SCALE),
+}));
+
 export const JUNCTIONS = [
-  { at: 650, side: -1, branch: 'sci-fi', main: 'real' },
-  { at: 850, side: 1, branch: 'real', main: 'sci-fi' },
-  { at: 1100, side: -1, branch: 'sci-fi', main: 'real' },
-  { at: 1350, side: 1, branch: 'real', main: 'sci-fi' },
+  { at: 1300, side: -1, branch: 'sci-fi', main: 'real' },
+  { at: 1700, side: 1, branch: 'real', main: 'sci-fi' },
+  { at: 2200, side: -1, branch: 'sci-fi', main: 'real' },
+  { at: 2700, side: 1, branch: 'real', main: 'sci-fi' },
 ] as const;
 
 export const WIDE_ZONES = [
-  { at: 420, side: -1 },
-  { at: 950, side: 1 },
-  { at: 1150, side: -1 },
-  { at: 1300, side: 1 },
+  { at: 840, side: -1 },
+  { at: 1900, side: 1 },
+  { at: 2300, side: -1 },
+  { at: 2600, side: 1 },
 ] as const;
 
 export type Environment = 'real' | 'sci-fi';
 export type Layout = 'arrows' | 'qaop';
 export type GameStatus = 'ready' | 'playing' | 'over' | 'complete';
 export type PickupKind = 'speed' | 'fire' | 'shield' | 'bonus' | 'ammo';
+export type EnemyAmmoKind = 'bullet' | 'missile' | 'mine';
+export function enemyAmmoKind(variant: number): EnemyAmmoKind {
+  return (['bullet', 'missile', 'mine'] as const)[variant % 3] ?? 'bullet';
+}
+export type ObstacleKind = 'hay' | 'signal' | 'sign';
+export interface RoadObstacle {
+  id: number;
+  at: number;
+  side: number;
+  kind: ObstacleKind;
+}
+
+export interface SplitZone {
+  id: number;
+  at: number;
+  length: number;
+  lanes: number;
+  wrap: boolean;
+}
+
+export function splitSchedule(level: number): SplitZone[] {
+  if (level < 3) return [];
+  const lanes = level <= 4 ? 4 : level <= 6 ? 3 : level <= 8 ? 2 : 1;
+  return [0.2, 0.5, 0.78].map((fraction, index) => ({
+    id: index + 1,
+    at: RACE_DISTANCE * fraction,
+    length: RACE_DISTANCE * (0.1 + ((level + index) % 3) * 0.025),
+    lanes,
+    wrap: level >= 5,
+  }));
+}
+
+export function splitProfile(
+  world: number,
+  level: number,
+  side: number,
+): {
+  active: boolean;
+  blend: number;
+  offset: number;
+  height: number;
+  lanes: number;
+} {
+  const zone = splitSchedule(level).find(
+    (item) => world >= item.at - 45 && world <= item.at + item.length + 45,
+  );
+  if (!zone) return { active: false, blend: 0, offset: 0, height: 0, lanes: 4 };
+  const blend = Math.min(
+    1,
+    Math.max(0, (world - (zone.at - 45)) / 45),
+    Math.max(0, (zone.at + zone.length + 45 - world) / 45),
+  );
+  const smooth = blend * blend * (3 - 2 * blend);
+  const progress = Math.min(1, Math.max(0, (world - zone.at) / zone.length));
+  const separation = zone.lanes * 2 + 2;
+  const offset =
+    side * separation * (zone.wrap ? Math.cos(progress * Math.PI) : 1) * smooth;
+  const height = zone.wrap
+    ? side * Math.sin(progress * Math.PI) * (level - 4) * 0.8 * smooth
+    : 0;
+  return { active: true, blend: smooth, offset, height, lanes: zone.lanes };
+}
+
+export function obstacleSchedule(level: number): RoadObstacle[] {
+  const kinds: ObstacleKind[] = ['hay', 'signal', 'sign'];
+  return [0.18, 0.38, 0.62, 0.82].map((fraction, index) => ({
+    id: index + 1,
+    at: RACE_DISTANCE * (fraction + ((level - 1) % 3) * 0.015),
+    side: (index + level) % 2 === 0 ? -1 : 1,
+    kind: kinds[(index + level) % kinds.length] ?? 'hay',
+  }));
+}
 
 export function pickupSchedule(
   level: LevelDefinition,
@@ -274,20 +502,32 @@ export function pickupSchedule(
   const needed =
     required <= 1 ? 0 : Math.ceil((required - 1) / CONFIG.speedStep);
   const count = level.id <= 2 ? 2 : needed + 2;
-  const firstJump = level.jumps[0]?.time ?? 90;
+  const firstJump = level.jumps[0]?.time ?? CONFIG.duration;
   if (level.id <= 2) {
-    schedule.push({ time: 8, kind: 'speed' }, { time: 24, kind: 'speed' });
+    schedule.push(
+      { time: 8 * LEVEL_TIME_SCALE, kind: 'speed' },
+      { time: 24 * LEVEL_TIME_SCALE, kind: 'speed' },
+    );
   } else {
-    const spacing = Math.min(4, Math.max(1.5, (firstJump - 5) / (count - 1)));
-    const start = Math.max(1, firstJump - 5 - (count - 1) * spacing);
+    const spacing = Math.min(
+      4 * LEVEL_TIME_SCALE,
+      Math.max(
+        1.5 * LEVEL_TIME_SCALE,
+        (firstJump - 5 * LEVEL_TIME_SCALE) / (count - 1),
+      ),
+    );
+    const start = Math.max(
+      1,
+      firstJump - 5 * LEVEL_TIME_SCALE - (count - 1) * spacing,
+    );
     for (let i = 0; i < count; i++)
       schedule.push({ time: start + i * spacing, kind: 'speed' });
   }
   const extras: [number, PickupKind][] = [
-    [14, 'fire'],
-    [42, 'shield'],
+    [14 * LEVEL_TIME_SCALE, 'fire'],
+    [42 * LEVEL_TIME_SCALE, 'shield'],
   ];
-  if (level.id % 3 === 1) extras.push([55, 'fire']);
+  if (level.id % 3 === 1) extras.push([55 * LEVEL_TIME_SCALE, 'fire']);
   for (const [time, kind] of extras) {
     let slot = time;
     while (schedule.some((item) => Math.abs(item.time - slot) < 1.5))
@@ -303,18 +543,21 @@ export type GameEvent =
   | 'ammo-drop'
   | 'pickup'
   | 'collision'
+  | 'obstacle'
   | 'crash'
   | 'landing'
   | 'world'
   | 'over'
   | 'complete';
 
-export function roadCenter(distance: number, bend = 1): number {
+export function roadCenter(distance: number, bend = 1, level = 1): number {
   return (
     Math.sin(distance * CONFIG.roadBendFrequency) * CONFIG.roadBend * bend +
     Math.sin(distance * CONFIG.roadSecondaryFrequency) *
       CONFIG.roadSecondaryBend *
-      bend
+      bend +
+    Math.sin(distance * 0.035 + level * 0.4) * (level - 1) * 0.45 +
+    Math.sin(distance * 0.07) * (level - 1) * 0.2
   );
 }
 

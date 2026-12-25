@@ -34,110 +34,23 @@ main {
   position: absolute;
   z-index: 6;
   top: var(--logo-top);
-  left: 50%;
-  transform: translateX(-50%) skewX(-8deg);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
   margin: 0;
-  white-space: nowrap;
-  font-family: Impact, Haettenschweiler, 'Arial Black', system-ui, sans-serif;
-  font-size: var(--logo-size);
-  font-weight: 900;
-  line-height: 0.95;
-  letter-spacing: -0.055em;
+  width: 100%;
+  line-height: 0;
   filter: drop-shadow(0 3px 0 #071326) drop-shadow(0 0 8px #10213d);
+}
+#game-logo img {
+  display: block;
+  width: clamp(300px, 60vw, 620px);
+  max-width: 100%;
+  height: auto;
 }
 #game-logo[hidden] {
   display: none;
-}
-#game-logo span {
-  display: block;
-  -webkit-text-stroke: 1px #091426;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-}
-#game-logo .real {
-  position: relative;
-  isolation: isolate;
-  background-image: linear-gradient(
-    180deg,
-    #fff1b3 5%,
-    #ffb75a 38%,
-    #f06b32 72%,
-    #9b3a22 100%
-  );
-}
-.logo-fire {
-  position: absolute;
-  z-index: -1;
-  left: calc(-35% - 5px);
-  top: 10px;
-  width: 135%;
-  height: calc(100% - 20px);
-  pointer-events: none;
-  overflow: visible;
-  fill: url(#logo-fire-gradient);
-  filter: drop-shadow(0 0 8px #ff733d99);
-  transform-origin: right center;
-  animation: logo-flame 1.3s ease-in-out infinite alternate;
-}
-@keyframes logo-flame {
-  from {
-    transform: scaleX(0.96);
-    opacity: 0.65;
-  }
-  to {
-    transform: scaleX(1.04);
-    opacity: 0.9;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .logo-fire {
-    animation: none;
-  }
-}
-#game-logo .sci-fi {
-  background-image: linear-gradient(
-    180deg,
-    #d4ffff 5%,
-    #72f5ff 35%,
-    #8e88ff 72%,
-    #4b3dbb 100%
-  );
-  -webkit-text-stroke: 1px #8df3ff;
-  filter: drop-shadow(0 0 3px #d9ffff) drop-shadow(0 0 10px #5deaff)
-    drop-shadow(0 0 22px #7168ff);
-}
-#game-logo small {
-  position: absolute;
-  right: -0.55rem;
-  bottom: -0.3rem;
-  transform: rotate(-10deg);
-  border: 1px solid #8df3ff;
-  border-radius: 0.2rem;
-  padding: 0.08rem 0.3rem;
-  background: #101b32;
-  color: #e8fbff;
-  font-size: 0.28em;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  -webkit-text-stroke: 0;
-  box-shadow: 0 0 12px #71eaffaa;
-}
-#game-logo::after {
-  content: '';
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: -0.3rem;
-  height: 2px;
-  background: linear-gradient(
-    90deg,
-    #ff9e62,
-    #fff0b0 45%,
-    #71f0ff 60%,
-    #9e83ff
-  );
-  transform: skewX(-20deg);
 }
 #viewport {
   position: relative;
@@ -160,6 +73,19 @@ main {
     transparent 48%,
     #07132644 100%
   );
+}
+@keyframes world-switch {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.55;
+  }
+}
+#game[data-world-transition='true'] #viewport::after {
+  background: radial-gradient(ellipse at center, #8df3ff88, #3269a366);
+  animation: world-switch 0.7s ease;
 }
 #hud {
   position: absolute;
@@ -191,20 +117,18 @@ main {
   min-height: 2rem;
   pointer-events: none;
 }
-.hud-info {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.65rem;
-  min-height: 1.2rem;
-  white-space: nowrap;
-}
 .hud-tools > button {
   width: 3.6rem;
   height: 3.6rem;
   padding: 0.525rem;
   border-radius: 0.5rem;
   pointer-events: auto;
+  background: transparent;
+}
+.hud-tools > button:hover,
+.hud-tools > button:focus-visible {
+  background: transparent;
+  filter: drop-shadow(0 0 6px #83f1fa);
 }
 .hud-tools > button svg {
   display: block;
@@ -247,15 +171,15 @@ main {
 }
 .speed-meter {
   --meter: 0%;
-  --meter-color: #38cfff;
+  --meter-color: #58f5a1;
 }
 .speed-meter .meter-fill {
-  box-shadow: 0 0 12px rgb(56 207 255 / var(--boost-opacity, 0));
+  box-shadow: 0 0 12px rgb(88 245 161 / var(--boost-opacity, 0));
   transition: width 0.8s linear;
 }
 .fire-meter {
   --meter: 0%;
-  --meter-color: #ff9b45;
+  --meter-color: #5a8cff;
 }
 .fire-meter .meter-fill {
   transition: width 0.8s linear;
@@ -276,16 +200,9 @@ main {
 #hud .hud-meter b {
   color: #fff;
 }
-.hud-info #environment {
-  padding: 0.25rem 0.45rem;
-  font-size: clamp(0.55rem, 1.4vw, 0.7rem);
-}
 #leaderboard-button {
   position: relative;
   z-index: 6;
-}
-#timer {
-  color: #ffdb65;
 }
 #hud b {
   color: #ffdb65;
@@ -326,8 +243,7 @@ main {
     left: 0.3rem;
     right: 0.3rem;
   }
-  .hud-tools button,
-  .hud-info #environment {
+  .hud-tools button {
     padding: 0.2rem 0.3rem;
     font-size: 0.6rem;
   }
@@ -389,8 +305,8 @@ main {
   color: #ffe1a3;
 }
 .notice[data-kind='fire'] {
-  border-color: #ff638d;
-  color: #ff9ab6;
+  border-color: #5a8cff;
+  color: #b8d3ff;
 }
 .notice[data-kind='ammo'],
 .notice[data-kind='enemy-fire'],
@@ -471,10 +387,16 @@ main {
   margin: 0.25rem 0;
   font-style: italic;
 }
+#overlay h2[hidden] {
+  display: none;
+}
 #overlay p {
   color: #fff3a8;
   margin: 0.4rem 0;
   font-size: clamp(0.65rem, 1.8vw, 1rem);
+}
+#overlay p[hidden] {
+  display: none;
 }
 button {
   border: 0;
@@ -485,14 +407,6 @@ button {
   font: inherit;
   font-size: 0.75rem;
   cursor: pointer;
-}
-#environment {
-  display: inline-block;
-  border-radius: 0.4rem;
-  background: #203d60;
-  color: #edf8ff;
-  padding: 0.6rem 0.85rem;
-  font-size: 0.75rem;
 }
 button:hover,
 button:focus-visible {
@@ -517,6 +431,10 @@ button:focus-visible {
   width: 180px;
   height: 64px;
   max-width: 70vw;
+}
+#play svg,
+#play svg * {
+  pointer-events: none;
 }
 #play svg text {
   filter: drop-shadow(0 2px 2px #000) drop-shadow(0 0 4px #000);
@@ -648,6 +566,59 @@ button:focus-visible {
 }
 #controls-panel[hidden] {
   display: none;
+}
+#level-panel {
+  position: absolute;
+  z-index: 9;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: #071326b8;
+}
+#level-panel[hidden] {
+  display: none;
+}
+#level-panel > div {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  overflow: auto;
+  padding: 1rem;
+  border: 0;
+  border-radius: 0;
+  background: #101b32;
+  text-align: center;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+#level-panel h2 {
+  margin: 0 0 0.6rem;
+  color: #ffdb65;
+}
+#level-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 0.7rem;
+}
+#level-options button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.3rem;
+  min-height: 110px;
+}
+#level-options svg {
+  width: 72px;
+  height: 72px;
+  fill: none;
+  stroke: #83f1fa;
+  stroke-width: 2;
+}
+#level-options small {
+  color: #c7e7ff;
+  font-size: 0.65rem;
 }
 #controls-panel > div {
   width: min(100%, 360px);

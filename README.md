@@ -22,20 +22,23 @@ while playing and press Ctrl+C to stop the server.
 | Brake              | Down         | P     |
 | Fire (hold)        | Space        | Space |
 
-Use **CONTROLS** in the HUD to switch layouts. The **WORLD** indicator shows the current
-environment; marked junctions switch between real and sci-fi according to
+Use **CONTROLS** in the HUD to switch layouts. Marked junctions switch between real and sci-fi according to
 whether you drive straight or take the signed branch. Each fixed level takes
-90 seconds at normal speed; acceleration and speed pickups cover it faster.
+180 seconds (three minutes) at normal speed; acceleration and speed pickups cover it faster.
 The game ends at 100% damage; press **RETRY LEVEL** to retry, or **NEXT LEVEL** after completing a
 level. The canvas fills the screen on desktop
 and portrait mobile-sized screens. Mobile has a joystick and fire button;
 the steering-wheel Controls icon opens handedness and keyboard settings.
 The trophy icon at the top right opens the leaderboard.
+Shift-click **RACE** to open a level selector and try any of the ten levels.
+The selector shows circular track previews with short track/weather notes.
+Tracks split from level 3, narrow progressively, and wrap over/under from
+level 5; level 10 uses single-lane wrapped routes.
 
 - Destroy enemy cars: 10 points. Collect a pickup: 50 points. Distance also
   earns points; sustained acceleration increases the scoring rate and braking
   reduces it.
-- **F** (pink) doubles firepower to 2×, 4× and 8×. **S** (yellow) increases
+- **F** (blue) doubles firepower to 2×, 4× and 8×. **S** (green) increases
   speed by 0.5× each pickup, up to 5× in eight upgrades. **+** (cyan) grants a 10-second collision shield.
   **B** (gold) appears on the outer lane at wide points and awards 150 points.
   Fire boosts last 10 seconds each and drop one tier as they expire. Collect at
@@ -69,17 +72,27 @@ The trophy icon at the top right opens the leaderboard.
   through level 10. Scores carry across levels.
 - Cars use rounded procedural bodies, glass cabins and detailed wheels. The
   road and scenery use original procedural textures, softer lighting and
-  immediate contact shadows; rendering is doubled for sharper visuals.
+  immediate contact shadows. Procedural reflections, underglow, headlight halos
+  and glowing road edges add detail; mobile uses adaptive resolution and shadows.
+  A lower rear-view camera shows a longer road and a horizon about 15% down,
+  with a fixed sun; shadows disable automatically on slow hardware.
 - Hold accelerate for a rear afterburner that grows with speed and destroys
   cars in its flame for 10 points.
 - Overall road, enemy and projectile pacing is slowed by 35%, while steering
   remains responsive and pickup spacing preserves progression.
-- The optional TOP 10 leaderboard stores only three initials, scores, and date/time in a
-  browser cookie. It asks for consent first; no name, email, tracking, or
+- The optional TOP 10 leaderboard stores only three initials, scores, level reached, and date/time in a
+  browser cookie. Codes may use letters and numbers. It asks for consent first; no name, email, tracking, or
   other personal details are stored. Removing cookies or denying consent
   removes access to the leaderboard.
 - Destroyed enemies drop bright AMMO crates with a beacon and full-word
   labels; collecting one grants a temporary fire boost and points.
+- Each level has a fixed scenery and weather theme, from frost to tropical
+  heat, with extra trees, hills, rivers and left-side beaches. Rear opponents
+  appear at the far edge to give more reaction time.
+- Roadside hay bales, traffic lights and overhead sign posts can be hit for
+  extra damage. At 100% damage the car explodes before Game Over appears.
+- Opponent bullets deal 3% damage, missiles 5%, and mines 8%. Mines travel
+  slowly in their lane; missiles are faster and visually distinct.
 - The game uses original procedural geometry and synthesized Web Audio
   effects; no external artwork, soundtrack, AI, cloud, or paid API is used.
 

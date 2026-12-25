@@ -44,8 +44,8 @@ the branch and add damage on contact.
 - Destroy enemy cars: 10 points. Collect a pickup: 50 points. Distance also
   earns points; sustained acceleration increases the scoring rate and braking
   reduces it.
-- **F** (blue) doubles firepower to 2×, 4× and 8×. **S** (green) increases
-  speed by 0.5× each pickup, up to 5× in eight upgrades. **+** (cyan) grants a 10-second collision shield.
+- The blue bullet fan doubles firepower to 2×, 4× and 8×. The green lightning
+  bolt increases speed by 0.5× each pickup, up to 5× in eight upgrades. **+** (cyan) grants a 10-second collision shield.
   **B** (gold) appears on the outer lane at wide points and awards 150 points.
   Fire boosts last 10 seconds each and drop one tier as they expire. Collect at
   least 80% of encountered fire pickups to lock ×8 while you maintain that rate.
@@ -69,7 +69,7 @@ the branch and add damage on contact.
   Water slows and slides most, sand drags and drifts, and gravel gives firmer grip.
 - Wide road sections reward risky outer-lane driving with bonus points; steer
   back toward the center before the road narrows. The only scheduled powerups
-  are speed (lightning bolt) and fire (bullet fan), with glowing borders.
+  are speed (a single lightning bolt) and fire (a semicircle of bullets).
 - The default road has four lanes. Enemies can fire from ahead or behind;
   their red rounds have amber glows and can be dodged or blocked by a shield.
   Shots and dropped ammo show larger glowing red warning icons.

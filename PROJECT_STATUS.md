@@ -6,7 +6,7 @@
   and scenery; gentle bends and width changes; responsive steering, acceleration
   and braking; arrows/QAOP layouts; three distinct enemy cars and simple AI.
 - Combat milestone: pooled forward projectiles, continuous firing with cooldown,
-  1×/2×/4×/8× patterns, visible F/S/+ pickups, speed cap 5×, 10-second shield,
+  1×/2×/4×/8× patterns, visible speed/fire pickups, speed cap 5×, 10-second shield,
   collision damage, enemy destruction, distance/bonus scoring, and restart.
 - Polish milestone: real and sci-fi worlds with lighting, scenery, road and
   palette changes; world-switch ripple; pickup bubbles; explosions; physical
@@ -94,8 +94,10 @@
   than automatically turning with the road. Opponents and pickups keep
   road-relative lanes; opponents and split barriers align to branch tangents.
 - Opponents keep their own speed; player acceleration/braking changes passing.
-- Scheduled powerups are speed (lightning bolt) and fire (bullet fan), with
-  glowing borders; enemy ammo remains separate loot.
+- Scheduled powerups are a single speed lightning bolt and a semicircle of
+  fire bullets; enemy ammo remains separate loot.
+- The RACE button is a larger responsive checkered flag with a waving cloth
+  animation that respects reduced-motion preferences.
 - Opponent ammo has three distinct levels: bullets 3%, missiles 5%, mines 8%.
   Dropped ammo shows matching cartridges, missiles or mines and a type label.
 - Enemies can approach from behind and fire from ahead or behind; enemy shots
@@ -123,7 +125,7 @@
 - Leaderboard entries include date/time, and initials are requested only for
   qualifying top-10 scores. The menu has a Leaderboard button below Race,
   and cookie removal is a hyperlink below Close, with confirmation.
-- Road pickup labels are larger and spelled out; destroyed enemies drop bright
+- Road ammo labels are larger and spelled out; destroyed enemies drop bright
   AMMO crates with beacons and temporary fire boosts.
 - The logo is hidden during gameplay and shown on start/level screens.
 - The TURBO word has subtle left-trailing flames; the start/level menu moves
@@ -147,7 +149,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 68 tests pass.
+  validation and recoverable landing surfaces. All 69 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

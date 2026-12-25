@@ -314,7 +314,7 @@ if (view) {
       infoTop = Math.min(infoTop, title.getBoundingClientRect().top);
     if (summary && !summary.hidden)
       infoTop = Math.min(infoTop, summary.getBoundingClientRect().top);
-    const buttonHeight = play.getBoundingClientRect().height || 64;
+    const buttonHeight = play.getBoundingClientRect().height || 120;
     const midpoint = (logoBottom + infoTop) / 2;
     const top = Math.max(
       logoBottom + buttonHeight / 2 + 8,
@@ -589,8 +589,8 @@ if (view) {
     if (game) game.dataset.menu = String(menuVisible);
     if (menuVisible !== previousMenu) {
       previousMenu = menuVisible;
-      if (menuVisible) requestAnimationFrame(positionMenu);
     }
+    if (menuVisible) requestAnimationFrame(positionMenu);
     if (touchPanel) touchPanel.hidden = model.status !== 'playing';
     if (gameView.environment !== model.environment)
       gameView.setEnvironment(model.environment);

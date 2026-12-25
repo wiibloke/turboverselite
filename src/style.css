@@ -454,14 +454,15 @@ button:focus-visible {
   color: #fff;
   padding: 0;
   border-radius: 0.75rem;
-  overflow: hidden;
+  overflow: visible;
   margin-top: 0.8rem;
   font-size: 1rem;
 }
 #play svg {
-  width: 180px;
-  height: 64px;
-  max-width: 70vw;
+  width: clamp(220px, 34vw, 320px);
+  height: auto;
+  max-width: 82vw;
+  overflow: visible;
 }
 #play svg,
 #play svg * {
@@ -469,6 +470,24 @@ button:focus-visible {
 }
 #play svg text {
   filter: drop-shadow(0 2px 2px #000) drop-shadow(0 0 4px #000);
+}
+#play .flag-cloth {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: flag-wave 2.4s ease-in-out infinite alternate;
+}
+@keyframes flag-wave {
+  from {
+    transform: perspective(500px) rotateY(-8deg) skewY(-2deg);
+  }
+  to {
+    transform: perspective(500px) rotateY(8deg) skewY(2deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #play .flag-cloth {
+    animation: none;
+  }
 }
 #play:hover {
   background: transparent;
@@ -484,7 +503,7 @@ button:focus-visible {
 }
 .overlay-actions {
   position: absolute;
-  top: var(--race-top, 50%);
+  top: clamp(8rem, var(--race-top, 50%), calc(100% - 7rem));
   left: 50%;
   transform: translate(-50%, -50%);
   display: flex;

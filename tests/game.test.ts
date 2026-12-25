@@ -35,6 +35,7 @@ import {
 import { renderQuality } from '../src/core/quality.ts';
 import { cameraTracking } from '../src/core/camera.ts';
 import { keyboardKeys } from '../src/input/keyboard.ts';
+import { pickupArtwork } from '../src/effects/visuals.ts';
 import { trackNote, trackPath } from '../src/ui/tracks.ts';
 import { trackCenter, trackFrame } from '../src/config/tracks.ts';
 import { readUnlocked, unlockLevel } from '../src/ui/progress.ts';
@@ -123,6 +124,29 @@ test('opponents and pickups keep their road-relative lanes through bends', () =>
   assert.equal(pickup.x, -2);
   assert.ok(Math.abs(game.distance - enemy.z - enemyWorld) < 0.001);
   assert.ok(Math.abs(game.distance - pickup.z - pickupWorld) < 0.001);
+});
+
+test('speed and fire pickups show only their distinct road icons', () => {
+  assert.deepEqual(pickupArtwork('speed'), {
+    speed: true,
+    fire: false,
+    ring: false,
+    gem: false,
+    halo: false,
+    label: false,
+    ammo: false,
+  });
+  assert.deepEqual(pickupArtwork('fire'), {
+    speed: false,
+    fire: true,
+    ring: false,
+    gem: false,
+    halo: false,
+    label: false,
+    ammo: false,
+  });
+  assert.equal(pickupArtwork('ammo').label, true);
+  assert.equal(pickupArtwork('shield').ring, true);
 });
 
 test('split branch orientation follows its own tangent', () => {

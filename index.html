@@ -97,37 +97,79 @@
             <h2 id="overlay-title" hidden>READY TO RACE?</h2>
             <div class="overlay-actions">
               <button id="play" type="button">
-                <svg viewBox="0 0 180 64" aria-hidden="true">
+                <svg viewBox="0 0 280 140" aria-hidden="true">
                   <defs>
                     <pattern
                       id="race-checker"
-                      width="16"
-                      height="16"
+                      width="20"
+                      height="20"
                       patternUnits="userSpaceOnUse"
                     >
-                      <rect width="16" height="16" fill="#fff" />
-                      <path d="M0 0h8v8H0zm8 8h8v8H8z" fill="#111827" />
+                      <rect width="20" height="20" fill="#fff" />
+                      <path d="M0 0h10v10H0zm10 10h10v10H10z" fill="#111827" />
                     </pattern>
+                    <path
+                      id="race-flag-shape"
+                      d="M24 22C65 8 95 34 135 19S210 7 262 18L255 105C211 91 175 119 133 105S67 91 24 112Z"
+                    />
+                    <clipPath id="race-flag-clip">
+                      <use href="#race-flag-shape" />
+                    </clipPath>
                   </defs>
-                  <rect
-                    x="4"
-                    y="6"
-                    width="172"
-                    height="52"
-                    rx="12"
-                    fill="url(#race-checker)"
-                    stroke="#101b32"
-                    stroke-width="4"
+                  <path
+                    d="M18 15V132"
+                    stroke="#071326"
+                    stroke-width="9"
+                    stroke-linecap="round"
                   />
+                  <path
+                    d="M18 15V132"
+                    stroke="#b8d5e8"
+                    stroke-width="4"
+                    stroke-linecap="round"
+                  />
+                  <circle
+                    cx="18"
+                    cy="12"
+                    r="6"
+                    fill="#ffe08a"
+                    stroke="#071326"
+                    stroke-width="3"
+                  />
+                  <g class="flag-cloth">
+                    <use
+                      href="#race-flag-shape"
+                      fill="url(#race-checker)"
+                      stroke="#071326"
+                      stroke-width="6"
+                      stroke-linejoin="round"
+                    />
+                    <path
+                      d="M29 25C68 13 96 37 135 23S210 12 257 22"
+                      fill="none"
+                      stroke="#fff"
+                      stroke-opacity=".65"
+                      stroke-width="2"
+                      clip-path="url(#race-flag-clip)"
+                    />
+                    <path
+                      d="M252 24 246 101"
+                      fill="none"
+                      stroke="#071326"
+                      stroke-opacity=".35"
+                      stroke-width="4"
+                      clip-path="url(#race-flag-clip)"
+                    />
+                  </g>
                   <text
-                    x="90"
-                    y="40"
+                    x="142"
+                    y="79"
                     text-anchor="middle"
                     fill="#fff"
                     stroke="#101b32"
-                    stroke-width="3"
+                    stroke-width="5"
                     paint-order="stroke"
-                    font-size="26"
+                    font-size="38"
                     font-weight="900"
                     font-family="system-ui, sans-serif"
                   >

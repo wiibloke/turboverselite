@@ -1,6 +1,6 @@
 :root {
-  color: #edf5ff;
-  background: #0b1020;
+  color: #f3f5ff;
+  background: #101b32;
   color-scheme: dark;
   font-family:
     system-ui,
@@ -8,60 +8,159 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
+  font-weight: 750;
 }
-
 * {
   box-sizing: border-box;
 }
-
 body {
   margin: 0;
-  min-width: 240px;
 }
-
 main {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  justify-items: center;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: clamp(1rem, 4vw, 3rem);
-  place-content: center;
+  padding: 1rem;
+  align-content: center;
 }
-
-header,
-#status {
+header {
   text-align: center;
 }
-
 h1 {
-  font-size: clamp(1.6rem, 6vw, 3rem);
-  letter-spacing: 0.12em;
+  font-size: clamp(1.5rem, 5vw, 3rem);
+  font-style: italic;
+  letter-spacing: 0.08em;
   margin: 0;
+  line-height: 1;
 }
-
 h1 span {
-  color: #54f0d1;
+  color: #ff654b;
 }
-
-p {
-  color: #b4c3dd;
-  margin: 0.5rem 0 0;
+h1 small {
+  color: #55e8ed;
+  font-size: 0.38em;
+  vertical-align: middle;
 }
-
-#viewport {
-  aspect-ratio: 16 / 9;
-  border: 1px solid #293858;
+header p {
+  color: #99b7d8;
+  font-size: 0.7rem;
+  letter-spacing: 0.3em;
+  margin: 0.4rem 0 0;
+}
+#game {
+  width: min(100%, 930px);
+  position: relative;
+  border: 2px solid #4b76a8;
   border-radius: 1rem;
-  justify-self: center;
-  max-height: 65vh;
-  max-width: 900px;
   overflow: hidden;
-  width: 100%;
+  box-shadow: 0 12px 45px #050b1d;
 }
-
+#viewport {
+  width: 100%;
+  height: min(70vh, 620px);
+  min-height: 350px;
+  background: #173a51;
+}
 #viewport canvas {
   display: block;
-  height: 100%;
   width: 100%;
+  height: 100%;
+}
+#hud {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.65rem;
+  color: #e5f6ff;
+  background: #101b32de;
+  font-size: clamp(0.62rem, 1.7vw, 0.9rem);
+}
+#hud b {
+  color: #ffdb65;
+  margin-left: 0.15rem;
+}
+#hud #shield b {
+  color: #6beeff;
+}
+#overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: #101b3270;
+}
+#overlay[hidden] {
+  display: none;
+}
+#overlay > div {
+  padding: 1rem;
+}
+#overlay h2 {
+  font-size: clamp(1.8rem, 6vw, 4rem);
+  color: #fff;
+  text-shadow: 3px 4px #0d1428;
+  margin: 0.25rem 0;
+  font-style: italic;
+}
+#overlay p {
+  color: #fff3a8;
+  margin: 0.4rem 0;
+  font-size: clamp(0.65rem, 1.8vw, 1rem);
+}
+button {
+  border: 0;
+  border-radius: 0.4rem;
+  background: #203d60;
+  color: #edf8ff;
+  padding: 0.6rem 0.85rem;
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+button:hover,
+button:focus-visible {
+  background: #327da1;
+  outline: 2px solid #83f1fa;
+  outline-offset: 2px;
+}
+#play {
+  background: #ff654b;
+  color: #101b32;
+  padding: 0.75rem 2.3rem;
+  margin-top: 0.8rem;
+  font-size: 1rem;
+}
+#play:hover {
+  background: #ff9e62;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  align-items: center;
+}
+#status {
+  color: #a3c3de;
+  margin: 0;
+  font-size: 0.66rem;
+  text-align: center;
+  flex-basis: 100%;
+}
+@media (max-width: 600px) {
+  main {
+    padding: 0.4rem;
+  }
+  #viewport {
+    height: 65vh;
+    min-height: 290px;
+  }
 }

@@ -34,5 +34,8 @@
   found in `/Applications`; they have not been manually verified.
 - No remote was configured and nothing was pushed to GitHub. Confirm the
   target repository before adding a remote or pushing.
-- The game itself, production game assets, audio, and gameplay tests remain
-  out of scope for this foundation.
+- Milestone 1: playable procedural sports car, scrolling asphalt and scenery,
+  gentle bends/width changes, steering, acceleration, braking, two keyboard
+  layouts, and three distinct enemy vehicles with simple movement and collisions.
+  Five tests pass and the game opens in the integrated browser.
+- Next: wire and validate weapons, pickups, scoring, shield and finish systems.

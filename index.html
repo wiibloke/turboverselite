@@ -3,21 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b1020" />
+    <meta name="theme-color" content="#101b32" />
     <title>TURBOVERSE Lite</title>
   </head>
   <body>
     <main id="app">
       <header>
-        <h1>TURBOVERSE <span>Lite</span></h1>
-        <p>Development foundation</p>
+        <h1>TURBO<span>VERSE</span> <small>LITE</small></h1>
+        <p>THE ROAD IS YOURS.</p>
       </header>
-      <div
-        id="viewport"
-        role="img"
-        aria-label="Procedural Three.js scene"
-      ></div>
-      <p id="status" role="status">Initializing renderer...</p>
+      <section id="game" aria-label="TURBOVERSE arcade game">
+        <div id="hud" aria-label="Game information">
+          <span>DAMAGE <b id="damage">0%</b></span
+          ><span>SCORE <b id="score">000000</b></span>
+          <span>SPEED <b id="speed">×1</b></span
+          ><span>FIRE <b id="fire">×1</b></span
+          ><span id="shield" hidden>SHIELD <b id="shield-time">10s</b></span>
+        </div>
+        <div id="viewport" role="img" aria-label="Top-down racing road"></div>
+        <section id="overlay" aria-label="Game menu">
+          <div>
+            <p>01 / ORIGINAL ARCADE COMBAT RACING</p>
+            <h2 id="overlay-title">READY TO RACE?</h2>
+            <p id="overlay-summary">60 seconds. One road. Make it count.</p>
+            <button id="play" type="button">PLAY</button>
+          </div>
+        </section>
+      </section>
+      <footer>
+        <button id="layout" type="button" aria-pressed="false">
+          CONTROLS: ARROWS</button
+        ><button id="environment" type="button" aria-pressed="false">
+          WORLD: REAL
+        </button>
+        <p id="status" role="status">Initializing renderer...</p>
+      </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

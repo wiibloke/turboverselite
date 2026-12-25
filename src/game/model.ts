@@ -1,0 +1,331 @@
+import {
+  CONFIG,
+  roadEdge,
+  type GameEvent,
+  type GameStatus,
+  type PickupKind,
+} from '../config/game.ts';
+
+export interface Controls {
+  left: boolean;
+  right: boolean;
+  accelerate: boolean;
+  brake: boolean;
+  shoot: boolean;
+}
+
+export interface Enemy {
+  active: boolean;
+  x: number;
+  z: number;
+  speed: number;
+  variant: number;
+  target: number;
+  timer: number;
+}
+
+export interface Bullet {
+  active: boolean;
+  x: number;
+  z: number;
+  vx: number;
+}
+
+export interface Pickup {
+  active: boolean;
+  kind: PickupKind;
+  x: number;
+  z: number;
+}
+
+export interface Burst {
+  x: number;
+  z: number;
+  kind: 'enemy' | 'pickup' | 'collision' | 'finish';
+  age: number;
+  color: number;
+}
+
+export const emptyControls = (): Controls => ({
+  left: false,
+  right: false,
+  accelerate: false,
+  brake: false,
+  shoot: false,
+});
+
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, value));
+
+const approach = (value: number, target: number, rate: number): number =>
+  value < target
+    ? Math.min(target, value + rate)
+    : Math.max(target, value - rate);
+
+export class GameModel {
+  status: GameStatus = 'ready';
+  elapsed = 0;
+  distance = 0;
+  speed: number = CONFIG.baseSpeed;
+  playerX = 0;
+  steering = 0;
+  damage = 0;
+  score = 0;
+  speedMultiplier = 1;
+  fireMultiplier = 1;
+  shield = 0;
+  collisionCooldown = 0;
+  fireCooldown = 0;
+  enemyTimer = 0.7;
+  pickupTimer = 2.8;
+  spawnIndex = 0;
+  pickupIndex = 0;
+  events: GameEvent[] = [];
+  bursts: Burst[] = [];
+  enemies: Enemy[] = Array.from({ length: 10 }, () => ({
+    active: false,
+    x: 0,
+    z: 0,
+    speed: 0,
+    variant: 0,
+    target: 0,
+    timer: 0,
+  }));
+  bullets: Bullet[] = Array.from({ length: 48 }, () => ({
+    active: false,
+    x: 0,
+    z: 0,
+    vx: 0,
+  }));
+  pickups: Pickup[] = Array.from({ length: 8 }, () => ({
+    active: false,
+    kind: 'speed',
+    x: 0,
+    z: 0,
+  }));
+  private readonly random: () => number;
+
+  constructor(random: () => number = Math.random) {
+    this.random = random;
+  }
+
+  start(): void {
+    this.status = 'playing';
+    this.elapsed = 0;
+    this.distance = 0;
+    this.speed = CONFIG.baseSpeed;
+    this.playerX = 0;
+    this.steering = 0;
+    this.damage = 0;
+    this.score = 0;
+    this.speedMultiplier = 1;
+    this.fireMultiplier = 1;
+    this.shield = 0;
+    this.collisionCooldown = 0;
+    this.fireCooldown = 0;
+    this.enemyTimer = 0.7;
+    this.pickupTimer = 2.8;
+    this.spawnIndex = 0;
+    this.pickupIndex = 0;
+    this.events = [];
+    this.bursts = [];
+    for (const enemy of this.enemies) enemy.active = false;
+    for (const bullet of this.bullets) bullet.active = false;
+    for (const pickup of this.pickups) pickup.active = false;
+  }
+
+  step(dt: number, controls: Controls): void {
+    if (this.status !== 'playing') return;
+    dt = Math.min(dt, 0.05);
+    this.elapsed = Math.min(CONFIG.duration, this.elapsed + dt);
+    const targetSpeed = controls.brake
+      ? CONFIG.brakingSpeed
+      : controls.accelerate
+        ? CONFIG.maxSpeed
+        : CONFIG.coastSpeed;
+    this.speed = approach(
+      this.speed,
+      targetSpeed,
+      (targetSpeed > this.speed ? CONFIG.acceleration : CONFIG.deceleration) *
+        dt,
+    );
+    const travel = this.speed * this.speedMultiplier * dt;
+    this.distance += travel;
+    const direction = Number(controls.right) - Number(controls.left);
+    this.steering = approach(
+      this.steering,
+      direction,
+      CONFIG.steerResponse * dt,
+    );
+    const edge = roadEdge(this.distance - CONFIG.playerZ);
+    this.playerX = clamp(
+      this.playerX + this.steering * CONFIG.steerSpeed * dt,
+      -edge,
+      edge,
+    );
+    this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
+    this.fireCooldown = Math.max(0, this.fireCooldown - dt);
+    this.shield = Math.max(0, this.shield - dt);
+    this.enemyTimer -= dt;
+    this.pickupTimer -= dt;
+    if (this.enemyTimer <= 0) {
+      this.spawnEnemy();
+      this.enemyTimer = CONFIG.enemySpawn + this.random() * 0.6;
+    }
+    if (this.pickupTimer <= 0) {
+      this.spawnPickup();
+      this.pickupTimer = CONFIG.pickupSpawn + this.random() * 1.2;
+    }
+    for (const enemy of this.enemies) {
+      if (!enemy.active) continue;
+      enemy.z += (this.speed * this.speedMultiplier - enemy.speed) * dt;
+      enemy.timer -= dt;
+      if (enemy.timer <= 0) {
+        enemy.target = (this.random() - 0.5) * 8;
+        enemy.timer = 1.5 + this.random() * 2;
+      }
+      const enemyEdge = roadEdge(this.distance - enemy.z);
+      enemy.target = clamp(enemy.target, -enemyEdge, enemyEdge);
+      enemy.x = approach(enemy.x, enemy.target, 2.6 * dt);
+      if (enemy.z > 22) enemy.active = false;
+      if (
+        enemy.active &&
+        Math.abs(enemy.x - this.playerX) < CONFIG.playerWidth + 0.05 &&
+        Math.abs(enemy.z - CONFIG.playerZ) < CONFIG.playerLength
+      ) {
+        this.collide(enemy);
+      }
+    }
+    for (const bullet of this.bullets) {
+      if (!bullet.active) continue;
+      bullet.z -= CONFIG.projectileSpeed * dt;
+      bullet.x += bullet.vx * dt;
+      if (bullet.z < -85) bullet.active = false;
+      for (const enemy of this.enemies) {
+        if (
+          bullet.active &&
+          enemy.active &&
+          Math.abs(bullet.x - enemy.x) < CONFIG.enemyWidth / 2 + 0.3 &&
+          Math.abs(bullet.z - enemy.z) < CONFIG.enemyLength / 2 + 0.5
+        ) {
+          bullet.active = false;
+          enemy.active = false;
+          this.score += CONFIG.enemyScore;
+          this.burst(enemy.x, enemy.z, 'enemy', 0xffa437);
+          this.events.push('enemy');
+        }
+      }
+    }
+    for (const pickup of this.pickups) {
+      if (!pickup.active) continue;
+      pickup.z += travel;
+      if (pickup.z > 22) pickup.active = false;
+      if (
+        pickup.active &&
+        Math.abs(pickup.x - this.playerX) < 1.8 &&
+        Math.abs(pickup.z - CONFIG.playerZ) < 2.3
+      ) {
+        pickup.active = false;
+        this.collect(pickup.kind);
+      }
+    }
+    if (controls.shoot && this.fireCooldown <= 0) this.shoot();
+    for (const burst of this.bursts) burst.age += dt;
+    this.bursts = this.bursts.filter((burst) => burst.age < 1.6);
+    if (this.status === 'playing' && this.elapsed >= CONFIG.duration) {
+      this.status = 'complete';
+      this.events.push('complete');
+    }
+  }
+
+  private spawnEnemy(): void {
+    const enemy = this.enemies.find((item) => !item.active);
+    if (!enemy) return;
+    const lane = [-3.3, 0, 3.3][this.spawnIndex % 3] ?? 0;
+    const offset = (this.random() - 0.5) * 1.3;
+    enemy.active = true;
+    enemy.x = lane + offset;
+    enemy.target = lane + offset;
+    enemy.z = -67 - this.random() * 8;
+    enemy.speed = CONFIG.enemyMinSpeed + this.random() * 10;
+    enemy.variant = this.spawnIndex % 3;
+    enemy.timer = 1 + this.random() * 2;
+    this.spawnIndex++;
+  }
+
+  private spawnPickup(): void {
+    const pickup = this.pickups.find((item) => !item.active);
+    if (!pickup) return;
+    const kinds: PickupKind[] = ['fire', 'speed', 'shield', 'fire', 'speed'];
+    pickup.active = true;
+    pickup.kind = kinds[this.pickupIndex % kinds.length] ?? 'fire';
+    pickup.x = [-3, 0, 3][this.pickupIndex % 3] ?? 0;
+    pickup.z = -64;
+    this.pickupIndex++;
+  }
+
+  private collide(enemy: Enemy): void {
+    if (this.collisionCooldown > 0) return;
+    enemy.target = enemy.x < this.playerX ? -4.8 : 4.8;
+    enemy.timer = 1.5;
+    enemy.z -= 2;
+    if (this.shield > 0) return;
+    const amount = Math.floor(
+      CONFIG.collisionDamage[0] +
+        this.random() *
+          (CONFIG.collisionDamage[1] - CONFIG.collisionDamage[0] + 1),
+    );
+    this.damage = Math.min(100, this.damage + amount);
+    this.collisionCooldown = CONFIG.collisionCooldown;
+    this.burst(this.playerX, CONFIG.playerZ, 'collision', 0xff627d);
+    this.events.push('collision');
+    if (this.damage >= 100) {
+      this.status = 'over';
+      this.events.push('over');
+    }
+  }
+
+  private collect(kind: PickupKind): void {
+    if (kind === 'speed')
+      this.speedMultiplier = Math.min(4, this.speedMultiplier * 2);
+    if (kind === 'fire')
+      this.fireMultiplier = Math.min(8, this.fireMultiplier * 2);
+    if (kind === 'shield') this.shield = CONFIG.shieldDuration;
+    this.score += CONFIG.pickupScore;
+    const color =
+      kind === 'speed' ? 0xffd54a : kind === 'fire' ? 0xff638d : 0x59dfff;
+    this.burst(this.playerX, CONFIG.playerZ, 'pickup', color);
+    this.events.push('pickup');
+  }
+
+  private shoot(): void {
+    const count = this.fireMultiplier;
+    const offsets =
+      count === 1
+        ? [0]
+        : count === 2
+          ? [-0.5, 0.5]
+          : count === 4
+            ? [-1.2, -0.4, 0.4, 1.2]
+            : [-1.8, -1.25, -0.7, -0.2, 0.2, 0.7, 1.25, 1.8];
+    for (const offset of offsets) {
+      const bullet = this.bullets.find((item) => !item.active);
+      if (!bullet) break;
+      bullet.active = true;
+      bullet.x = this.playerX + offset;
+      bullet.z = CONFIG.playerZ - 2;
+      bullet.vx = offset * 1.8;
+    }
+    this.fireCooldown = CONFIG.fireCooldown;
+    this.events.push('shoot');
+  }
+
+  private burst(
+    x: number,
+    z: number,
+    kind: Burst['kind'],
+    color: number,
+  ): void {
+    this.bursts.push({ x, z, kind, age: 0, color });
+  }
+}

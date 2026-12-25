@@ -174,8 +174,12 @@
   11.0.23 for security and Node 22.14 compatibility.
 - GitHub Copilot 1.388.0, bundled Copilot Chat 0.79.0, ESLint and Prettier
   extensions are available; TypeScript language support is built in.
-- No remote was configured and nothing was pushed. Confirm a target repository
-  before adding a remote or pushing.
+- The existing `origin` is `https://github.com/wiibloke/turboverselite.git`;
+  `main` tracks `origin/main`. The repository is private and the current plan
+  does not support Pages for it. Public visibility or a supporting plan
+  is required before the site can be deployed.
+- The Pages workflow validates formatting, types, lint and tests for PRs and
+  `main`, deploys only `main`, and verifies the live page and built assets.
 
 ## Smallest next development task
 

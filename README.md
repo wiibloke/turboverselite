@@ -144,10 +144,22 @@ This is a static game and can be hosted on GitHub Pages without a backend.
 The Vite base is relative, so assets work under a repository URL such as
 `https://<username>.github.io/<repository>/`.
 
-After confirming the target repository, push this project and select
-**Settings → Pages → Source → GitHub Actions**. The included workflow builds
-and deploys `dist/` from `main`; it can also be started manually from the
-Actions tab. Nothing is pushed automatically from this workspace.
+The existing repository is `wiibloke/turboverselite`. The workflow runs
+formatting, TypeScript, ESLint and tests for pull requests and `main`, builds
+`dist/`, then deploys `main` to GitHub Pages. It can also be started manually
+from the **Actions** tab. After deployment it verifies the live HTML and its
+built assets.
+
+GitHub Pages must be enabled for the repository with **GitHub Actions** as
+the source. The current plan does not support Pages on this private repository;
+use a public repository or a plan that supports private-repository Pages. The game
+site itself is public when hosted on GitHub Pages.
+
+To rerun the live check manually:
+
+```bash
+PAGE_URL=https://wiibloke.github.io/turboverselite/ npm run verify:pages
+```
 
 Chrome, Edge, Firefox and Safari with WebGL 2 are the browser targets. The
 canvas resizes responsively; hardware acceleration is recommended. A

@@ -17,9 +17,9 @@ while playing and press Ctrl+C to stop the server.
 
 | Action             | Arrows       | QAOP  |
 | ------------------ | ------------ | ----- |
-| Steer left / right | Left / Right | A / O |
+| Steer left / right | Left / Right | O / P |
 | Accelerate         | Up           | Q     |
-| Brake              | Down         | P     |
+| Brake              | Down         | A     |
 | Fire (hold)        | Space        | Space |
 
 Use **CONTROLS** in the HUD to switch layouts. Marked junctions switch between real and sci-fi according to
@@ -132,7 +132,8 @@ public `VITE_` convention.
 On touch screens, drag the joystick to steer or accelerate/brake; diagonal
 movement combines steering with gas or brake. Hold the fire button to shoot.
 The fire button can be placed on either side; the choice is saved in a
-functional cookie, separate from the optional leaderboard cookie.
+functional cookie, separate from the optional leaderboard cookie. The Controls
+panel lets you choose keyboard or on-screen mode and lists each action.
 
 ## GitHub Pages
 

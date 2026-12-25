@@ -33,6 +33,7 @@ main {
 #game-logo {
   position: absolute;
   z-index: 6;
+  pointer-events: none;
   top: var(--logo-top);
   left: 0;
   right: 0;
@@ -584,10 +585,12 @@ button:focus-visible {
   right: auto;
   left: max(0.8rem, env(safe-area-inset-left));
 }
-@media (pointer: coarse), (max-width: 700px) {
-  #touch-controls:not([hidden]) {
-    display: block;
-  }
+#touch-controls[data-mode='touch']:not([hidden]) {
+  display: block;
+}
+#keyboard-options[hidden],
+#touch-options[hidden] {
+  display: none;
 }
 #controls-panel {
   position: absolute;
@@ -652,6 +655,15 @@ button:focus-visible {
   color: #c7e7ff;
   font-size: 0.65rem;
 }
+#level-options button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+#level-message {
+  font-size: 0.7rem;
+  color: #c7e7ff;
+  min-height: 1rem;
+}
 #pause-panel {
   position: absolute;
   z-index: 10;
@@ -681,7 +693,7 @@ button:focus-visible {
 }
 #controls-panel > div {
   width: min(100%, 360px);
-  max-height: 85dvh;
+  max-height: calc(100dvh - 2rem);
   overflow: auto;
   padding: 1rem;
   border: 2px solid #72eaff;
@@ -705,6 +717,64 @@ button:focus-visible {
 .control-options button[aria-pressed='true'] {
   background: #327da1;
   outline: 2px solid #83f1fa;
+}
+.control-actions {
+  list-style: none;
+  padding: 0;
+  margin: 0.6rem 0;
+  text-align: left;
+}
+.control-actions li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.15rem 0;
+  font-size: 0.75rem;
+}
+.control-actions kbd {
+  color: #8eeaff;
+  font: inherit;
+  font-weight: 900;
+}
+@media (max-height: 600px) {
+  #controls-panel > div {
+    width: min(100%, 620px);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.35rem 0.75rem;
+    padding: 0.6rem;
+  }
+  #controls-panel h2,
+  #controls-panel .mode-options,
+  #control-message,
+  #controls-close {
+    grid-column: 1 / -1;
+  }
+  #controls-panel h2 {
+    margin: 0;
+  }
+  #controls-panel .mode-options {
+    margin: 0;
+  }
+  #keyboard-options,
+  #touch-options {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  #controls-panel .control-actions {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 0;
+  }
+  #controls-panel p {
+    margin: 0.2rem 0;
+  }
+  #controls-panel .control-options {
+    margin: 0.2rem 0;
+  }
+  #controls-close {
+    justify-self: center;
+  }
 }
 .sr-only {
   position: absolute;

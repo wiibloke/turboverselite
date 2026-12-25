@@ -73,6 +73,7 @@ export const CONFIG = {
 export const RACE_PACE = CONFIG.baseSpeed * CONFIG.worldPace;
 export const RACE_DISTANCE = RACE_PACE * CONFIG.duration;
 const LEVEL_TIME_SCALE = CONFIG.duration / 90;
+export const SPLIT_TRANSITION = 110;
 
 export const LEVEL_THEMES = [
   {
@@ -399,10 +400,18 @@ export const LEVELS: LevelDefinition[] = LEVEL_LAYOUTS.map((level) => ({
   ...level,
   jumps: level.jumps.map((jump) => ({
     ...jump,
-    time: jump.time * LEVEL_TIME_SCALE,
+    time: outsideSplitTime(
+      level.id,
+      jump.time * LEVEL_TIME_SCALE,
+      jump.length / RACE_PACE + 1,
+    ),
   })),
-  gravel: level.gravel.map((time) => time * LEVEL_TIME_SCALE),
-  snow: level.snow.map((time) => time * LEVEL_TIME_SCALE),
+  gravel: level.gravel.map((time) =>
+    outsideSplitTime(level.id, time * LEVEL_TIME_SCALE),
+  ),
+  snow: level.snow.map((time) =>
+    outsideSplitTime(level.id, time * LEVEL_TIME_SCALE),
+  ),
 }));
 
 export const JUNCTIONS = [
@@ -443,8 +452,6 @@ export interface SplitZone {
   wrap: boolean;
 }
 
-export const SPLIT_TRANSITION = 110;
-
 export function splitSchedule(level: number): SplitZone[] {
   if (level < 3) return [];
   const lanes = level <= 4 ? 4 : level <= 6 ? 3 : 2;
@@ -455,6 +462,20 @@ export function splitSchedule(level: number): SplitZone[] {
     lanes,
     wrap: level >= 5,
   }));
+}
+
+function outsideSplitTime(level: number, time: number, margin = 4): number {
+  let world = time * RACE_PACE;
+  for (const zone of splitSchedule(level)) {
+    const start = zone.at - SPLIT_TRANSITION;
+    const end = zone.at + zone.length + SPLIT_TRANSITION;
+    if (world >= start && world <= end) {
+      const before = start - RACE_PACE * margin - 1;
+      const after = end + RACE_PACE;
+      world = world - before <= after - world ? before : after;
+    }
+  }
+  return Math.max(1, Math.min(CONFIG.duration - 4, world / RACE_PACE));
 }
 
 export function splitProfile(

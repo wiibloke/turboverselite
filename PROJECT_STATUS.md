@@ -76,6 +76,14 @@
   scaled across each level's full race distance.
 - Splits have advance warnings, slower separation, motorway pillars and barriers;
   barriers keep the car on track and add damage on contact.
+- Split roads stay tarmac; gravel, snow and landing patches are moved outside
+  split zones so they cannot affect the selected branch.
+- Level selection unlocks the next level after completion and stores progress
+  in a separate cookie; Shift bypasses locks for testing.
+- Controls choose keyboard or on-screen mode, then show a key/action list for
+  accelerate, brake, steer left/right and fire.
+- The camera centers the selected track rather than the car's lane and shifts
+  sideways only when an overlapping upper road could obscure the car.
 - Opponents keep their own speed; player acceleration/braking changes passing.
 - Scheduled powerups are speed (lightning bolt) and fire (bullet fan), with
   glowing borders; enemy ammo remains separate loot.
@@ -130,7 +138,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 58 tests pass.
+  validation and recoverable landing surfaces. All 62 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

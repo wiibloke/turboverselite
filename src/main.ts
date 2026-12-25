@@ -1,11 +1,13 @@
 import { GameModel } from './game/model.ts';
-import { Keyboard } from './input/keyboard.ts';
+import { Keyboard, keyboardKeys } from './input/keyboard.ts';
 import {
   CONTROL_COOKIE,
+  CONTROL_MODE_COOKIE,
   TouchControls,
-  mergeControls,
   readHandedness,
+  readControlMode,
   type Handedness,
+  type ControlMode,
 } from './input/touch.ts';
 import { GameView } from './core/view.ts';
 import { ArcadeAudio } from './audio/arcade.ts';
@@ -19,6 +21,7 @@ import {
 import { Notifications } from './ui/notifications.ts';
 import { fireProgress, speedProgress } from './ui/meters.ts';
 import { trackNote, trackScene } from './ui/tracks.ts';
+import { PROGRESS_COOKIE, readUnlocked, unlockLevel } from './ui/progress.ts';
 import './style.css';
 
 const viewport = document.querySelector<HTMLDivElement>('#viewport');
@@ -40,9 +43,21 @@ const keyboardArrows =
 const keyboardQaop =
   document.querySelector<HTMLButtonElement>('#keyboard-qaop');
 const controlMessage = document.querySelector('#control-message');
+const keyUp = document.querySelector('#key-up');
+const keyDown = document.querySelector('#key-down');
+const keyLeft = document.querySelector('#key-left');
+const keyRight = document.querySelector('#key-right');
+const keyFire = document.querySelector('#key-fire');
+const modeKeyboard =
+  document.querySelector<HTMLButtonElement>('#mode-keyboard');
+const modeTouch = document.querySelector<HTMLButtonElement>('#mode-touch');
+const keyboardOptions =
+  document.querySelector<HTMLElement>('#keyboard-options');
+const touchOptions = document.querySelector<HTMLElement>('#touch-options');
 const levelPanel = document.querySelector<HTMLElement>('#level-panel');
 const levelOptions = document.querySelector<HTMLElement>('#level-options');
 const levelClose = document.querySelector<HTMLButtonElement>('#level-close');
+const levelMessage = document.querySelector('#level-message');
 const pausePanel = document.querySelector<HTMLElement>('#pause-panel');
 const pauseResume = document.querySelector<HTMLButtonElement>('#pause-resume');
 const pauseExit = document.querySelector<HTMLButtonElement>('#pause-exit');
@@ -110,9 +125,14 @@ if (
   !keyboardArrows ||
   !keyboardQaop ||
   !controlMessage ||
+  !modeKeyboard ||
+  !modeTouch ||
+  !keyboardOptions ||
+  !touchOptions ||
   !levelPanel ||
   !levelOptions ||
   !levelClose ||
+  !levelMessage ||
   !pausePanel ||
   !pauseResume ||
   !pauseExit ||
@@ -143,6 +163,55 @@ if (view) {
   const keyboard = new Keyboard();
   const touch = new TouchControls(touchPad, touchFire);
   const controlCookies = browserCookieStore(CONTROL_COOKIE);
+  const modeCookies = browserCookieStore(CONTROL_MODE_COOKIE);
+  let controlMode: ControlMode =
+    window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 700
+      ? 'touch'
+      : 'keyboard';
+  try {
+    controlMode = readControlMode(modeCookies.read(), controlMode);
+  } catch {
+    controlMessage.textContent =
+      'Control mode cookies are unavailable; this choice applies for this session.';
+  }
+  const progressCookies = browserCookieStore(PROGRESS_COOKIE);
+  let unlockedLevel = 1;
+  let allowAllLevels = false;
+  try {
+    unlockedLevel = readUnlocked(progressCookies.read());
+  } catch {
+    levelMessage.textContent =
+      'Progress cookies are unavailable; unlocked levels apply for this session.';
+  }
+  function renderLevels(): void {
+    for (const button of levelOptions?.querySelectorAll<HTMLButtonElement>(
+      'button',
+    ) ?? []) {
+      const level = Number(button.dataset.level);
+      const locked = !allowAllLevels && level > unlockedLevel;
+      button.disabled = locked;
+      button.setAttribute('aria-disabled', String(locked));
+      const note = button.querySelector('small');
+      if (note)
+        note.textContent = `${trackNote(level)}${locked ? ' • LOCKED' : ''}`;
+    }
+  }
+  function unlockCompleted(level: number): void {
+    const next = unlockLevel(unlockedLevel, level);
+    if (next === unlockedLevel) return;
+    unlockedLevel = next;
+    try {
+      if (!progressCookies.write(String(unlockedLevel)))
+        if (levelMessage)
+          levelMessage.textContent =
+            'Progress could not be saved; unlocked levels apply for this session.';
+    } catch {
+      if (levelMessage)
+        levelMessage.textContent =
+          'Progress cookies are unavailable; unlocked levels apply for this session.';
+    }
+    renderLevels();
+  }
   let handedness: Handedness = 'right';
   try {
     handedness = readHandedness(controlCookies.read());
@@ -152,6 +221,25 @@ if (view) {
   }
   function renderControls(): void {
     if (touchPanel) touchPanel.dataset.hand = handedness;
+    if (touchPanel) touchPanel.dataset.mode = controlMode;
+    modeKeyboard?.setAttribute(
+      'aria-pressed',
+      String(controlMode === 'keyboard'),
+    );
+    modeTouch?.setAttribute('aria-pressed', String(controlMode === 'touch'));
+    if (keyboardOptions) keyboardOptions.hidden = controlMode !== 'keyboard';
+    if (touchOptions) touchOptions.hidden = controlMode !== 'touch';
+    const qaop = keyboardKeys('qaop').map((key) => key.slice(3));
+    const keys =
+      controlMode === 'touch' || keyboard.layout === 'arrows'
+        ? ['↑', '↓', '←', '→']
+        : [qaop[2] ?? '', qaop[3] ?? '', qaop[0] ?? '', qaop[1] ?? ''];
+    if (keyUp) keyUp.textContent = keys[0] ?? '';
+    if (keyDown) keyDown.textContent = keys[1] ?? '';
+    if (keyLeft) keyLeft.textContent = keys[2] ?? '';
+    if (keyRight) keyRight.textContent = keys[3] ?? '';
+    if (keyFire)
+      keyFire.textContent = controlMode === 'touch' ? 'FIRE' : 'SPACE';
     handLeft?.setAttribute('aria-pressed', String(handedness === 'left'));
     handRight?.setAttribute('aria-pressed', String(handedness === 'right'));
     keyboardArrows?.setAttribute(
@@ -162,6 +250,21 @@ if (view) {
       'aria-pressed',
       String(keyboard.layout === 'qaop'),
     );
+  }
+  function setMode(value: ControlMode): void {
+    controlMode = value;
+    keyboard.clear();
+    touch.clear();
+    try {
+      if (!modeCookies.write(value) && controlMessage)
+        controlMessage.textContent =
+          'Cookies are blocked; this choice applies for this session.';
+    } catch {
+      if (controlMessage)
+        controlMessage.textContent =
+          'Cookie access is unavailable; this choice applies for this session.';
+    }
+    renderControls();
   }
   function setHand(value: Handedness): void {
     handedness = value;
@@ -374,6 +477,10 @@ if (view) {
   pauseResume.addEventListener('click', resumeRace);
   pauseExit.addEventListener('click', exitRace);
   window.addEventListener('keydown', (event) => {
+    if (event.key === 'Shift' && !levelPanel.hidden) {
+      allowAllLevels = true;
+      renderLevels();
+    }
     if (event.key !== 'Escape' || event.repeat) return;
     event.preventDefault();
     if (!pausePanel.hidden) {
@@ -400,6 +507,8 @@ if (view) {
   });
   play.addEventListener('click', (event) => {
     if (model.status === 'ready' || event.shiftKey) {
+      allowAllLevels = event.shiftKey;
+      renderLevels();
       levelPanel.hidden = false;
       return;
     }
@@ -408,12 +517,15 @@ if (view) {
   play.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && event.shiftKey) {
       event.preventDefault();
+      allowAllLevels = true;
+      renderLevels();
       levelPanel.hidden = false;
     }
   });
   for (const level of LEVELS) {
     const button = document.createElement('button');
     button.type = 'button';
+    button.dataset.level = String(level.id);
     button.innerHTML = `${trackScene(level.id)}<strong>${level.id} • ${level.name}</strong><small>${trackNote(level.id)}</small>`;
     button.addEventListener('click', () => {
       levelPanel.hidden = true;
@@ -421,6 +533,7 @@ if (view) {
     });
     levelOptions.append(button);
   }
+  renderLevels();
   levelClose.addEventListener('click', () => {
     levelPanel.hidden = true;
     play.focus();
@@ -437,6 +550,8 @@ if (view) {
   });
   handLeft.addEventListener('click', () => setHand('left'));
   handRight.addEventListener('click', () => setHand('right'));
+  modeKeyboard.addEventListener('click', () => setMode('keyboard'));
+  modeTouch.addEventListener('click', () => setMode('touch'));
   keyboardArrows.addEventListener('click', () => {
     keyboard.layout = 'arrows';
     keyboard.clear();
@@ -462,7 +577,10 @@ if (view) {
       frame = requestAnimationFrame(tick);
       return;
     }
-    model.step(dt, mergeControls(keyboard.controls, touch.controls));
+    model.step(
+      dt,
+      controlMode === 'touch' ? touch.controls : keyboard.controls,
+    );
     const menuVisible =
       model.status === 'ready' ||
       model.status === 'complete' ||
@@ -563,6 +681,7 @@ if (view) {
       }
     }
     if (model.showGameOver || model.status === 'complete') {
+      if (model.status === 'complete') unlockCompleted(model.level);
       overlay!.hidden = false;
       title!.hidden = false;
       summary!.hidden = false;
@@ -599,9 +718,11 @@ if (view) {
     }
     status!.textContent =
       model.status === 'ready'
-        ? 'PRESS RACE • 3 MINUTES • ARROWS / QAOP • SPACE TO FIRE'
+        ? controlMode === 'touch'
+          ? 'PRESS RACE • 3 MINUTES • ON-SCREEN CONTROLS'
+          : 'PRESS RACE • 3 MINUTES • ARROWS / QAOP • SPACE TO FIRE'
         : model.status === 'playing'
-          ? `${keyboard.layout === 'arrows' ? '← → STEER • ↑ GAS • ↓ BRAKE' : 'A / O STEER • Q GAS • P BRAKE'} • SPACE FIRE • ${Math.floor(Math.ceil(CONFIG.duration - model.elapsed) / 60)}:${String(Math.ceil(CONFIG.duration - model.elapsed) % 60).padStart(2, '0')}`
+          ? `${controlMode === 'touch' ? 'JOYSTICK STEER • ↑ GAS • ↓ BRAKE • HOLD FIRE' : keyboard.layout === 'arrows' ? '← → STEER • ↑ GAS • ↓ BRAKE • SPACE FIRE' : 'O / P STEER • Q GAS • A BRAKE • SPACE FIRE'} • ${Math.floor(Math.ceil(CONFIG.duration - model.elapsed) / 60)}:${String(Math.ceil(CONFIG.duration - model.elapsed) % 60).padStart(2, '0')}`
           : model.status === 'complete' && model.level < LEVELS.length
             ? 'PRESS NEXT LEVEL TO CONTINUE'
             : 'PRESS RESTART TO RACE AGAIN';

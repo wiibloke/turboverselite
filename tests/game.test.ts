@@ -25,10 +25,17 @@ import { surfaceTexture } from '../src/environment/textures.ts';
 import { Mesh } from 'three';
 import { getHazard, WARNING_ICON } from '../src/ui/hazard.ts';
 import { fireProgress, speedProgress } from '../src/ui/meters.ts';
-import { mergeControls, readHandedness } from '../src/input/touch.ts';
+import {
+  mergeControls,
+  readControlMode,
+  readHandedness,
+} from '../src/input/touch.ts';
 import { renderQuality } from '../src/core/quality.ts';
+import { cameraTracking } from '../src/core/camera.ts';
+import { keyboardKeys } from '../src/input/keyboard.ts';
 import { trackNote, trackPath } from '../src/ui/tracks.ts';
 import { trackCenter } from '../src/config/tracks.ts';
+import { readUnlocked, unlockLevel } from '../src/ui/progress.ts';
 import {
   Leaderboard,
   qualifies,
@@ -791,6 +798,8 @@ test('touch controls merge with keyboard and handedness defaults safely', () => 
   assert.equal(readHandedness(undefined), 'right');
   assert.equal(readHandedness('invalid'), 'right');
   assert.equal(readHandedness('left'), 'left');
+  assert.equal(readControlMode('keyboard', 'touch'), 'keyboard');
+  assert.equal(readControlMode(undefined, 'touch'), 'touch');
   assert.deepEqual(
     mergeControls(
       { ...emptyControls(), left: true, shoot: true },
@@ -1229,4 +1238,52 @@ test('split barriers keep the car on the branch and apply damage', () => {
   assert.equal(game.status, 'playing');
   assert.ok(Math.abs(game.playerX) <= zone.lanes * 2 - 1.1);
   assert.equal(game.damage, 8);
+});
+
+test('level progression is cookie-backed and unlocks the next level', () => {
+  assert.equal(readUnlocked(undefined), 1);
+  assert.equal(readUnlocked('4'), 4);
+  assert.equal(readUnlocked('99'), 1);
+  assert.equal(unlockLevel(1, 1), 2);
+  assert.equal(unlockLevel(4, 2), 4);
+});
+
+test('split zones stay tarmac without gravel or snow patches', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.level = 4;
+  const zone = splitSchedule(4)[0]!;
+  game.distance = zone.at + CONFIG.playerZ;
+  assert.equal(game.gravelActive, false);
+  assert.equal(game.snowActive, false);
+  assert.ok(
+    game.levelPatches.every(
+      (patch) =>
+        !(
+          patch.at < zone.at + zone.length + 110 &&
+          patch.at + patch.length > zone.at - 110
+        ),
+    ),
+  );
+});
+
+test('camera centers the selected road and only shifts sideways under an overlapping road', () => {
+  const zone = splitSchedule(6)[0]!;
+  const world = zone.at + zone.length / 2;
+  const center = roadCenter(world, 1, 6);
+  assert.equal(cameraTracking(world, 1, 1, 1).x, roadCenter(world, 1, 1));
+  assert.equal(cameraTracking(world, 1, 6, 1).x, center);
+  assert.equal(cameraTracking(world, 1, 6, -1).x, center - 4);
+  assert.equal(cameraTracking(world, 1, 6, -1).lookX, center);
+  const entry = zone.at - 50;
+  const track = splitProfile(entry, 6, 1);
+  assert.equal(
+    cameraTracking(entry, 1, 6, 1).x,
+    roadCenter(entry, 1, 6) + track.offset,
+  );
+  assert.equal(cameraTracking(entry, 1, 6, -1).obscured, false);
+});
+
+test('QAOP maps Q to accelerate, A to brake, O to left and P to right', () => {
+  assert.deepEqual(keyboardKeys('qaop'), ['KeyO', 'KeyP', 'KeyQ', 'KeyA']);
 });

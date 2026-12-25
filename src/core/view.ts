@@ -31,6 +31,7 @@ import { Road } from '../environment/road.ts';
 import { createCar } from '../player/car.ts';
 import { VisualEffects } from '../effects/visuals.ts';
 import { renderQuality } from './quality.ts';
+import { cameraTracking } from './camera.ts';
 import {
   cloudTexture,
   glowTexture,
@@ -215,16 +216,14 @@ export class GameView {
       model.level,
     );
     const track = model.track;
-    const carX = center + track.offset + model.playerX;
-    const obscured = track.active && track.blend > 0.5 && track.height < 1;
-    this.camera.position.x = carX + (obscured ? model.splitBranch * 4 : 0);
-    const ahead =
-      roadCenter(
-        model.distance - CONFIG.playerZ + 12,
-        model.levelConfig.bend,
-        model.level,
-      ) - center;
-    this.camera.lookAt(carX + ahead * 0.25, 1, -8);
+    const camera = cameraTracking(
+      model.distance - CONFIG.playerZ,
+      model.levelConfig.bend,
+      model.level,
+      model.splitBranch,
+    );
+    this.camera.position.x = camera.x;
+    this.camera.lookAt(camera.lookX, 1, -8);
     const sunX =
       this.camera.position.x +
       30 * this.camera.aspect -

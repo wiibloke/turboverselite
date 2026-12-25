@@ -247,6 +247,10 @@ export class Road {
     color: 0x3b4654,
     roughness: 0.9,
   });
+  private readonly splitAsphalt = new MeshStandardMaterial({
+    color: 0x3b4654,
+    roughness: 0.9,
+  });
   private readonly verge = new MeshStandardMaterial({
     color: 0x5a5547,
     roughness: 1,
@@ -551,6 +555,7 @@ export class Road {
     this.sandMap.repeat.set(2, 2);
     this.groundMaterial.map = this.groundMap;
     this.asphalt.map = this.asphaltMap;
+    this.splitAsphalt.map = this.asphaltMap;
     this.verge.map = this.gravelMap;
     this.gapMaterial.map = this.gravelMap;
     this.rimMaterial.map = this.gravelMap;
@@ -595,7 +600,7 @@ export class Road {
     }
     for (let i = 0; i < 6; i++) {
       const group = new Group();
-      const road = new Mesh(ribbon(40), this.asphalt);
+      const road = new Mesh(ribbon(40), this.splitAsphalt);
       road.frustumCulled = false;
       const edges = [0, 1].map(() => {
         const edge = new Mesh(ribbon(40), this.white);
@@ -1396,7 +1401,9 @@ export class Road {
       item.group.visible =
         !!patch &&
         distance - patch.at > -160 &&
-        distance - patch.at - patch.length < 35;
+        distance - patch.at - patch.length < 35 &&
+        !splitProfile(patch.at, level, 1).active &&
+        !splitProfile(patch.at + patch.length, level, 1).active;
       if (!patch) continue;
       item.group.position.set(
         roadCenter(patch.at, bend, level),

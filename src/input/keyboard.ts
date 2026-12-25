@@ -1,6 +1,12 @@
 import { emptyControls, type Controls } from '../game/model.ts';
 import type { Layout } from '../config/game.ts';
 
+export function keyboardKeys(layout: Layout): readonly string[] {
+  return layout === 'arrows'
+    ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
+    : ['KeyO', 'KeyP', 'KeyQ', 'KeyA'];
+}
+
 export class Keyboard {
   readonly controls = emptyControls();
   layout: Layout = 'arrows';
@@ -44,18 +50,11 @@ export class Keyboard {
   };
 
   private isControl(code: string): boolean {
-    const keys =
-      this.layout === 'arrows'
-        ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']
-        : ['KeyA', 'KeyO', 'KeyQ', 'KeyP', 'Space'];
-    return keys.includes(code);
+    return [...keyboardKeys(this.layout), 'Space'].includes(code);
   }
 
   private sync(): void {
-    const keys =
-      this.layout === 'arrows'
-        ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
-        : ['KeyA', 'KeyO', 'KeyQ', 'KeyP'];
+    const keys = keyboardKeys(this.layout);
     const values = keys.map((key) => this.down.has(key));
     this.controls.left = values[0] ?? false;
     this.controls.right = values[1] ?? false;

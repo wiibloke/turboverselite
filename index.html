@@ -173,25 +173,54 @@
         <section id="controls-panel" aria-label="Controls" hidden>
           <div>
             <h2>CONTROLS</h2>
-            <p>Touch: drag the joystick; hold the fire button to shoot.</p>
-            <p>Choose the hand for the fire button.</p>
-            <div class="control-options">
-              <button id="hand-left" type="button" aria-pressed="false">
-                LEFT-HANDED
+            <div class="control-options mode-options">
+              <button
+                id="mode-keyboard"
+                type="button"
+                aria-pressed="true"
+                aria-controls="keyboard-options"
+              >
+                KEYBOARD
               </button>
-              <button id="hand-right" type="button" aria-pressed="true">
-                RIGHT-HANDED
+              <button
+                id="mode-touch"
+                type="button"
+                aria-pressed="false"
+                aria-controls="touch-options"
+              >
+                ON SCREEN
               </button>
             </div>
-            <p>Keyboard layout</p>
-            <div class="control-options">
-              <button id="keyboard-arrows" type="button" aria-pressed="true">
-                ARROWS
-              </button>
-              <button id="keyboard-qaop" type="button" aria-pressed="false">
-                QAOP
-              </button>
+            <div id="keyboard-options">
+              <p>Keyboard layout</p>
+              <div class="control-options">
+                <button id="keyboard-arrows" type="button" aria-pressed="true">
+                  ARROWS
+                </button>
+                <button id="keyboard-qaop" type="button" aria-pressed="false">
+                  QAOP
+                </button>
+              </div>
             </div>
+            <div id="touch-options" hidden>
+              <p>Drag the joystick; hold the fire button to shoot.</p>
+              <p>Choose the hand for the fire button.</p>
+              <div class="control-options">
+                <button id="hand-left" type="button" aria-pressed="false">
+                  LEFT-HANDED
+                </button>
+                <button id="hand-right" type="button" aria-pressed="true">
+                  RIGHT-HANDED
+                </button>
+              </div>
+            </div>
+            <ul class="control-actions">
+              <li><kbd id="key-up">↑</kbd><span>Accelerate</span></li>
+              <li><kbd id="key-down">↓</kbd><span>Brake</span></li>
+              <li><kbd id="key-left">←</kbd><span>Steer left</span></li>
+              <li><kbd id="key-right">→</kbd><span>Steer right</span></li>
+              <li><kbd id="key-fire">SPACE</kbd><span>Fire</span></li>
+            </ul>
             <p id="control-message" role="status"></p>
             <button id="controls-close" type="button">CLOSE</button>
           </div>
@@ -200,6 +229,7 @@
           <div>
             <h2>SELECT LEVEL</h2>
             <div id="level-options"></div>
+            <p id="level-message" role="status"></p>
             <button id="level-close" type="button">CLOSE</button>
           </div>
         </section>

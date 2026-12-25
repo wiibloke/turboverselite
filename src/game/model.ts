@@ -270,7 +270,14 @@ export class GameModel {
       });
     }
 
-    return patches;
+    return patches.filter(
+      (patch) =>
+        !splitSchedule(this.level).some(
+          (zone) =>
+            patch.at < zone.at + zone.length + SPLIT_TRANSITION &&
+            patch.at + patch.length > zone.at - SPLIT_TRANSITION,
+        ),
+    );
   }
 
   get levelObstacles(): RoadObstacle[] {
@@ -309,6 +316,7 @@ export class GameModel {
 
   get gravelActive(): boolean {
     const world = this.distance - CONFIG.playerZ;
+    if (splitProfile(world, this.level, 1).active) return false;
     return this.levelConfig.gravel.some(
       (time) => world >= time * RACE_PACE && world < (time + 4) * RACE_PACE,
     );
@@ -316,6 +324,7 @@ export class GameModel {
 
   get snowActive(): boolean {
     const world = this.distance - CONFIG.playerZ;
+    if (splitProfile(world, this.level, 1).active) return false;
     return this.levelConfig.snow.some(
       (time) => world >= time * RACE_PACE && world < (time + 4) * RACE_PACE,
     );
@@ -564,7 +573,13 @@ export class GameModel {
     );
     this.afterburner = controls.accelerate && !controls.brake;
     const timeScale = this.jumpTimeScale;
-    const surface = this.landing?.surface;
+    const surface = splitProfile(
+      this.distance - CONFIG.playerZ,
+      this.level,
+      this.splitBranch,
+    ).active
+      ? undefined
+      : this.landing?.surface;
     const surfaceFactor = surface ? LANDING_SURFACES[surface].speed : 1;
     const travel =
       this.speed *
@@ -610,6 +625,7 @@ export class GameModel {
         this.landing = undefined;
     }
     const track = splitProfile(world, this.level, this.splitBranch);
+    if (track.active && this.landing) this.landing = undefined;
     const boundary = track.active
       ? playerBoundary(world, this.playerX) * (1 - track.blend) +
         (track.lanes * 2 - 0.8) * track.blend
@@ -617,11 +633,12 @@ export class GameModel {
     this.playerX -=
       (roadCenter(world, this.levelConfig.bend, this.level) -
         roadCenter(previousWorld, this.levelConfig.bend, this.level)) *
-      CONFIG.roadDrift;
+      CONFIG.roadDrift *
+      (1 - track.blend);
     this.offRoad = Math.abs(this.playerX) > boundary - CONFIG.offRoadMargin;
     const steering = this.offRoad
       ? CONFIG.offRoadSteering
-      : this.landing
+      : this.landing && !track.active
         ? LANDING_SURFACES[this.landing.surface].steering
         : this.snowActive
           ? 0.45
@@ -1092,6 +1109,16 @@ export class GameModel {
 
   private failJump(jump?: Jump): void {
     if (this.status === 'over') return;
+    if (
+      splitProfile(this.distance - CONFIG.playerZ, this.level, this.splitBranch)
+        .active
+    ) {
+      this.landing = undefined;
+      this.jump = undefined;
+      this.speed *= 0.8;
+      this.events.push('landing');
+      return;
+    }
     const surface = this.jump?.surface ?? jump?.surface ?? 'gravel';
     const world = this.distance - CONFIG.playerZ;
     const length = this.landingLength(surface);

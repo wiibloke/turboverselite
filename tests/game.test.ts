@@ -452,3 +452,113 @@ test('long jumps require acceleration at takeoff and throughout the gap', () => 
   released.step(0.05, emptyControls());
   assert.equal(released.status, 'over');
 });
+
+test('jump warnings arrive early and slow motion gives time to react', () => {
+  const jump = JUMPS[0];
+  assert.ok(jump);
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  game.speedMultiplier = 4;
+  game.speed = CONFIG.maxSpeed;
+  game.distance = jump.at + CONFIG.playerZ - 280;
+  assert.equal(game.upcomingJump?.id, jump.id);
+  assert.equal(game.slowMotion, false);
+  game.distance = jump.at + CONFIG.playerZ - 100;
+  assert.equal(game.slowMotion, true);
+  const before = game.distance;
+  game.step(0.05, { ...emptyControls(), accelerate: true });
+  assert.ok(game.distance - before < CONFIG.maxSpeed * 4 * 0.05 * 0.6);
+  assert.equal(game.status, 'playing');
+});
+
+test('a failed jump animates the fall before showing Game Over', () => {
+  const jump = JUMPS[0];
+  assert.ok(jump);
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  game.distance = jump.at + CONFIG.playerZ - 0.1;
+  game.step(0.05, emptyControls());
+  assert.equal(game.status, 'over');
+  assert.equal(game.showGameOver, false);
+  assert.ok(game.fallTimer > 0);
+  assert.equal(game.fallProgress, 0);
+  assert.equal(game.events.includes('over'), false);
+  advance(game, 0.6);
+  assert.ok(game.fallProgress > 0.4);
+  assert.equal(game.showGameOver, false);
+  advance(game, 0.7);
+  assert.equal(game.showGameOver, true);
+  assert.equal(game.fallProgress, 1);
+  assert.ok(game.events.includes('over'));
+});
+
+test('roadside jump warnings are visible before the gap', () => {
+  const road = new Road();
+  const warning = road.group.getObjectByName('jump-warning-1');
+  assert.ok(warning);
+  road.update(0);
+  assert.equal(warning.visible, false);
+  road.update(JUMPS[0]!.at - 150);
+  assert.equal(warning.visible, true);
+});
+
+test('fire pickups expire after ten seconds and staggered boosts drop one tier at a time', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  const collect = () => {
+    const pickup = game.pickups[0];
+    assert.ok(pickup);
+    pickup.active = true;
+    pickup.kind = 'fire';
+    pickup.x = 0;
+    pickup.z = CONFIG.playerZ;
+    game.playerX = 0;
+    game.step(1 / 60, emptyControls());
+  };
+  collect();
+  assert.equal(game.fireMultiplier, 2);
+  advance(game, 3);
+  collect();
+  assert.equal(game.fireMultiplier, 4);
+  advance(game, 7.1);
+  assert.equal(game.fireMultiplier, 2);
+  advance(game, 3);
+  assert.equal(game.fireMultiplier, 1);
+});
+
+test('80 percent fire pickup collection locks x8 and missing pickups can unlock it', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const pickup = game.pickups[0];
+    assert.ok(pickup);
+    pickup.active = true;
+    pickup.kind = 'fire';
+    pickup.x = 0;
+    pickup.z = CONFIG.playerZ;
+    game.step(1 / 60, emptyControls());
+  }
+  assert.equal(game.fireMultiplier, 8);
+  assert.equal(game.firePowerLocked, true);
+  advance(game, 11);
+  assert.equal(game.fireMultiplier, 8);
+  const miss = game.pickups[0];
+  assert.ok(miss);
+  miss.active = true;
+  miss.kind = 'fire';
+  miss.x = 6;
+  miss.z = CONFIG.playerZ + 2.4;
+  game.step(1 / 60, emptyControls());
+  assert.equal(game.fireEncountered, 4);
+  assert.equal(game.firePickupRate, 0.75);
+  assert.equal(game.firePowerLocked, false);
+  assert.equal(game.fireMultiplier, 4);
+});

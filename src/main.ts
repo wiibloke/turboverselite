@@ -20,6 +20,13 @@ const fire = document.querySelector('#fire');
 const shield = document.querySelector<HTMLElement>('#shield');
 const shieldTime = document.querySelector('#shield-time');
 const hazard = document.querySelector<HTMLElement>('#hazard');
+const timer = document.querySelector('#timer');
+const powerIndicator = document.querySelector<HTMLElement>('#power-indicator');
+const powerValue = document.querySelector('#power-value');
+const powerFill = document.querySelector<HTMLElement>('#power-fill');
+const powerRate = document.querySelector('#power-rate');
+const powerTime = document.querySelector('#power-time');
+const powerSpeed = document.querySelector('#power-speed');
 
 if (
   !viewport ||
@@ -41,6 +48,8 @@ try {
   console.error('Unable to initialize the Three.js renderer:', error);
   status.textContent =
     'WebGL 2 could not start. Enable hardware acceleration or try a supported browser.';
+  title.textContent = 'WEBGL UNAVAILABLE';
+  summary.textContent = status.textContent;
   play.disabled = true;
 }
 
@@ -85,8 +94,25 @@ if (view) {
     if (score) score.textContent = String(model.score).padStart(6, '0');
     if (speed) speed.textContent = `×${model.speedMultiplier}`;
     if (fire) fire.textContent = `×${model.fireMultiplier}`;
+    if (powerIndicator)
+      powerIndicator.dataset.locked = String(model.firePowerLocked);
+    if (powerValue) powerValue.textContent = `×${model.fireMultiplier}`;
+    if (powerSpeed) powerSpeed.textContent = `SPD ×${model.speedMultiplier}`;
+    if (powerFill)
+      powerFill.style.width = `${(model.fireMultiplier / 8) * 100}%`;
+    if (powerRate)
+      powerRate.textContent = `${model.fireCollected}/${model.fireEncountered} • ${Math.round(model.firePickupRate * 100)}%`;
+    if (powerTime)
+      powerTime.textContent = model.firePowerLocked
+        ? 'LOCKED'
+        : model.fireBoostRemaining > 0
+          ? `${Math.ceil(model.fireBoostRemaining)}s`
+          : '80% TO LOCK';
     if (shield) shield.hidden = model.shield <= 0;
     if (shieldTime) shieldTime.textContent = `${Math.ceil(model.shield)}s`;
+    const remaining = Math.ceil(CONFIG.duration - model.elapsed);
+    if (timer)
+      timer.textContent = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
     environment!.textContent =
       model.environment === 'real' ? 'WORLD: REAL' : 'WORLD: SCI-FI';
     environment!.dataset.world = model.environment;
@@ -94,23 +120,28 @@ if (view) {
       const jump = model.upcomingJump;
       const junction = model.upcomingJunction;
       const message =
-        model.respawnTimer > 0
-          ? 'CRASH • RECOVERING • POWER HALVED'
-          : model.offRoad
-            ? 'OFF ROAD • STEER BACK!'
+        model.fallTimer > 0
+          ? 'JUMP FAILED • FALLING!'
+          : model.respawnTimer > 0
+            ? 'CRASH • RECOVERING • POWER HALVED'
             : model.jump
               ? 'AIRBORNE • HOLD ACCELERATE'
               : jump
-                ? `BRIDGE JUMP • ${jump.required}×+ SPEED • HOLD GAS • ${Math.ceil(jump.at - (model.distance - CONFIG.playerZ))}m`
-                : junction
-                  ? `JUNCTION • ${junction.side < 0 ? 'LEFT' : 'RIGHT'} ${junction.branch.toUpperCase()} / STRAIGHT ${junction.main.toUpperCase()}`
-                  : model.bonusTimer > 0
-                    ? `BONUS • +${CONFIG.bonusPickupScore}`
-                    : model.roadHint;
-      hazard.hidden = model.status !== 'playing' || !message;
+                ? `${model.offRoad ? 'OFF ROAD • ' : ''}${model.slowMotion ? 'SLOW-MO • ' : ''}JUMP AHEAD • ${jump.required}×+ SPEED • HOLD GAS • ${Math.ceil(jump.at - (model.distance - CONFIG.playerZ))}m`
+                : model.offRoad
+                  ? 'OFF ROAD • STEER BACK!'
+                  : junction
+                    ? `JUNCTION • ${junction.side < 0 ? 'LEFT' : 'RIGHT'} ${junction.branch.toUpperCase()} / STRAIGHT ${junction.main.toUpperCase()}`
+                    : model.bonusTimer > 0
+                      ? `BONUS • +${CONFIG.bonusPickupScore}`
+                      : model.roadHint;
+      hazard.hidden =
+        (model.status !== 'playing' && model.fallTimer <= 0) || !message;
       hazard.textContent = message;
+      hazard.dataset.kind =
+        model.fallTimer > 0 ? 'danger' : jump || model.jump ? 'jump' : '';
     }
-    if (model.status === 'over' || model.status === 'complete') {
+    if (model.showGameOver || model.status === 'complete') {
       overlay!.hidden = false;
       title!.textContent =
         model.status === 'over' ? 'GAME OVER' : 'LEVEL COMPLETE';

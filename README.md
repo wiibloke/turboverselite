@@ -22,11 +22,11 @@ while playing and press Ctrl+C to stop the server.
 | Brake              | Down         | P     |
 | Fire (hold)        | Space        | Space |
 
-Use **CONTROLS** to switch layouts. The **WORLD** indicator shows the current
+Use **CONTROLS** in the HUD to switch layouts. The **WORLD** indicator shows the current
 environment; marked junctions switch between real and sci-fi according to
 whether you drive straight or take the signed branch. The game ends at three
-minutes or at 100% damage; press **RESTART** to play again. The canvas uses a
-9:16 portrait layout for mobile-sized screens; controls remain keyboard-based.
+minutes or at 100% damage; press **RESTART** to play again. The canvas fills the screen on desktop
+and portrait mobile-sized screens; controls remain keyboard-based.
 
 - Destroy enemy cars: 10 points. Collect a pickup: 50 points. Distance also
   earns points; sustained acceleration increases the scoring rate and braking
@@ -34,13 +34,18 @@ minutes or at 100% damage; press **RESTART** to play again. The canvas uses a
 - **F** (pink) doubles firepower to 2×, 4× and 8×. **S** (yellow) doubles
   speed to 2× and 4×. **+** (cyan) grants a 10-second collision shield.
   **B** (gold) appears on the outer lane at wide points and awards 150 points.
+  Fire boosts last 10 seconds each and drop one tier as they expire. Collect at
+  least 80% of encountered fire pickups to lock ×8 while you maintain that rate.
+  The top-left power meter shows firepower, speed, and collection rate.
 - Road bends pull the car sideways. Going off-road reduces grip; a full crash
   briefly recovers at the same road position, halves speed and firepower
   (minimum ×1), and keeps the score and race time.
 - Junctions open onto short side roads labeled REAL or SCI-FI. Bridge jumps
   now require 3×/4× speed thresholds and held acceleration through takeoff and
   landing; 4× also clears a 3× jump. A failed jump is immediate Game Over.
-  Speed pickups are placed generously before each jump.
+  Speed pickups are placed generously before each jump. Roadside and HUD
+  warnings appear early, and the approach briefly slows down to give you time
+  to react. A failed jump shows the car falling into the gap before Game Over.
 - Wide road sections reward risky outer-lane driving; steer back toward the
   center before the road narrows.
 - The game uses original procedural geometry and synthesized Web Audio

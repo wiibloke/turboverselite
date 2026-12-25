@@ -105,6 +105,7 @@ export class Road {
     required: number;
     length: number;
   }[] = [];
+  private readonly jumpWarnings: { group: Group; at: number }[] = [];
   private readonly gapMaterial = new MeshStandardMaterial({
     color: 0x081424,
     roughness: 0.2,
@@ -333,6 +334,18 @@ export class Road {
       }
       this.group.add(group);
       this.jumps.push({ group, ...jump });
+      const warningGroup = new Group();
+      warningGroup.name = `jump-warning-${jump.id}`;
+      const warningSign = sign(`JUMP ${jump.required}x`, 0xffd54a);
+      warningSign.position.set(0, 2.5, 0);
+      const holdSign = sign('HOLD GAS', 0xffd54a);
+      holdSign.position.set(0, 1.1, 0);
+      const post = new Mesh(this.box, this.jumpMaterial);
+      post.scale.set(0.25, 2.5, 0.25);
+      post.position.set(-2.1, 1.25, 0);
+      warningGroup.add(warningSign, holdSign, post);
+      this.group.add(warningGroup);
+      this.jumpWarnings.push({ group: warningGroup, at: jump.at - 150 });
     }
   }
 
@@ -433,6 +446,15 @@ export class Road {
       const z = distance - item.at - item.length / 2;
       item.group.visible = z > -85 && z < 35;
       item.group.position.set(roadCenter(item.at + item.length / 2), 0, z);
+    }
+    for (const item of this.jumpWarnings) {
+      const z = distance - item.at;
+      item.group.visible = z > -85 && z < 35;
+      item.group.position.set(
+        roadCenter(item.at) + roadWidth(item.at) / 2 + 2.5,
+        0,
+        z,
+      );
     }
   }
 

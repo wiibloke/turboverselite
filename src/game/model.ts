@@ -45,6 +45,7 @@ export interface Pickup {
   kind: PickupKind;
   x: number;
   z: number;
+  encountered: boolean;
 }
 
 export interface Burst {
@@ -84,6 +85,11 @@ export class GameModel {
   accelerationTime = 0;
   speedMultiplier = 1;
   fireMultiplier = 1;
+  fireCollected = 0;
+  fireEncountered = 0;
+  firePowerLocked = false;
+  fireBoosts: number[] = [];
+  private fireTracked = false;
   shield = 0;
   collisionCooldown = 0;
   fireCooldown = 0;
@@ -95,6 +101,8 @@ export class GameModel {
   respawnTimer = 0;
   crashes = 0;
   crashReason: 'road' | 'jump' | undefined;
+  fallTimer = 0;
+  fallStartHeight = 0;
   jump:
     { id: number; at: number; length: number; progress: number } | undefined;
   environment: Environment = 'real';
@@ -124,6 +132,7 @@ export class GameModel {
     kind: 'speed',
     x: 0,
     z: 0,
+    encountered: false,
   }));
   private readonly random: () => number;
 
@@ -133,6 +142,14 @@ export class GameModel {
 
   get score(): number {
     return this.bonusScore + Math.floor(this.distancePoints);
+  }
+
+  get firePickupRate(): number {
+    return this.fireEncountered ? this.fireCollected / this.fireEncountered : 0;
+  }
+
+  get fireBoostRemaining(): number {
+    return this.fireBoosts[Math.max(0, this.fireBoosts.length - 3)] ?? 0;
   }
 
   get finishZ(): number {
@@ -149,7 +166,39 @@ export class GameModel {
 
   get upcomingJump(): (typeof JUMPS)[number] | undefined {
     const world = this.distance - CONFIG.playerZ;
-    return JUMPS.find((jump) => jump.at > world && jump.at - world < 95);
+    return JUMPS.find(
+      (jump) => jump.at > world && jump.at - world < CONFIG.jumpWarningDistance,
+    );
+  }
+
+  get jumpTimeScale(): number {
+    if (this.jump) return CONFIG.jumpAirFactor;
+    const jump = this.upcomingJump;
+    if (!jump) return 1;
+    const remaining = jump.at - (this.distance - CONFIG.playerZ);
+    if (remaining >= CONFIG.jumpSlowDistance) return 1;
+    return Math.min(
+      0.75,
+      CONFIG.jumpSlowFactor + (remaining / CONFIG.jumpSlowDistance) * 0.4,
+    );
+  }
+
+  get slowMotion(): boolean {
+    const jump = this.upcomingJump;
+    return (
+      !!jump &&
+      jump.at - (this.distance - CONFIG.playerZ) < CONFIG.jumpSlowDistance
+    );
+  }
+
+  get fallProgress(): number {
+    return this.crashReason === 'jump'
+      ? clamp(1 - this.fallTimer / CONFIG.jumpFallDuration, 0, 1)
+      : 0;
+  }
+
+  get showGameOver(): boolean {
+    return this.status === 'over' && this.fallTimer <= 0;
   }
 
   get upcomingJunction(): (typeof JUNCTIONS)[number] | undefined {
@@ -185,6 +234,11 @@ export class GameModel {
     this.accelerationTime = 0;
     this.speedMultiplier = 1;
     this.fireMultiplier = 1;
+    this.fireCollected = 0;
+    this.fireEncountered = 0;
+    this.firePowerLocked = false;
+    this.fireBoosts = [];
+    this.fireTracked = false;
     this.shield = 0;
     this.collisionCooldown = 0;
     this.fireCooldown = 0;
@@ -196,6 +250,8 @@ export class GameModel {
     this.respawnTimer = 0;
     this.crashes = 0;
     this.crashReason = undefined;
+    this.fallTimer = 0;
+    this.fallStartHeight = 0;
     this.jump = undefined;
     this.environment = 'real';
     this.bonusTimer = 0;
@@ -206,17 +262,25 @@ export class GameModel {
     this.bursts = [];
     for (const enemy of this.enemies) enemy.active = false;
     for (const bullet of this.bullets) bullet.active = false;
-    for (const pickup of this.pickups) pickup.active = false;
+    for (const pickup of this.pickups) {
+      pickup.active = false;
+      pickup.encountered = false;
+    }
   }
 
   step(dt: number, controls: Controls): void {
     dt = Math.min(dt, 0.05);
     if (this.status !== 'playing') {
+      if (this.fallTimer > 0) {
+        this.fallTimer = Math.max(0, this.fallTimer - dt);
+        if (this.fallTimer === 0) this.events.push('over');
+      }
       for (const burst of this.bursts) burst.age += dt;
       this.bursts = this.bursts.filter((burst) => burst.age < 1.6);
       return;
     }
     this.elapsed = Math.min(CONFIG.duration, this.elapsed + dt);
+    this.updateFirePower(dt);
     if (this.respawnTimer > 0) {
       this.respawnTimer = Math.max(0, this.respawnTimer - dt);
       this.bonusTimer = Math.max(0, this.bonusTimer - dt);
@@ -238,7 +302,8 @@ export class GameModel {
       (targetSpeed > this.speed ? CONFIG.acceleration : CONFIG.deceleration) *
         dt,
     );
-    const travel = this.speed * this.speedMultiplier * dt;
+    const timeScale = this.jumpTimeScale;
+    const travel = this.speed * this.speedMultiplier * dt * timeScale;
     const previousDistance = this.distance;
     this.distance += travel;
     if (controls.brake) this.accelerationTime = 0;
@@ -297,7 +362,7 @@ export class GameModel {
     for (const enemy of this.enemies) {
       if (!enemy.active) continue;
       const previousZ = enemy.z;
-      enemy.z += (this.speed * this.speedMultiplier - enemy.speed) * dt;
+      enemy.z += travel - enemy.speed * dt * timeScale;
       enemy.timer -= dt;
       if (enemy.timer <= 0) {
         enemy.target = (this.random() - 0.5) * 8;
@@ -343,7 +408,6 @@ export class GameModel {
       if (!pickup.active) continue;
       const previousZ = pickup.z;
       pickup.z += travel;
-      if (pickup.z > 22) pickup.active = false;
       if (
         pickup.active &&
         Math.abs(pickup.x - this.playerX) < 1.8 &&
@@ -351,7 +415,25 @@ export class GameModel {
         pickup.z >= CONFIG.playerZ - 2.3
       ) {
         pickup.active = false;
+        if (pickup.kind === 'fire' && !pickup.encountered) {
+          this.fireEncountered++;
+          pickup.encountered = true;
+        }
         this.collect(pickup.kind);
+        pickup.encountered = false;
+      } else if (
+        pickup.active &&
+        pickup.kind === 'fire' &&
+        !pickup.encountered &&
+        pickup.z > CONFIG.playerZ + 2.3
+      ) {
+        pickup.encountered = true;
+        this.fireEncountered++;
+        this.updateFirePower();
+      }
+      if (pickup.z > 22) {
+        pickup.active = false;
+        pickup.encountered = false;
       }
     }
     if (controls.shoot && this.fireCooldown <= 0) this.shoot();
@@ -393,6 +475,7 @@ export class GameModel {
       'shield',
     ];
     pickup.active = true;
+    pickup.encountered = false;
     pickup.kind = kinds[this.pickupIndex % kinds.length] ?? 'fire';
     pickup.x =
       pickup.kind === 'speed'
@@ -411,6 +494,7 @@ export class GameModel {
       if (!pickup) continue;
       this.bonusSpawned.add(zone.at);
       pickup.active = true;
+      pickup.encountered = false;
       pickup.kind = 'bonus';
       pickup.x = zone.side * (roadWidth(zone.at) / 2 - 1.2);
       pickup.z = -64;
@@ -494,12 +578,18 @@ export class GameModel {
   }
 
   private failJump(): void {
+    if (this.status === 'over') return;
     this.crashReason = 'jump';
     this.damage = 100;
     this.status = 'over';
+    this.fallStartHeight = this.jump
+      ? Math.sin(this.jump.progress * Math.PI) * 3.8
+      : 0.15;
+    this.fallTimer = CONFIG.jumpFallDuration;
+    this.jump = undefined;
     this.burst(this.playerX, CONFIG.playerZ, 'enemy', 0xff7439);
     this.burst(this.playerX, CONFIG.playerZ, 'enemy', 0xffd14c);
-    this.events.push('crash', 'over');
+    this.events.push('crash');
   }
 
   private crashRoad(): void {
@@ -509,7 +599,14 @@ export class GameModel {
     this.events.push('crash');
     if (this.speedMultiplier > 1) this.speedMultiplier /= 2;
     else this.speed /= 2;
-    this.fireMultiplier = Math.max(1, this.fireMultiplier / 2);
+    if (!this.firePowerLocked) {
+      this.fireMultiplier = Math.max(1, this.fireMultiplier / 2);
+      if (this.fireTracked) {
+        const keep = Math.max(0, Math.log2(this.fireMultiplier));
+        this.fireBoosts = keep ? this.fireBoosts.slice(-keep) : [];
+        this.updateFirePower();
+      }
+    }
     this.playerX = 0;
     this.steering = 0;
     this.accelerationTime = 0;
@@ -527,8 +624,12 @@ export class GameModel {
   private collect(kind: PickupKind): void {
     if (kind === 'speed')
       this.speedMultiplier = Math.min(4, this.speedMultiplier * 2);
-    if (kind === 'fire')
-      this.fireMultiplier = Math.min(8, this.fireMultiplier * 2);
+    if (kind === 'fire') {
+      this.fireCollected++;
+      this.fireTracked = true;
+      this.fireBoosts.push(CONFIG.fireBoostDuration);
+      this.updateFirePower();
+    }
     if (kind === 'shield') this.shield = CONFIG.shieldDuration;
     if (kind === 'bonus') this.bonusTimer = 1.5;
     this.bonusScore +=
@@ -543,6 +644,26 @@ export class GameModel {
             : 0x59dfff;
     this.burst(this.playerX, CONFIG.playerZ, 'pickup', color);
     this.events.push('pickup');
+  }
+
+  private updateFirePower(dt = 0): void {
+    if (!this.fireTracked) return;
+    if (dt > 0) {
+      this.fireBoosts = this.fireBoosts
+        .map((time) => time - dt)
+        .filter((time) => time > 0);
+    }
+    const wasLocked = this.firePowerLocked;
+    const qualified =
+      this.fireCollected >= 3 && this.firePickupRate >= CONFIG.fireLockRate;
+    this.firePowerLocked =
+      qualified && (wasLocked || this.fireBoosts.length >= 3);
+    if (wasLocked && !this.firePowerLocked && this.fireBoosts.length < 2) {
+      this.fireBoosts = [CONFIG.fireBoostDuration, CONFIG.fireBoostDuration];
+    }
+    this.fireMultiplier = this.firePowerLocked
+      ? 8
+      : 2 ** Math.min(3, this.fireBoosts.length);
   }
 
   private shoot(): void {

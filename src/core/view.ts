@@ -31,6 +31,7 @@ export class GameView {
   private readonly sun = new DirectionalLight(0xfff0c8, 3);
   private readonly effects = new VisualEffects();
   private readonly observer: ResizeObserver | undefined;
+  private playerFalling = false;
 
   constructor(private readonly viewport: HTMLElement) {
     this.scene.background = new Color(0x173a51);
@@ -85,21 +86,41 @@ export class GameView {
     const center = roadCenter(model.distance - CONFIG.playerZ);
     this.camera.position.x = center * 0.65;
     this.camera.lookAt(roadCenter(model.distance + 18) * 0.65, 0, -12);
+    const falling = model.crashReason === 'jump' && model.fallTimer > 0;
+    if (falling !== this.playerFalling) {
+      this.playerFalling = falling;
+      this.player.group.traverse((object) => {
+        if (!(object instanceof Mesh)) return;
+        object.renderOrder = falling ? 20 : 0;
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : [object.material];
+        for (const material of materials) material.depthTest = !falling;
+      });
+    }
+    const progress = model.fallProgress;
     this.player.group.position.set(
       model.playerX + center,
-      0.05 +
-        (model.jump ? Math.sin(model.jump.progress * Math.PI) * 3.8 : 0) +
-        (model.offRoad ? Math.sin(model.elapsed * 30) * 0.12 : 0),
-      CONFIG.playerZ,
+      falling
+        ? model.fallStartHeight +
+            Math.sin(progress * Math.PI) * 1.4 -
+            progress * progress * 8
+        : 0.05 +
+            (model.jump ? Math.sin(model.jump.progress * Math.PI) * 3.8 : 0) +
+            (model.offRoad ? Math.sin(model.elapsed * 30) * 0.12 : 0),
+      CONFIG.playerZ - (falling ? progress * 4 : 0),
     );
     this.player.group.visible =
-      model.status !== 'over' &&
+      (model.status !== 'over' || falling) &&
       (model.respawnTimer <= 0 ||
         model.respawnTimer < CONFIG.respawnDuration / 2);
+    this.player.group.scale.setScalar(falling ? 1 - progress * 0.55 : 1);
     this.player.group.rotation.y = -model.steering * 0.16;
     this.player.group.rotation.z =
       -model.steering * 0.035 +
-      (model.offRoad ? -Math.sign(model.playerX) * 0.15 : 0);
+      (model.offRoad ? -Math.sign(model.playerX) * 0.15 : 0) +
+      (falling ? progress * 0.7 : 0);
+    this.player.group.rotation.x = falling ? -progress * 0.8 : 0;
     for (const [index, enemy] of model.enemies.entries()) {
       const visual = this.enemies[index];
       if (!visual) continue;
@@ -149,6 +170,10 @@ export class GameView {
     if (!width || !height) return;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
+    this.camera.fov = Math.max(
+      38,
+      Math.min(48, 48 - (this.camera.aspect - 0.65) * 15),
+    );
     this.camera.updateProjectionMatrix();
   };
 }

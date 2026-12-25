@@ -22,7 +22,15 @@
 - Junctions now select real or sci-fi by the lane driven, with signed straight
   and branch routes. Wide sections offer 150-point outer-lane bonuses before
   narrow sections; jumps are longer and require held acceleration as well as
-  speed. The canvas uses a responsive 9:16 portrait layout.
+  speed. The canvas fills the viewport; the HUD remains in-game and the
+  surrounding header/footer text is removed.
+- Jump warnings appear 320 road units ahead, roadside signs appear earlier than
+  the gap, and a brief slow-motion approach gives reaction time. Failed jumps
+  animate the car falling into the hole before the Game Over overlay appears.
+- Fire pickups now expire after 10 seconds per pickup; stacked boosts decay one
+  tier at a time. Collecting at least 80% of encountered fire pickups locks ×8
+  while that rate is maintained. A top-left meter shows firepower, speed and
+  collection rate.
 
 ## Verification
 
@@ -33,14 +41,15 @@
   damage, frame-rate independence, world switching, finish and restart, plus
   sustained scoring, off-road recovery, jump thresholds, pickup spacing and
   physical junction/jump rendering, lane-selected worlds, premium pickups and
-  held acceleration for jumps. All 20 tests pass.
+  held acceleration for jumps, early warning/slow motion and the falling crash,
+  plus fire boost expiry and the 80% lock. All 25 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset
   the HUD; the extended race and hazards are covered by automated tests. The
   three-minute timer and off-road crash/recovery warning were also checked in
-  the browser. A 390×844 portrait viewport rendered at 9:16 without horizontal
-  overflow.
+  the browser. The game fills portrait and desktop viewports without overflow;
+  the top-left firepower meter was verified at 390×844.
 - Vite emits an informational Three.js bundle-size warning; production source
   maps are enabled. npm audit reported zero vulnerabilities.
 - Chrome and Safari are installed on this Mac. Edge and Firefox were not found;

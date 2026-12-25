@@ -8,37 +8,49 @@
   </head>
   <body>
     <main id="app">
-      <header>
-        <h1>TURBO<span>VERSE</span> <small>LITE</small></h1>
-        <p>THE ROAD IS YOURS.</p>
-      </header>
       <section id="game" aria-label="TURBOVERSE arcade game">
         <div id="hud" aria-label="Game information">
-          <span>DAMAGE <b id="damage">0%</b></span
-          ><span>SCORE <b id="score">000000</b></span>
-          <span>SPEED <b id="speed">×1</b></span
-          ><span>FIRE <b id="fire">×1</b></span
-          ><span id="shield" hidden>SHIELD <b id="shield-time">10s</b></span>
+          <div class="hud-stats">
+            <span>DAMAGE <b id="damage">0%</b></span
+            ><span>SCORE <b id="score">000000</b></span>
+            <span>SPEED <b id="speed">×1</b></span
+            ><span>FIRE <b id="fire">×1</b></span
+            ><span id="shield" hidden>SHIELD <b id="shield-time">10s</b></span>
+          </div>
+          <div class="hud-tools">
+            <button id="layout" type="button" aria-pressed="false">
+              CONTROLS: ARROWS
+            </button>
+            <span id="environment" role="status" aria-live="polite"
+              >WORLD: REAL</span
+            >
+            <span id="timer">3:00</span>
+          </div>
+        </div>
+        <div id="power-indicator" aria-label="Firepower boost">
+          <div>
+            <strong>FIREPOWER</strong><b id="power-value">×1</b
+            ><span id="power-speed">SPD ×1</span>
+          </div>
+          <div id="power-track"><span id="power-fill"></span></div>
+          <div id="power-detail">
+            <span id="power-rate">0/0 • 80% TO LOCK</span
+            ><span id="power-time">READY</span>
+          </div>
         </div>
         <div id="viewport" role="img" aria-label="Top-down racing road"></div>
         <p id="hazard" role="status" hidden></p>
         <section id="overlay" aria-label="Game menu">
           <div>
-            <p>01 / ORIGINAL ARCADE COMBAT RACING</p>
             <h2 id="overlay-title">READY TO RACE?</h2>
             <p id="overlay-summary">3 minutes. One road. Make it count.</p>
             <button id="play" type="button">PLAY</button>
           </div>
         </section>
+        <p id="status" class="sr-only" role="status">
+          Initializing renderer...
+        </p>
       </section>
-      <footer>
-        <button id="layout" type="button" aria-pressed="false">
-          CONTROLS: ARROWS</button
-        ><span id="environment" role="status" aria-live="polite">
-          WORLD: REAL
-        </span>
-        <p id="status" role="status">Initializing renderer...</p>
-      </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

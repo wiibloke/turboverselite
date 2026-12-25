@@ -35,6 +35,8 @@ Damage, speed and fire boosts
 carry between completed campaign levels.
 Press **Escape** during a race to pause and choose Resume or Exit Race.
 The selector shows circular track previews with short track/weather notes.
+Gameplay projects each preview's route into the visible road, including bends,
+split branches and roadside objects.
 Tracks split from level 3, narrow progressively, and wrap over/under from
 level 5; level 10 keeps two lanes per wrapped route. Barriers prevent leaving
 the branch and add damage on contact.

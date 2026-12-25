@@ -1,4 +1,4 @@
-import { trackCenter } from './tracks.ts';
+import { trackCenter, trackFrame } from './tracks.ts';
 
 export const CONFIG = {
   duration: 180,
@@ -581,6 +581,23 @@ export type GameEvent =
 
 export function roadCenter(distance: number, bend = 1, level = 1): number {
   return trackCenter(distance, level, RACE_DISTANCE) * (0.8 + bend * 0.2);
+}
+
+export function roadPoint(
+  distance: number,
+  reference: number,
+  bend = 1,
+  level = 1,
+  offset = 0,
+): { x: number; z: number; heading: number } {
+  const frame = trackFrame(distance, reference, level, RACE_DISTANCE);
+  const heading = frame.heading;
+  return {
+    x:
+      roadCenter(reference, bend, level) + frame.x + Math.cos(heading) * offset,
+    z: CONFIG.playerZ - frame.forward - Math.sin(heading) * offset,
+    heading,
+  };
 }
 
 export function roadHeading(distance: number, bend = 1, level = 1): number {

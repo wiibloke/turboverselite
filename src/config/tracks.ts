@@ -191,14 +191,17 @@ function trackSamples(level: number): {
     const next = points[(i + 1) % points.length]!;
     const entry = pointAt(current, previous, 0.18);
     const exit = pointAt(current, next, 0.18);
-    for (let step = 0; step <= 8; step++)
+    for (let step = i === 0 ? 0 : 1; step <= 8; step++)
       sampled.push(quadratic(entry, current, exit, step / 8));
     const nextPoint = points[(i + 1) % points.length]!;
     const nextEntry = pointAt(nextPoint, current, 0.18);
     for (let step = 1; step <= 4; step++)
       sampled.push(pointAt(exit, nextEntry, step / 4));
   }
-  sampled.push(sampled[0]!);
+  const first = sampled[0]!;
+  const last = sampled[sampled.length - 1]!;
+  if (Math.hypot(first[0] - last[0], first[1] - last[1]) > 0.000001)
+    sampled.push(first);
   const lengths = [0];
   for (let i = 1; i < sampled.length; i++) {
     const a = sampled[i - 1]!;
@@ -214,11 +217,11 @@ function trackSamples(level: number): {
   return result;
 }
 
-export function trackCenter(
+function trackSample(
   distance: number,
   level: number,
   totalDistance: number,
-): number {
+): { point: Point; tangent: Point; scale: number } {
   const track = trackSamples(level);
   const progress =
     (((distance % totalDistance) + totalDistance) % totalDistance) /
@@ -232,5 +235,44 @@ export function trackCenter(
   const t = (target - start) / Math.max(0.0001, end - start);
   const a = track.points[index - 1]!;
   const b = track.points[index]!;
-  return (a[0] + (b[0] - a[0]) * t - track.points[0]![0]) * 2.2;
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return {
+    point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
+    tangent: [(b[0] - a[0]) / length, (b[1] - a[1]) / length],
+    scale: totalDistance / track.total,
+  };
+}
+
+export function trackCenter(
+  distance: number,
+  level: number,
+  totalDistance: number,
+): number {
+  return (
+    (trackSample(distance, level, totalDistance).point[0] -
+      trackSamples(level).points[0]![0]) *
+    2.2
+  );
+}
+
+export function trackFrame(
+  distance: number,
+  reference: number,
+  level: number,
+  totalDistance: number,
+): { x: number; forward: number; heading: number } {
+  const current = trackSample(reference, level, totalDistance);
+  const target = trackSample(distance, level, totalDistance);
+  const dx = target.point[0] - current.point[0];
+  const dy = target.point[1] - current.point[1];
+  const right = [-current.tangent[1], current.tangent[0]];
+  const x = (dx * right[0]! + dy * right[1]!) * current.scale;
+  const forward =
+    (dx * current.tangent[0] + dy * current.tangent[1]) * current.scale;
+  const tangentX =
+    target.tangent[0] * right[0]! + target.tangent[1] * right[1]!;
+  const tangentForward =
+    target.tangent[0] * current.tangent[0] +
+    target.tangent[1] * current.tangent[1];
+  return { x, forward, heading: -Math.atan2(tangentX, tangentForward) };
 }

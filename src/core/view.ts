@@ -23,6 +23,7 @@ import {
   LEVEL_THEMES,
   splitProfile,
   roadCenter,
+  roadPoint,
   type Environment,
   type LevelTheme,
 } from '../config/game.ts';
@@ -308,22 +309,25 @@ export class GameView {
       const visual = this.enemies[index];
       if (!visual) continue;
       visual.group.visible = enemy.active;
-      visual.group.position.set(
+      const location = roadPoint(
+        model.distance - enemy.z,
+        model.distance - CONFIG.playerZ,
+        model.levelConfig.bend,
+        model.level,
         enemy.x +
-          roadCenter(
-            model.distance - enemy.z,
-            model.levelConfig.bend,
-            model.level,
-          ) +
           splitProfile(model.distance - enemy.z, model.level, model.splitBranch)
             .offset,
+      );
+      visual.group.position.set(
+        location.x,
         0.05 +
           splitProfile(model.distance - enemy.z, model.level, model.splitBranch)
             .height,
-        enemy.z,
+        location.z,
       );
       visual.group.rotation.y =
-        enemy.target < enemy.x ? 0.13 : enemy.target > enemy.x ? -0.13 : 0;
+        location.heading +
+        (enemy.target < enemy.x ? 0.13 : enemy.target > enemy.x ? -0.13 : 0);
     }
     this.effects.update(model, dt);
     this.renderer.render(this.scene, this.camera);

@@ -17,6 +17,7 @@ import {
   roadWidth,
   roadHeading,
   roadCenter,
+  roadPoint,
 } from '../src/config/game.ts';
 import { GameModel, emptyControls } from '../src/game/model.ts';
 import { Road, roadSegment } from '../src/environment/road.ts';
@@ -34,7 +35,7 @@ import { renderQuality } from '../src/core/quality.ts';
 import { cameraTracking } from '../src/core/camera.ts';
 import { keyboardKeys } from '../src/input/keyboard.ts';
 import { trackNote, trackPath } from '../src/ui/tracks.ts';
-import { trackCenter } from '../src/config/tracks.ts';
+import { trackCenter, trackFrame } from '../src/config/tracks.ts';
 import { readUnlocked, unlockLevel } from '../src/ui/progress.ts';
 import {
   Leaderboard,
@@ -929,7 +930,7 @@ test('jump gaps and ramps follow the road curvature instead of floating straight
   assert.ok(Math.abs(positions.getY(0) - 0.02) < 0.0001);
   assert.ok(Math.abs(positions.getX(0) + roadWidth(jump.at) / 2) < 0.01);
   assert.ok(Math.abs(positions.getX(1) - roadWidth(jump.at) / 2) < 0.01);
-  assert.equal(ramp.position.z, 1.5);
+  assert.ok(Math.abs(ramp.position.z - 1.5) < 0.001);
   assert.ok(ramp.rotation.x > 0);
 });
 
@@ -957,6 +958,29 @@ test('road markings follow the local track heading', () => {
   assert.ok(dashes.length > 0);
   assert.ok(dashes.some((dash) => Math.abs(dash.rotation.y) > 0.01));
   assert.ok(Math.abs(roadHeading(100, 1, 3)) < 1);
+});
+
+test('the visible road follows the preview turns in both directions', () => {
+  const reference = RACE_DISTANCE * 0.24;
+  const corner = RACE_DISTANCE * 0.295;
+  const frame = trackFrame(corner, reference, 1, RACE_DISTANCE);
+  assert.ok(Math.abs(frame.x) > 20);
+  assert.ok(Math.abs(frame.heading) > 0.3);
+  const point = roadPoint(corner, reference, 1, 1);
+  assert.equal(point.heading, frame.heading);
+  assert.equal(point.z, CONFIG.playerZ - frame.forward);
+  assert.equal(roadPoint(reference, reference, 1, 1).z, CONFIG.playerZ);
+  const road = new Road();
+  road.update(reference + CONFIG.playerZ, [], 1, [], 0, [], 1);
+  const strips = road.group.children.filter(
+    (child) => child.name === 'road-strip',
+  );
+  assert.ok(
+    strips.some(
+      (strip) => Math.abs(strip.position.x - roadCenter(reference, 1, 1)) > 20,
+    ),
+  );
+  assert.ok(strips.some((strip) => Math.abs(strip.rotation.y) > 0.3));
 });
 
 test('afterburner grows with speed and destroys enemies behind the player', () => {

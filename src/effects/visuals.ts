@@ -23,6 +23,7 @@ import {
   RACE_DISTANCE,
   RACE_PACE,
   roadCenter,
+  roadPoint,
   roadWidth,
   splitProfile,
   type LandingSurface,
@@ -628,6 +629,16 @@ export class VisualEffects {
       model.levelConfig.bend,
       model.level,
     );
+    const point = (z: number, offset = 0) => {
+      const world = model.distance - z;
+      return roadPoint(
+        world,
+        model.distance - CONFIG.playerZ,
+        model.levelConfig.bend,
+        model.level,
+        offset + splitProfile(world, model.level, model.splitBranch).offset,
+      );
+    };
     for (const [index, particle] of this.landingParticles.entries()) {
       particle.visible = !!model.landing && model.status === 'playing';
       if (!model.landing || !particle.visible) continue;
@@ -649,27 +660,18 @@ export class VisualEffects {
       const trail = this.trails[index];
       if (trail) trail.visible = visual.visible;
       if (bullet?.active) {
+        const location = point(bullet.z, bullet.x);
         visual.position.set(
-          bullet.x +
-            roadCenter(
-              model.distance - bullet.z,
-              model.levelConfig.bend,
-              model.level,
-            ) +
-            splitProfile(
-              model.distance - bullet.z,
-              model.level,
-              model.splitBranch,
-            ).offset,
+          location.x,
           1 +
             splitProfile(
               model.distance - bullet.z,
               model.level,
               model.splitBranch,
             ).height,
-          bullet.z,
+          location.z,
         );
-        trail?.position.set(visual.position.x, 1, bullet.z + 0.8);
+        trail?.position.set(visual.position.x, 1, location.z + 0.8);
       }
     }
     for (const [index, visual] of this.enemyBullets.entries()) {
@@ -682,32 +684,23 @@ export class VisualEffects {
       if (glow) glow.visible = visual.visible;
       if (outer) outer.visible = visual.visible;
       if (bullet?.active) {
+        const location = point(bullet.z, bullet.x);
         visual.geometry = this.enemyAmmoGeometry[bullet.kind];
         visual.material = this.enemyAmmoMaterial[bullet.kind];
         visual.scale.setScalar(
           bullet.kind === 'missile' ? 1.4 : bullet.kind === 'mine' ? 1.2 : 1.2,
         );
         visual.position.set(
-          bullet.x +
-            roadCenter(
-              model.distance - bullet.z,
-              model.levelConfig.bend,
-              model.level,
-            ) +
-            splitProfile(
-              model.distance - bullet.z,
-              model.level,
-              model.splitBranch,
-            ).offset,
+          location.x,
           1 +
             splitProfile(
               model.distance - bullet.z,
               model.level,
               model.splitBranch,
             ).height,
-          bullet.z,
+          location.z,
         );
-        visual.rotation.y = Math.atan2(bullet.vx, bullet.vz);
+        visual.rotation.y = location.heading + Math.atan2(bullet.vx, bullet.vz);
         glow?.position.copy(visual.position);
         glow?.rotation.set(0, visual.rotation.y, 0);
         glow?.scale.setScalar(bullet.kind === 'mine' ? 1.4 : 1);
@@ -717,7 +710,7 @@ export class VisualEffects {
           trail.position.set(
             visual.position.x,
             1,
-            bullet.z - Math.sign(bullet.vz) * 0.75,
+            location.z - Math.sign(bullet.vz) * 0.75,
           );
           trail.rotation.x = bullet.vz > 0 ? Math.PI / 2 : -Math.PI / 2;
           trail.rotation.z = -Math.atan2(bullet.vx, Math.abs(bullet.vz));
@@ -731,25 +724,16 @@ export class VisualEffects {
       if (glow) glow.visible = visual.visible;
       if (enemy?.active && visual.visible) {
         const direction = Math.sign(CONFIG.playerZ - enemy.z);
+        const location = point(enemy.z + direction * 1.8, enemy.x);
         visual.position.set(
-          enemy.x +
-            roadCenter(
-              model.distance - enemy.z,
-              model.levelConfig.bend,
-              model.level,
-            ) +
-            splitProfile(
-              model.distance - enemy.z,
-              model.level,
-              model.splitBranch,
-            ).offset,
+          location.x,
           0.8 +
             splitProfile(
               model.distance - enemy.z,
               model.level,
               model.splitBranch,
             ).height,
-          enemy.z + direction * 1.8,
+          location.z,
         );
         visual.scale.setScalar(0.8 + enemy.flash * 3);
         glow?.position.copy(visual.position);
@@ -760,18 +744,9 @@ export class VisualEffects {
       const pickup = model.pickups[index];
       visual.group.visible = pickup?.active ?? false;
       if (pickup?.active) {
+        const location = point(pickup.z, pickup.x);
         visual.group.position.set(
-          pickup.x +
-            roadCenter(
-              model.distance - pickup.z,
-              model.levelConfig.bend,
-              model.level,
-            ) +
-            splitProfile(
-              model.distance - pickup.z,
-              model.level,
-              model.splitBranch,
-            ).offset,
+          location.x,
           splitProfile(
             model.distance - pickup.z,
             model.level,
@@ -779,7 +754,7 @@ export class VisualEffects {
           ).height +
             0.2 +
             Math.sin(model.elapsed * 4 + index) * 0.13,
-          pickup.z,
+          location.z,
         );
         visual.ring.material = this.pickupMaterials[pickup.kind];
         visual.gem.material = this.pickupMaterials[pickup.kind];
@@ -812,13 +787,25 @@ export class VisualEffects {
     }
     this.shield.visible = model.shield > 0 && model.status === 'playing';
     this.shieldRing.visible = this.shield.visible;
-    this.shieldRing.position.set(model.playerX + center, 0.3, CONFIG.playerZ);
+    this.shieldRing.position.set(
+      model.playerX + center + model.track.offset,
+      0.3 + model.track.height,
+      CONFIG.playerZ,
+    );
     this.shieldRing.scale.setScalar(1.8 + Math.sin(model.elapsed * 5) * 0.08);
-    this.shield.position.set(model.playerX + center, 1.1, CONFIG.playerZ);
+    this.shield.position.set(
+      model.playerX + center + model.track.offset,
+      1.1 + model.track.height,
+      CONFIG.playerZ,
+    );
     this.shield.scale.set(1 + Math.sin(model.elapsed * 5) * 0.04, 0.45, 1.1);
     this.muzzle.visible =
       model.status === 'playing' && model.fireCooldown > 0.13;
-    this.muzzle.position.set(model.playerX + center, 0.8, CONFIG.playerZ - 2);
+    this.muzzle.position.set(
+      model.playerX + center + model.track.offset,
+      0.8 + model.track.height,
+      CONFIG.playerZ - 2,
+    );
     this.muzzle.scale.setScalar(model.fireMultiplier >= 4 ? 1.3 : 0.8);
     this.afterburnerOuter.visible =
       model.afterburner && model.status === 'playing';
@@ -828,11 +815,11 @@ export class VisualEffects {
       model.afterburner && model.status === 'playing';
     if (model.afterburner) {
       const flicker = 0.9 + Math.sin(model.elapsed * 35) * 0.1;
-      const x = model.playerX + center;
+      const x = model.playerX + center + model.track.offset;
       const length = model.afterburnerLength * flicker;
       this.afterburnerOuter.position.set(
         x,
-        0.65,
+        0.65 + model.track.height,
         CONFIG.playerZ + 1.8 + length / 2,
       );
       this.afterburnerOuter.scale.set(
@@ -842,7 +829,7 @@ export class VisualEffects {
       );
       this.afterburnerInner.position.set(
         x,
-        0.65,
+        0.65 + model.track.height,
         CONFIG.playerZ + 1.8 + length * 0.34,
       );
       this.afterburnerInner.scale.set(
@@ -850,7 +837,11 @@ export class VisualEffects {
         length * 0.7,
         model.afterburnerWidth * 0.8,
       );
-      this.afterburnerCore.position.set(x, 0.65, CONFIG.playerZ + 1.8);
+      this.afterburnerCore.position.set(
+        x,
+        0.65 + model.track.height,
+        CONFIG.playerZ + 1.8,
+      );
       this.afterburnerCore.scale.setScalar(
         0.75 + Math.sin(model.elapsed * 40) * 0.1,
       );
@@ -862,17 +853,15 @@ export class VisualEffects {
     this.explosionFlash.visible = !!explosion;
     this.explosionRing.visible = !!explosion;
     if (explosion) {
-      const x =
-        explosion.x +
-        roadCenter(model.distance - explosion.z, model.levelConfig.bend);
-      this.explosionFlash.position.set(x, 1, explosion.z);
+      const location = point(explosion.z, explosion.x);
+      this.explosionFlash.position.set(location.x, 1, location.z);
       this.explosionFlash.scale.setScalar(1 + explosion.age * 10);
       if (this.explosionFlash.material instanceof MeshBasicMaterial)
         this.explosionFlash.material.opacity = Math.max(
           0,
           1 - explosion.age * 1.5,
         );
-      this.explosionRing.position.set(x, 0.3, explosion.z);
+      this.explosionRing.position.set(location.x, 0.3, location.z);
       this.explosionRing.scale.setScalar(1 + explosion.age * 14);
       if (this.explosionRing.material instanceof MeshBasicMaterial)
         this.explosionRing.material.opacity = Math.max(
@@ -881,13 +870,13 @@ export class VisualEffects {
         );
     }
     for (const burst of model.bursts) {
-      const worldX =
-        burst.x + roadCenter(model.distance - burst.z, model.levelConfig.bend);
+      const location = point(burst.z, burst.x);
+      const worldX = location.x;
       if (burst.kind === 'pickup') {
         const bubble = this.bubbles[bubbleIndex++];
         if (bubble && bubble.material instanceof MeshBasicMaterial) {
           bubble.visible = true;
-          bubble.position.set(worldX, 0.3, burst.z);
+          bubble.position.set(worldX, 0.3, location.z);
           bubble.scale.setScalar(1 + burst.age * 4);
           bubble.material.color.setHex(burst.color);
           bubble.material.opacity = Math.max(0, 0.8 - burst.age * 0.65);
@@ -912,7 +901,7 @@ export class VisualEffects {
                 burst.age *
                 (burst.kind === 'explosion' ? 5 : 2),
             0.7 + burst.age * (burst.kind === 'explosion' ? 4 : 2.5),
-            burst.z +
+            location.z +
               Math.sin(i * 2.4) *
                 burst.age *
                 (burst.kind === 'explosion' ? 5 : 2),
@@ -945,7 +934,7 @@ export class VisualEffects {
           0.7 +
             Math.sin(i * 1.4) * burst.age * 3 +
             burst.age * (burst.kind === 'explosion' ? 5 : 2),
-          burst.z + Math.sin(angle) * spread,
+          location.z + Math.sin(angle) * spread,
         );
         spark.scale.setScalar(
           Math.max(
@@ -978,11 +967,9 @@ export class VisualEffects {
     if (this.finish.visible) {
       const z = model.finishZ;
       const width = roadWidth(model.distance - z);
-      this.finish.position.set(
-        roadCenter(model.distance - z, model.levelConfig.bend),
-        0.12,
-        z,
-      );
+      const location = point(z);
+      this.finish.position.set(location.x, 0.12, location.z);
+      this.finish.rotation.y = location.heading;
       for (const [i, tile] of this.finishTiles.entries()) {
         const col = i % 12;
         const row = Math.floor(i / 12);

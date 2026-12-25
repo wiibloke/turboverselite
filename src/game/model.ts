@@ -116,7 +116,12 @@ export class GameModel {
   get finishZ(): number {
     return this.elapsed >= CONFIG.duration - 4
       ? CONFIG.playerZ -
-          (CONFIG.duration - this.elapsed) * this.speed * this.speedMultiplier
+          Math.min(
+            75,
+            (CONFIG.duration - this.elapsed) *
+              this.speed *
+              this.speedMultiplier,
+          )
       : -130;
   }
 
@@ -193,6 +198,7 @@ export class GameModel {
     }
     for (const enemy of this.enemies) {
       if (!enemy.active) continue;
+      const previousZ = enemy.z;
       enemy.z += (this.speed * this.speedMultiplier - enemy.speed) * dt;
       enemy.timer -= dt;
       if (enemy.timer <= 0) {
@@ -206,7 +212,8 @@ export class GameModel {
       if (
         enemy.active &&
         Math.abs(enemy.x - this.playerX) < CONFIG.playerWidth + 0.05 &&
-        Math.abs(enemy.z - CONFIG.playerZ) < CONFIG.playerLength
+        Math.min(previousZ, enemy.z) <= CONFIG.playerZ + CONFIG.playerLength &&
+        Math.max(previousZ, enemy.z) >= CONFIG.playerZ - CONFIG.playerLength
       ) {
         this.collide(enemy);
       }
@@ -214,6 +221,7 @@ export class GameModel {
     if (this.status !== 'playing') return;
     for (const bullet of this.bullets) {
       if (!bullet.active) continue;
+      const previousZ = bullet.z;
       bullet.z -= CONFIG.projectileSpeed * dt;
       bullet.x += bullet.vx * dt;
       if (bullet.z < -85) bullet.active = false;
@@ -222,7 +230,8 @@ export class GameModel {
           bullet.active &&
           enemy.active &&
           Math.abs(bullet.x - enemy.x) < CONFIG.enemyWidth / 2 + 0.3 &&
-          Math.abs(bullet.z - enemy.z) < CONFIG.enemyLength / 2 + 0.5
+          bullet.z <= enemy.z + CONFIG.enemyLength / 2 + 0.5 &&
+          previousZ >= enemy.z - CONFIG.enemyLength / 2 - 0.5
         ) {
           bullet.active = false;
           enemy.active = false;
@@ -234,12 +243,14 @@ export class GameModel {
     }
     for (const pickup of this.pickups) {
       if (!pickup.active) continue;
+      const previousZ = pickup.z;
       pickup.z += travel;
       if (pickup.z > 22) pickup.active = false;
       if (
         pickup.active &&
         Math.abs(pickup.x - this.playerX) < 1.8 &&
-        Math.abs(pickup.z - CONFIG.playerZ) < 2.3
+        previousZ <= CONFIG.playerZ + 2.3 &&
+        pickup.z >= CONFIG.playerZ - 2.3
       ) {
         pickup.active = false;
         this.collect(pickup.kind);

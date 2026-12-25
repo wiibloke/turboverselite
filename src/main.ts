@@ -78,10 +78,11 @@ if (view) {
   });
 
   function tick(now: number): void {
-    const dt = Math.min((now - previous) / 1000, 0.05);
+    const wallDt = (now - previous) / 1000;
+    const dt = Math.min(wallDt, 0.05);
     previous = now;
     model.step(dt, keyboard.controls);
-    gameView.update(model, dt);
+    gameView.update(model, wallDt);
     for (const event of model.events) audio.play(event);
     model.events = [];
     audio.update(

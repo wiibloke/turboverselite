@@ -1,27 +1,43 @@
 # TURBOVERSE Lite
 
-An original browser-based arcade racing game prototype. This repository is a
-development foundation only: it displays a procedural Three.js marker and does
-not implement gameplay, VR, mobile-specific functionality, or external services.
+An original top-down 3D arcade combat racer. This is a first playable
+prototype: a roughly 60-second race, with no campaign, VR, mobile-specific
+controls, external services, or paid assets.
 
-## Prerequisites
-
-- macOS with Homebrew (optional; no global npm dependencies are required).
-- Node.js 22 LTS (22.14 or newer) or a newer supported Node LTS; npm 10 or newer.
-- Git and VS Code are recommended. VS Code's built-in JavaScript/TypeScript
-  support is used. Recommended extensions are in `.vscode/extensions.json`.
-
-## Getting started
-
-From the project directory:
+## Play locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173/>. Vite binds to localhost and fails explicitly if
-the port is in use. Use `npm run dev -- --port 5174` to choose another port.
+Open <http://127.0.0.1:5173/> and press **PLAY**. Vite binds to localhost; if
+the port is occupied, use `npm run dev -- --port 5174`. Keep the terminal open
+while playing and press Ctrl+C to stop the server.
+
+| Action             | Arrows       | QAOP  |
+| ------------------ | ------------ | ----- |
+| Steer left / right | Left / Right | A / O |
+| Accelerate         | Up           | Q     |
+| Brake              | Down         | P     |
+| Fire (hold)        | Space        | Space |
+
+Use **CONTROLS** to switch layouts and **WORLD** to switch between the real
+and sci-fi environments at any time. The game ends at 60 seconds or at 100%
+damage; press **RESTART** to play again.
+
+- Destroy enemy cars: 10 points. Collect a pickup: 50 points. Distance also
+  earns points.
+- **F** (pink) doubles firepower to 2×, 4× and 8×. **S** (yellow) doubles
+  speed to 2× and 4×. **+** (cyan) grants a 10-second collision shield.
+- The game uses original procedural geometry and synthesized Web Audio
+  effects; no external artwork, soundtrack, AI, cloud, or paid API is used.
+
+## Development
+
+Node.js 22.14+ (or a newer supported Node LTS) and npm 10+ are required.
+VS Code's built-in TypeScript/JavaScript support and workspace ESLint/Prettier
+recommendations are available.
 
 ```bash
 npm run typecheck
@@ -32,30 +48,20 @@ npm run build
 npm run preview
 ```
 
-The build is written to `dist/`; the preview URL is
-<http://127.0.0.1:4173/>. Use `npm run format` to apply formatting. Vite
-generates production source maps; `src/` is mapped for browser debugging.
-Copy `.env.example` to `.env` only if configuration is later needed; no
-variables are required, and Vite's `VITE_` variables are public.
+The build is written to `dist/`; preview opens at <http://127.0.0.1:4173/>.
+Use `npm run format` to apply formatting. Vite produces production source
+maps. No environment variables are required; `.env.example` documents Vite's
+public `VITE_` convention.
 
-## Structure and assets
+- `src/config/game.ts`: gameplay parameters and scoring.
+- `src/game/model.ts`: frame-rate-independent gameplay and pooled state.
+- `src/player/`, `src/environment/`, `src/effects/`, `src/audio/`: original
+  vehicles, worlds, visual effects and sound.
+- `src/core/`, `src/input/`: renderer and keyboard controls.
+- `tests/`: Node's built-in test runner, without additional test dependencies.
 
-- `src/core/`: shared rendering foundation; the empty directories under `src/`
-  are reserved for `game`, `player`, `enemies`, `weapons`, `pickups`,
-  `environment`, `effects`, `audio`, `ui`, `input`, `config`, and `assets`.
-- `public/assets/`: reserved for static files served from the site root.
-- `tests/`: Node's built-in test runner tests TypeScript directly; no test
-  framework or global dependencies are required.
+Chrome, Edge, Firefox and Safari with WebGL 2 are the browser targets. The
+canvas resizes responsively; hardware acceleration is recommended. A
+WebGL-unavailable message is shown if rendering cannot start.
 
-Only procedural Three.js geometry is used for this prototype. Do not add paid,
-unlicensed, or copyrighted game artwork, assets, or existing music/sound
-recordings. Keep future artwork and effects original or appropriately licensed.
-The project does not call paid APIs, external AI services, or cloud
-infrastructure.
-
-Current Chrome, Edge, and Firefox, and Safari where WebGL 2 is supported, are
-the browser targets. The canvas responds to viewport resizing. Browser GPU
-acceleration is required for Three.js rendering; if it is unavailable, the page
-reports an explicit error. The app is not a mobile-specific or VR experience.
-
-See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the setup and verification record.
+See [PROJECT_STATUS.md](PROJECT_STATUS.md) for milestones and verification.

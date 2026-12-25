@@ -27,6 +27,12 @@ export class Road {
     side: number;
     variant: number;
   }[] = [];
+  private readonly gravel: {
+    mesh: Mesh;
+    offset: number;
+    z: number;
+    side: number;
+  }[] = [];
   private readonly ground: Mesh;
   private readonly groundMaterial = new MeshStandardMaterial({
     color: 0x305b48,
@@ -84,6 +90,8 @@ export class Road {
         const mesh = new Group();
         const natural = new Group();
         const neon = new Group();
+        natural.name = 'natural-scenery';
+        neon.name = 'neon-scenery';
         neon.visible = false;
         const variant = (i + (side === 1 ? 1 : 0)) % 3;
         const bark = new MeshStandardMaterial({ color: 0x715141 });
@@ -163,6 +171,22 @@ export class Road {
         this.scenery.push({ mesh, natural, neon, z: i * 7, side, variant });
       }
     }
+    const gravelMaterial = new MeshStandardMaterial({
+      color: 0xc29a70,
+      roughness: 1,
+    });
+    for (let i = 0; i < 70; i++) {
+      const mesh = new Mesh(this.box, gravelMaterial);
+      mesh.scale.set(0.15 + (i % 3) * 0.08, 0.07, 0.15 + (i % 4) * 0.07);
+      mesh.rotation.y = i * 1.7;
+      this.group.add(mesh);
+      this.gravel.push({
+        mesh,
+        offset: 0.3 + (i % 8) * 0.21,
+        z: i * 4.3,
+        side: i % 2 ? -1 : 1,
+      });
+    }
   }
 
   setEnvironment(environment: Environment): void {
@@ -179,6 +203,7 @@ export class Road {
       item.natural.visible = !sciFi;
       item.neon.visible = sciFi;
     }
+    for (const item of this.gravel) item.mesh.visible = !sciFi;
   }
 
   update(distance: number): void {
@@ -227,6 +252,15 @@ export class Road {
         roadCenter(world) +
           item.side * (roadWidth(world) / 2 + 3 + (item.variant % 2) * 2),
         0,
+        z,
+      );
+    }
+    for (const item of this.gravel) {
+      const z = ((item.z + distance) % 105) - 78;
+      const world = distance - z;
+      item.mesh.position.set(
+        roadCenter(world) + item.side * (roadWidth(world) / 2 + item.offset),
+        0.07,
         z,
       );
     }

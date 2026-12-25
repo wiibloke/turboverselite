@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CONFIG } from '../src/config/game.ts';
 import { GameModel, emptyControls } from '../src/game/model.ts';
+import { Road } from '../src/environment/road.ts';
 
 function advance(
   model: GameModel,
@@ -174,4 +175,44 @@ test('finishes at 60 seconds, shows a physical line and awards distance points',
   const distance = game.distance;
   advance(game, 2);
   assert.equal(game.distance, distance);
+});
+
+test('movement is frame-rate independent and fast pickups cannot tunnel through the car', () => {
+  const first = new GameModel(() => 0.5);
+  const second = new GameModel(() => 0.5);
+  first.start();
+  second.start();
+  for (const game of [first, second]) {
+    game.enemyTimer = 1000;
+    game.pickupTimer = 1000;
+  }
+  for (let i = 0; i < 120; i++) first.step(1 / 60, emptyControls());
+  for (let i = 0; i < 60; i++) second.step(1 / 30, emptyControls());
+  assert.ok(Math.abs(first.distance - second.distance) < 0.001);
+  const pickup = first.pickups[0];
+  assert.ok(pickup);
+  first.speedMultiplier = 4;
+  pickup.active = true;
+  pickup.kind = 'fire';
+  pickup.x = 0;
+  pickup.z = CONFIG.playerZ - 4;
+  first.step(0.05, emptyControls());
+  assert.equal(pickup.active, false);
+  assert.equal(first.fireMultiplier, 2);
+});
+
+test('environment changes scenery without altering gameplay state', () => {
+  const road = new Road();
+  const natural = road.group.getObjectByName('natural-scenery');
+  const neon = road.group.getObjectByName('neon-scenery');
+  assert.ok(natural);
+  assert.ok(neon);
+  assert.equal(natural.visible, true);
+  assert.equal(neon.visible, false);
+  road.setEnvironment('sci-fi');
+  assert.equal(natural.visible, false);
+  assert.equal(neon.visible, true);
+  road.setEnvironment('real');
+  assert.equal(natural.visible, true);
+  assert.equal(neon.visible, false);
 });

@@ -5,7 +5,7 @@ export const CONFIG = {
   roadBend: 2.8,
   roadBendFrequency: 0.009,
   roadWidthFrequency: 0.014,
-  playerZ: 10,
+  playerZ: 8,
   playerWidth: 1.75,
   playerLength: 3.5,
   baseSpeed: 25,

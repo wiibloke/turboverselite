@@ -4,6 +4,8 @@ import {
   CONFIG,
   JUMPS,
   LEVELS,
+  RACE_DISTANCE,
+  RACE_PACE,
   WIDE_ZONES,
   pickupSchedule,
   junctionAt,
@@ -17,6 +19,7 @@ import { surfaceTexture } from '../src/environment/textures.ts';
 import { Mesh } from 'three';
 import { getHazard, WARNING_ICON } from '../src/ui/hazard.ts';
 import { fireProgress, speedProgress } from '../src/ui/meters.ts';
+import { mergeControls, readHandedness } from '../src/input/touch.ts';
 import {
   Leaderboard,
   qualifies,
@@ -29,6 +32,16 @@ function advance(
   controls = emptyControls(),
 ): void {
   for (let i = 0; i < seconds * 60; i++) model.step(1 / 60, controls);
+}
+
+function setRaceTime(model: GameModel, time: number): void {
+  model.elapsed = time;
+  model.distance = time * RACE_PACE + CONFIG.playerZ;
+}
+
+function beforeJump(model: GameModel, time: number): void {
+  model.elapsed = time - 0.01;
+  model.distance = time * RACE_PACE + CONFIG.playerZ - 0.1;
 }
 
 test('starts, scrolls and steers across the road', () => {
@@ -200,11 +213,11 @@ test('finishes at 90 seconds, shows a physical line and awards distance points',
   game.pickupNext = Infinity;
   for (let i = 0; i < 88 * 60; i++) {
     game.playerX = 0;
-    game.speedMultiplier = 4;
-    game.step(1 / 60, { ...emptyControls(), accelerate: true });
+    game.step(1 / 60, emptyControls());
   }
   assert.equal(game.status, 'playing');
   assert.ok(game.finishZ < -20);
+  game.playerX = 0;
   advance(game, 2.1);
   assert.equal(game.status, 'complete');
   assert.ok(Math.abs(game.finishZ - CONFIG.playerZ) < 0.01);
@@ -213,6 +226,35 @@ test('finishes at 90 seconds, shows a physical line and awards distance points',
   const distance = game.distance;
   advance(game, 2);
   assert.equal(game.distance, distance);
+});
+
+test('fixed level maps take 90 seconds at normal speed and finish faster with acceleration', () => {
+  const normal = new GameModel(() => 0.5);
+  const accelerated = new GameModel(() => 0.5);
+  for (const game of [normal, accelerated]) {
+    game.start();
+    game.enemyTimer = Infinity;
+    game.pickupNext = Infinity;
+  }
+  for (let i = 0; i < 55 * 60; i++) {
+    normal.playerX = 0;
+    accelerated.playerX = 0;
+    normal.step(1 / 60, emptyControls());
+    accelerated.step(1 / 60, { ...emptyControls(), accelerate: true });
+  }
+  assert.equal(normal.status, 'playing');
+  assert.equal(accelerated.status, 'complete');
+  assert.ok(accelerated.realElapsed < CONFIG.duration);
+  assert.ok(accelerated.distance >= RACE_DISTANCE);
+  assert.equal(accelerated.elapsed, CONFIG.duration);
+  normal.level = 4;
+  const jump = normal.levelJumps[0]!.at;
+  normal.speedMultiplier = 4;
+  normal.speed = CONFIG.maxSpeed;
+  assert.equal(normal.levelJumps[0]!.at, jump);
+  assert.ok(
+    normal.levelPatches.every((patch) => patch.at < RACE_DISTANCE + 100),
+  );
 });
 
 test('movement is frame-rate independent and fast pickups cannot tunnel through the car', () => {
@@ -323,7 +365,7 @@ test('bridge jumps require their speed threshold and failures land in a recovera
   failing.level = 4;
   failing.enemyTimer = Infinity;
   failing.pickupNext = Infinity;
-  failing.elapsed = jump.time - 0.01;
+  beforeJump(failing, jump.time);
   failing.step(0.05, emptyControls());
   assert.equal(failing.status, 'playing');
   assert.equal(failing.damage, 0);
@@ -337,7 +379,7 @@ test('bridge jumps require their speed threshold and failures land in a recovera
   passing.pickupNext = Infinity;
   passing.speedMultiplier = 4;
   passing.speed = CONFIG.maxSpeed;
-  passing.elapsed = jump.time - 0.01;
+  beforeJump(passing, jump.time);
   passing.step(0.05, { ...emptyControls(), accelerate: true });
   assert.equal(passing.status, 'playing');
   assert.equal(passing.jump?.id, 1);
@@ -350,7 +392,7 @@ test('bridge jumps require their speed threshold and failures land in a recovera
   tooSlow.start();
   tooSlow.level = 3;
   tooSlow.speedMultiplier = 1;
-  tooSlow.elapsed = hard.time - 0.01;
+  beforeJump(tooSlow, hard.time);
   tooSlow.step(0.05, emptyControls());
   assert.equal(tooSlow.status, 'playing');
   assert.ok(tooSlow.landing);
@@ -359,7 +401,7 @@ test('bridge jumps require their speed threshold and failures land in a recovera
   faster.level = 3;
   faster.speedMultiplier = 4;
   faster.speed = CONFIG.maxSpeed;
-  faster.elapsed = hard.time - 0.01;
+  beforeJump(faster, hard.time);
   faster.step(0.05, { ...emptyControls(), accelerate: true });
   assert.equal(faster.jump?.id, 1);
 });
@@ -370,6 +412,12 @@ test('pickup schedules are sparse but provide enough speed before each level jum
   assert.equal(easy.length, 5);
   assert.equal(hard.length, 11);
   assert.equal(hard.filter((item) => item.kind === 'speed').length, 8);
+  assert.equal(
+    LEVELS.flatMap((level) => pickupSchedule(level)).filter(
+      (item) => item.kind === 'fire',
+    ).length,
+    14,
+  );
   assert.ok(
     hard.filter((item) => item.kind === 'speed' && item.time < 26).length >= 6,
   );
@@ -450,7 +498,7 @@ test('long jumps require acceleration at takeoff and throughout the gap or land 
   noGas.level = 5;
   noGas.speedMultiplier = 4;
   noGas.speed = CONFIG.maxSpeed;
-  noGas.elapsed = jump.time - 0.01;
+  beforeJump(noGas, jump.time);
   noGas.step(0.05, emptyControls());
   assert.equal(noGas.status, 'playing');
   assert.ok(noGas.landing);
@@ -459,7 +507,7 @@ test('long jumps require acceleration at takeoff and throughout the gap or land 
   released.level = 5;
   released.speedMultiplier = 4;
   released.speed = CONFIG.maxSpeed;
-  released.elapsed = jump.time - 0.01;
+  beforeJump(released, jump.time);
   released.step(0.05, { ...emptyControls(), accelerate: true });
   assert.equal(released.status, 'playing');
   released.step(0.05, emptyControls());
@@ -477,10 +525,12 @@ test('jump warnings arrive early and slow motion gives time to react', () => {
   game.pickupNext = Infinity;
   game.speedMultiplier = 4;
   game.speed = CONFIG.maxSpeed;
-  game.elapsed = jump.time - 3;
+  setRaceTime(game, jump.time - 3);
+  game.distance = jump.time * RACE_PACE + CONFIG.playerZ - 3 * game.raceSpeed;
   assert.equal(game.upcomingJump?.id, 1);
   assert.equal(game.slowMotion, false);
-  game.elapsed = jump.time - 1;
+  setRaceTime(game, jump.time - 1);
+  game.distance = jump.time * RACE_PACE + CONFIG.playerZ - game.raceSpeed;
   assert.equal(game.slowMotion, true);
   const before = game.distance;
   game.step(0.05, { ...emptyControls(), accelerate: true });
@@ -496,7 +546,7 @@ test('a failed jump enters a surface and recovers without Game Over', () => {
   game.level = 2;
   game.enemyTimer = Infinity;
   game.pickupNext = Infinity;
-  game.elapsed = jump.time - 0.01;
+  beforeJump(game, jump.time);
   game.step(0.05, emptyControls());
   assert.equal(game.status, 'playing');
   assert.equal(game.showGameOver, false);
@@ -694,6 +744,32 @@ test('speed and fire meters start empty and fill at their upgrade steps', () => 
   assert.equal(fireProgress(8), 100);
 });
 
+test('power meters show gradual pickup decay without changing multipliers', () => {
+  assert.equal(speedProgress(1.5, 1), 25);
+  assert.equal(speedProgress(1.5, 0.5), 18.75);
+  assert.equal(speedProgress(1.5, 0), 12.5);
+  assert.equal(speedProgress(5, 1), 100);
+  assert.equal(fireProgress(2, [10]), 100 / 3);
+  assert.equal(fireProgress(2, [5]), 100 / 6);
+  assert.equal(fireProgress(2, [0]), 0);
+  assert.equal(fireProgress(4, [5, 10]), 50);
+  assert.equal(fireProgress(8, [0, 0, 0], true), 100);
+  assert.equal(fireProgress(8, [10, 10, 10, 10]), 100);
+});
+
+test('touch controls merge with keyboard and handedness defaults safely', () => {
+  assert.equal(readHandedness(undefined), 'right');
+  assert.equal(readHandedness('invalid'), 'right');
+  assert.equal(readHandedness('left'), 'left');
+  assert.deepEqual(
+    mergeControls(
+      { ...emptyControls(), left: true, shoot: true },
+      { ...emptyControls(), accelerate: true, shoot: false },
+    ),
+    { ...emptyControls(), left: true, accelerate: true, shoot: true },
+  );
+});
+
 test('trees have immediate contact shadows as well as real shadow casting', () => {
   const road = new Road();
   let shadows = 0;
@@ -743,11 +819,11 @@ test('gravel and snow activate by level and snow can spin the car', () => {
   const game = new GameModel(() => 0.5);
   game.start();
   game.level = 4;
-  game.elapsed = 18;
+  setRaceTime(game, 18);
   assert.equal(game.gravelActive, true);
   assert.equal(game.snowActive, false);
   game.level = 6;
-  game.elapsed = 24.99;
+  setRaceTime(game, 24.99);
   game.enemyTimer = Infinity;
   game.pickupNext = Infinity;
   game.step(0.05, emptyControls());
@@ -760,14 +836,14 @@ test('warnings have large icon semantics and jump warnings include reaction time
   const game = new GameModel(() => 0.5);
   game.start();
   game.level = 2;
-  game.elapsed = 32;
+  setRaceTime(game, 32);
   const warning = getHazard(game);
   assert.ok(warning);
   assert.equal(warning.title, 'JUMP AHEAD');
   assert.ok(warning.detail.includes('3s'));
   assert.ok(warning.icon.length > 10);
   game.level = 6;
-  game.elapsed = 26;
+  setRaceTime(game, 26);
   assert.equal(getHazard(game)?.kind, 'snow');
 });
 
@@ -870,7 +946,7 @@ test('successful jumps land on a short surface patch and show the matching icon'
   const game = new GameModel(() => 0.5);
   game.start();
   game.level = 2;
-  game.elapsed = 34.99;
+  beforeJump(game, 35);
   game.speed = CONFIG.maxSpeed;
   game.step(0.05, { ...emptyControls(), accelerate: true });
   assert.ok(game.jump);
@@ -919,4 +995,31 @@ test('destroyed enemies drop obvious ammo that grants a temporary fire boost', (
   game.step(1 / 60, emptyControls());
   assert.equal(game.fireMultiplier, 2);
   assert.ok(game.bonusScore >= CONFIG.enemyScore + CONFIG.pickupScore);
+});
+
+test('ammo drops are reduced by roughly thirty percent after the first kill', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  const drops: number[] = [];
+  for (const kills of [1, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30]) {
+    game.enemyKills = kills - 1;
+    game.events = [];
+    for (const pickup of game.pickups) pickup.active = false;
+    const enemy = game.enemies[0]!;
+    enemy.active = true;
+    enemy.x = 0;
+    enemy.z = 6;
+    enemy.speed = 0;
+    enemy.target = 0;
+    enemy.timer = Infinity;
+    const bullet = game.bullets[0]!;
+    bullet.active = true;
+    bullet.x = 0;
+    bullet.z = 7;
+    game.step(1 / 60, emptyControls());
+    if (game.events.includes('ammo-drop')) drops.push(kills);
+  }
+  assert.deepEqual(drops, [1, 6, 9, 15, 18, 24, 27, 30]);
 });

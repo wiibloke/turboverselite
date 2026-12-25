@@ -14,6 +14,8 @@ import {
 } from 'three';
 import {
   CONFIG,
+  RACE_DISTANCE,
+  RACE_PACE,
   roadCenter,
   roadWidth,
   type LandingSurface,
@@ -59,7 +61,9 @@ export class VisualEffects {
   private readonly trails: Mesh[] = [];
   private readonly enemyBullets: Mesh[] = [];
   private readonly enemyTrails: Mesh[] = [];
+  private readonly enemyGlows: Mesh[] = [];
   private readonly enemyMuzzles: Mesh[] = [];
+  private readonly enemyMuzzleGlows: Mesh[] = [];
   private readonly pickups: {
     group: Group;
     ring: Mesh;
@@ -142,9 +146,16 @@ export class VisualEffects {
     color: 0xff405f,
   });
   private readonly enemyTrailMaterial = new MeshBasicMaterial({
-    color: 0xff294c,
+    color: 0xffb84d,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.65,
+    depthWrite: false,
+  });
+  private readonly enemyGlowGeometry = new SphereGeometry(0.65, 12, 8);
+  private readonly enemyGlowMaterial = new MeshBasicMaterial({
+    color: 0xffb84d,
+    transparent: true,
+    opacity: 0.32,
     depthWrite: false,
   });
   private readonly ringGeometry = new TorusGeometry(0.9, 0.1, 6, 20);
@@ -251,6 +262,11 @@ export class VisualEffects {
       trail.visible = false;
       this.group.add(trail);
       this.enemyTrails.push(trail);
+      const glow = new Mesh(this.enemyGlowGeometry, this.enemyGlowMaterial);
+      glow.scale.set(0.85, 0.65, 1.25);
+      glow.visible = false;
+      this.group.add(glow);
+      this.enemyGlows.push(glow);
     }
     for (let i = 0; i < 10; i++) {
       const muzzle = new Mesh(
@@ -260,6 +276,10 @@ export class VisualEffects {
       muzzle.visible = false;
       this.group.add(muzzle);
       this.enemyMuzzles.push(muzzle);
+      const glow = new Mesh(this.enemyGlowGeometry, this.enemyGlowMaterial);
+      glow.visible = false;
+      this.group.add(glow);
+      this.enemyMuzzleGlows.push(glow);
     }
     for (let i = 0; i < 16; i++) {
       const group = new Group();
@@ -428,7 +448,9 @@ export class VisualEffects {
       const bullet = model.enemyBullets[index];
       visual.visible = bullet?.active ?? false;
       const trail = this.enemyTrails[index];
+      const glow = this.enemyGlows[index];
       if (trail) trail.visible = visual.visible;
+      if (glow) glow.visible = visual.visible;
       if (bullet?.active) {
         visual.position.set(
           bullet.x +
@@ -437,6 +459,8 @@ export class VisualEffects {
           bullet.z,
         );
         visual.rotation.y = Math.atan2(bullet.vx, bullet.vz);
+        glow?.position.copy(visual.position);
+        glow?.rotation.set(0, visual.rotation.y, 0);
         if (trail) {
           trail.position.set(
             visual.position.x,
@@ -451,6 +475,8 @@ export class VisualEffects {
     for (const [index, visual] of this.enemyMuzzles.entries()) {
       const enemy = model.enemies[index];
       visual.visible = !!enemy?.active && enemy.flash > 0;
+      const glow = this.enemyMuzzleGlows[index];
+      if (glow) glow.visible = visual.visible;
       if (enemy?.active && visual.visible) {
         const direction = Math.sign(CONFIG.playerZ - enemy.z);
         visual.position.set(
@@ -460,6 +486,8 @@ export class VisualEffects {
           enemy.z + direction * 1.8,
         );
         visual.scale.setScalar(0.8 + enemy.flash * 3);
+        glow?.position.copy(visual.position);
+        glow?.scale.setScalar(1.4);
       }
     }
     for (const [index, visual] of this.pickups.entries()) {
@@ -596,7 +624,7 @@ export class VisualEffects {
     this.ripple.scale.setScalar(1 + this.rippleAge * 14);
     if (this.ripple.material instanceof MeshBasicMaterial)
       this.ripple.material.opacity = Math.max(0, 0.5 - this.rippleAge * 0.6);
-    this.finish.visible = model.elapsed >= CONFIG.duration - 4;
+    this.finish.visible = RACE_DISTANCE - model.distance <= RACE_PACE * 4;
     if (this.finish.visible) {
       const z = model.finishZ;
       const width = roadWidth(model.distance - z);

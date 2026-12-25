@@ -24,10 +24,13 @@ while playing and press Ctrl+C to stop the server.
 
 Use **CONTROLS** in the HUD to switch layouts. The **WORLD** indicator shows the current
 environment; marked junctions switch between real and sci-fi according to
-whether you drive straight or take the signed branch. The game ends at three
-minutes or at 100% damage; press **RETRY LEVEL** to retry, or **NEXT LEVEL** after completing a
+whether you drive straight or take the signed branch. Each fixed level takes
+90 seconds at normal speed; acceleration and speed pickups cover it faster.
+The game ends at 100% damage; press **RETRY LEVEL** to retry, or **NEXT LEVEL** after completing a
 level. The canvas fills the screen on desktop
-and portrait mobile-sized screens; controls remain keyboard-based.
+and portrait mobile-sized screens. Mobile has a joystick and fire button;
+the steering-wheel Controls icon opens handedness and keyboard settings.
+The trophy icon at the top right opens the leaderboard.
 
 - Destroy enemy cars: 10 points. Collect a pickup: 50 points. Distance also
   earns points; sustained acceleration increases the scoring rate and braking
@@ -37,8 +40,12 @@ and portrait mobile-sized screens; controls remain keyboard-based.
   **B** (gold) appears on the outer lane at wide points and awards 150 points.
   Fire boosts last 10 seconds each and drop one tier as they expire. Collect at
   least 80% of encountered fire pickups to lock ×8 while you maintain that rate.
+  Fire pickups are 30% less frequent across the campaign; ammo drops are also
+  reduced by about 30%.
   The top HUD meters start empty at ×1: speed fills over eight upgrades, and
-  fire fills over its three doubling upgrades.
+  fire fills over its three doubling upgrades. Pickup freshness fades slowly
+  in the speed meter; held speed is unchanged. Fire drains as boosts expire
+  and stays full when locked.
 - Road bends pull the car sideways. Going off-road reduces grip; a full crash
   briefly recovers at the same road position, halves speed and firepower
   (minimum ×1), and keeps the score and race time.
@@ -54,8 +61,8 @@ and portrait mobile-sized screens; controls remain keyboard-based.
 - Wide road sections reward risky outer-lane driving; steer back toward the
   center before the road narrows.
 - The default road has four lanes. Enemies can fire from ahead or behind;
-  their red rounds can be dodged or blocked by a shield. Shots and dropped
-  ammo show larger glowing red warning icons.
+  their red rounds have amber glows and can be dodged or blocked by a shield.
+  Shots and dropped ammo show larger glowing red warning icons.
 - Levels progress from plain road (1), small ×1 jumps (2), ×2 jumps (3),
   ×4 jumps and gravel (4), longer jumps and sharper bends (5), snow and
   possible 360-degree spins (6), then increasingly difficult combinations
@@ -102,6 +109,22 @@ public `VITE_` convention.
   vehicles, worlds, visual effects and sound.
 - `src/core/`, `src/input/`: renderer and keyboard controls.
 - `tests/`: Node's built-in test runner, without additional test dependencies.
+
+On touch screens, drag the joystick to steer or accelerate/brake; diagonal
+movement combines steering with gas or brake. Hold the fire button to shoot.
+The fire button can be placed on either side; the choice is saved in a
+functional cookie, separate from the optional leaderboard cookie.
+
+## GitHub Pages
+
+This is a static game and can be hosted on GitHub Pages without a backend.
+The Vite base is relative, so assets work under a repository URL such as
+`https://<username>.github.io/<repository>/`.
+
+After confirming the target repository, push this project and select
+**Settings → Pages → Source → GitHub Actions**. The included workflow builds
+and deploys `dist/` from `main`; it can also be started manually from the
+Actions tab. Nothing is pushed automatically from this workspace.
 
 Chrome, Edge, Firefox and Safari with WebGL 2 are the browser targets. The
 canvas resizes responsively; hardware acceleration is recommended. A

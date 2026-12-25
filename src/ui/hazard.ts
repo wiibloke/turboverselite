@@ -1,4 +1,5 @@
 import type { GameModel } from '../game/model.ts';
+import { CONFIG } from '../config/game.ts';
 
 export interface Hazard {
   kind:
@@ -80,7 +81,7 @@ export function getHazard(model: GameModel): Hazard | undefined {
     return {
       kind: 'jump',
       title: 'JUMP AHEAD',
-      detail: `${jump.required}×+ SPEED • HOLD GAS • ${Math.ceil((jump.time ?? 0) - model.elapsed)}s`,
+      detail: `${jump.required}×+ SPEED • HOLD GAS • ${Math.ceil((jump.at - (model.distance - CONFIG.playerZ)) / model.raceSpeed)}s`,
       icon: icons.jump,
     };
   if (model.snowActive)

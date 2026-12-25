@@ -11,9 +11,12 @@
 - Polish milestone: real and sci-fi worlds with lighting, scenery, road and
   palette changes; world-switch ripple; pickup bubbles; explosions; physical
   finish line; confetti capped at two seconds; original synthesized audio.
-- The campaign has ten 90-second levels. Level completion shows progress and
+- The campaign has ten fixed maps, each 90 seconds at normal speed. Acceleration
+  and speed pickups cover the map faster; the timer reflects distance progress.
+  Level completion shows progress and
   cumulative score with a Next Level button; Game Over retries the current
-  level. No VR or mobile-specific controls were added.
+  level. No VR was added; mobile has a joystick and fire button with saved
+  handedness, plus icon-only Controls and Leaderboard buttons below the top bar.
 - Level 1 has no jumps; level 2 has small ×1 jumps; level 3 uses ×2; level 4
   adds ×4 jumps and gravel; level 5 adds longer jumps and sharper bends; level
   6 adds snow and possible 360-degree spins. Levels 7–10 escalate combinations.
@@ -60,16 +63,19 @@
 - The leaderboard includes date/time, asks for initials only for qualifying
   scores, and has a button below Race plus a deletion confirmation.
 - Normal pickups follow sparse per-level schedules; enemy ammo drops are
-  limited, and only the engine sound plays during gameplay.
+  limited, and only the engine sound plays during gameplay. Fire pickups are
+  reduced by 30% across the ten levels; ammo drops are reduced by about 30%.
 - Damage, speed and fire are full-height colored HUD meters; the Race button
   is a rounded black-and-white checkerboard flag with transparent text backing.
   Speed starts empty and fills over eight half-step upgrades to ×5; fire starts
   empty and fills over its three doubling upgrades to ×8.
+  Pickup freshness fades gradually in the speed meter without changing held
+  speed; fire drains in real time as its boosts expire and stays full when locked.
 - Enemy shots and dropped ammo use larger glowing red warning icons; enemy
-  projectiles and dropped ammo are also highlighted in red on the road.
+  projectiles have amber glows and dropped ammo is highlighted in red.
 - Leaderboard entries include date/time, and initials are requested only for
   qualifying top-10 scores. The menu has a Leaderboard button below Race,
-  and cookie removal requires confirmation.
+  and cookie removal is a hyperlink below Close, with confirmation.
 - Road pickup labels are larger and spelled out; destroyed enemies drop bright
   AMMO crates with beacons and temporary fire boosts.
 - The logo is hidden during gameplay and shown on start/level screens.
@@ -94,7 +100,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 43 tests pass.
+  validation and recoverable landing surfaces. All 47 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

@@ -1,5 +1,12 @@
 import { GameModel } from './game/model.ts';
 import { Keyboard } from './input/keyboard.ts';
+import {
+  CONTROL_COOKIE,
+  TouchControls,
+  mergeControls,
+  readHandedness,
+  type Handedness,
+} from './input/touch.ts';
 import { GameView } from './core/view.ts';
 import { ArcadeAudio } from './audio/arcade.ts';
 import { CONFIG, LEVELS } from './config/game.ts';
@@ -19,6 +26,19 @@ const logo = document.querySelector<HTMLElement>('#game-logo');
 const status = document.querySelector<HTMLParagraphElement>('#status');
 const play = document.querySelector<HTMLButtonElement>('#play');
 const layout = document.querySelector<HTMLButtonElement>('#layout');
+const touchPanel = document.querySelector<HTMLElement>('#touch-controls');
+const touchPad = document.querySelector<HTMLElement>('#touch-pad');
+const touchFire = document.querySelector<HTMLButtonElement>('#touch-fire');
+const controlsPanel = document.querySelector<HTMLElement>('#controls-panel');
+const controlsClose =
+  document.querySelector<HTMLButtonElement>('#controls-close');
+const handLeft = document.querySelector<HTMLButtonElement>('#hand-left');
+const handRight = document.querySelector<HTMLButtonElement>('#hand-right');
+const keyboardArrows =
+  document.querySelector<HTMLButtonElement>('#keyboard-arrows');
+const keyboardQaop =
+  document.querySelector<HTMLButtonElement>('#keyboard-qaop');
+const controlMessage = document.querySelector('#control-message');
 const environment = document.querySelector<HTMLElement>('#environment');
 const overlay = document.querySelector<HTMLElement>('#overlay');
 const title = document.querySelector<HTMLElement>('#overlay-title');
@@ -38,9 +58,6 @@ const level = document.querySelector('#level');
 const progress = document.querySelector('#progress');
 const leaderboardButton = document.querySelector<HTMLButtonElement>(
   '#leaderboard-button',
-);
-const overlayLeaderboard = document.querySelector<HTMLButtonElement>(
-  '#overlay-leaderboard',
 );
 const leaderboardPanel =
   document.querySelector<HTMLElement>('#leaderboard-panel');
@@ -79,6 +96,16 @@ if (
   !status ||
   !play ||
   !layout ||
+  !touchPanel ||
+  !touchPad ||
+  !touchFire ||
+  !controlsPanel ||
+  !controlsClose ||
+  !handLeft ||
+  !handRight ||
+  !keyboardArrows ||
+  !keyboardQaop ||
+  !controlMessage ||
   !environment ||
   !overlay ||
   !title ||
@@ -103,12 +130,51 @@ if (view) {
   const gameView = view;
   const model = new GameModel();
   const keyboard = new Keyboard();
+  const touch = new TouchControls(touchPad, touchFire);
+  const controlCookies = browserCookieStore(CONTROL_COOKIE);
+  let handedness: Handedness = 'right';
+  try {
+    handedness = readHandedness(controlCookies.read());
+  } catch {
+    controlMessage.textContent =
+      'Cookie access is unavailable; controls still work for this session.';
+  }
+  function renderControls(): void {
+    if (touchPanel) touchPanel.dataset.hand = handedness;
+    handLeft?.setAttribute('aria-pressed', String(handedness === 'left'));
+    handRight?.setAttribute('aria-pressed', String(handedness === 'right'));
+    keyboardArrows?.setAttribute(
+      'aria-pressed',
+      String(keyboard.layout === 'arrows'),
+    );
+    keyboardQaop?.setAttribute(
+      'aria-pressed',
+      String(keyboard.layout === 'qaop'),
+    );
+  }
+  function setHand(value: Handedness): void {
+    handedness = value;
+    try {
+      if (!controlCookies.write(value))
+        if (controlMessage)
+          controlMessage.textContent =
+            'Cookies are blocked; this choice applies for this session.';
+    } catch {
+      if (controlMessage)
+        controlMessage.textContent =
+          'Cookie access is unavailable; this choice applies for this session.';
+    }
+    renderControls();
+  }
+  renderControls();
   const audio = new ArcadeAudio();
   const leaderboard = new Leaderboard(browserCookieStore());
   const notifications = new Notifications(hazard!);
   leaderboard.load();
   let previous = performance.now();
   let frame = 0;
+  let previousSpeed = 1;
+  let speedPickupAt = -Infinity;
   let previousFire = 1;
   let previousLocked = false;
   let previousCollected = 0;
@@ -177,12 +243,12 @@ if (view) {
   function openLeaderboard(): void {
     if (!leaderboardPanel) return;
     keyboard.clear();
+    touch.clear();
     leaderboardPanel.hidden = false;
     renderLeaderboard();
   }
 
   leaderboardButton?.addEventListener('click', openLeaderboard);
-  overlayLeaderboard?.addEventListener('click', openLeaderboard);
   leaderboardClose?.addEventListener('click', () => {
     if (leaderboardPanel) leaderboardPanel.hidden = true;
   });
@@ -222,11 +288,14 @@ if (view) {
     offered = false;
     notifications.clear();
     keyboard.clear();
+    touch.clear();
     audio.unlock();
     play.blur();
     overlay.hidden = true;
     if (logo) logo.hidden = true;
     if (game) game.dataset.menu = 'false';
+    previousSpeed = model.speedMultiplier;
+    speedPickupAt = -Infinity;
     previousFire = model.fireMultiplier;
     previousLocked = model.firePowerLocked;
     previousCollected = model.fireCollected;
@@ -234,30 +303,48 @@ if (view) {
     if (model.level === 1) submittedScore = undefined;
   });
   layout.addEventListener('click', () => {
-    keyboard.layout = keyboard.layout === 'arrows' ? 'qaop' : 'arrows';
     keyboard.clear();
-    layout.textContent =
-      keyboard.layout === 'arrows' ? 'CONTROLS: ARROWS' : 'CONTROLS: QAOP';
-    layout.setAttribute('aria-pressed', String(keyboard.layout === 'qaop'));
-    layout.blur();
+    touch.clear();
+    controlsPanel.hidden = false;
+    renderControls();
+  });
+  controlsClose.addEventListener('click', () => {
+    controlsPanel.hidden = true;
+    layout.focus();
+  });
+  handLeft.addEventListener('click', () => setHand('left'));
+  handRight.addEventListener('click', () => setHand('right'));
+  keyboardArrows.addEventListener('click', () => {
+    keyboard.layout = 'arrows';
+    keyboard.clear();
+    renderControls();
+  });
+  keyboardQaop.addEventListener('click', () => {
+    keyboard.layout = 'qaop';
+    keyboard.clear();
+    renderControls();
   });
   function tick(now: number): void {
     const wallDt = (now - previous) / 1000;
     const dt = Math.min(wallDt, 0.05);
     previous = now;
-    if (leaderboardPanel && !leaderboardPanel.hidden) {
+    if (
+      (leaderboardPanel && !leaderboardPanel.hidden) ||
+      (controlsPanel && !controlsPanel.hidden)
+    ) {
       gameView.update(model, 0);
       audio.update(model.speed * model.speedMultiplier, false);
       frame = requestAnimationFrame(tick);
       return;
     }
-    model.step(dt, keyboard.controls);
+    model.step(dt, mergeControls(keyboard.controls, touch.controls));
     const menuVisible =
       model.status === 'ready' ||
       model.status === 'complete' ||
       model.showGameOver;
     if (logo) logo.hidden = !menuVisible;
     if (game) game.dataset.menu = String(menuVisible);
+    if (touchPanel) touchPanel.hidden = model.status !== 'playing';
     if (gameView.environment !== model.environment)
       gameView.setEnvironment(model.environment);
     gameView.update(model, wallDt);
@@ -272,7 +359,7 @@ if (view) {
         });
       if (
         event === 'enemy-shoot' &&
-        model.elapsed - lastEnemyShotNotice >= 1.25
+        model.realElapsed - lastEnemyShotNotice >= 1.25
       ) {
         notifications.push({
           key: `enemy-fire:${now}`,
@@ -283,7 +370,7 @@ if (view) {
               ? 'REAR FIRE • DODGE THE SHOTS'
               : 'ENEMY FIRE • DODGE THE SHOTS',
         });
-        lastEnemyShotNotice = model.elapsed;
+        lastEnemyShotNotice = model.realElapsed;
       }
     }
     model.events = [];
@@ -298,18 +385,27 @@ if (view) {
     }
     if (score) score.textContent = String(model.score).padStart(6, '0');
     if (speed) speed.textContent = `×${model.speedMultiplier}`;
+    if (model.speedMultiplier > previousSpeed)
+      speedPickupAt = model.realElapsed;
+    if (model.speedMultiplier < previousSpeed) speedPickupAt = -Infinity;
+    previousSpeed = model.speedMultiplier;
+    const speedBoost = Math.max(
+      0,
+      1 - (model.realElapsed - speedPickupAt) / CONFIG.fireBoostDuration,
+    );
     if (speedMeter) {
       speedMeter.style.setProperty(
         '--meter',
-        `${speedProgress(model.speedMultiplier)}%`,
+        `${speedProgress(model.speedMultiplier, speedBoost)}%`,
       );
+      speedMeter.style.setProperty('--boost-opacity', String(speedBoost));
       speedMeter.setAttribute('aria-valuenow', String(model.speedMultiplier));
     }
     if (fire) fire.textContent = `×${model.fireMultiplier}`;
     if (fireMeter) {
       fireMeter.style.setProperty(
         '--meter',
-        `${fireProgress(model.fireMultiplier)}%`,
+        `${fireProgress(model.fireMultiplier, model.fireBoosts, model.firePowerLocked)}%`,
       );
       fireMeter.setAttribute('aria-valuenow', String(model.fireMultiplier));
     }

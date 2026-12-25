@@ -3,6 +3,8 @@ import {
   JUNCTIONS,
   LEVELS,
   LANDING_SURFACES,
+  RACE_DISTANCE,
+  RACE_PACE,
   WIDE_ZONES,
   landingSurface,
   pickupSchedule,
@@ -95,6 +97,7 @@ export class GameModel {
   level = 1;
   bankedScore = 0;
   elapsed = 0;
+  realElapsed = 0;
   distance = 0;
   speed: number = CONFIG.baseSpeed;
   playerX = 0;
@@ -144,7 +147,6 @@ export class GameModel {
   afterburner = false;
   private readonly snowTriggered = new Set<number>();
   private readonly passedJumps = new Set<number>();
-  private readonly jumpPositions = new Map<number, number>();
   private readonly jumpLengths = new Map<number, number>();
   private readonly passedJunctions = new Set<number>();
   private readonly bonusSpawned = new Set<number>();
@@ -215,18 +217,9 @@ export class GameModel {
   }
 
   get levelJumps(): Jump[] {
-    const world = this.distance - CONFIG.playerZ;
-    const speed = Math.max(
-      10,
-      this.speed * this.speedMultiplier * CONFIG.worldPace,
-    );
     return this.levelConfig.jumps.map((jump, index) => ({
       id: index + 1,
-      at:
-        this.jump?.id === index + 1
-          ? this.jump.at
-          : (this.jumpPositions.get(index + 1) ??
-            world + (jump.time - this.elapsed) * speed),
+      at: jump.time * RACE_PACE,
       required: jump.required,
       length: this.jumpLengths.get(index + 1) ?? jump.length,
       time: jump.time,
@@ -235,11 +228,6 @@ export class GameModel {
   }
 
   get levelPatches(): RoadPatch[] {
-    const world = this.distance - CONFIG.playerZ;
-    const speed = Math.max(
-      10,
-      this.speed * this.speedMultiplier * CONFIG.worldPace,
-    );
     const patches: RoadPatch[] = [
       ...this.levelConfig.gravel.map((time, index) => ({
         id: index + 1,
@@ -253,9 +241,9 @@ export class GameModel {
       })),
     ].map((patch) => ({
       ...patch,
-      at: world + (patch.time - this.elapsed) * speed,
+      at: patch.time * RACE_PACE,
       duration: 4,
-      length: Math.max(35, speed * 4),
+      length: RACE_PACE * 4,
     }));
     for (const jump of this.levelJumps) {
       patches.push({
@@ -275,26 +263,26 @@ export class GameModel {
   }
 
   private landingLength(surface: LandingSurface): number {
-    const speed = Math.max(
-      10,
-      this.speed * this.speedMultiplier * CONFIG.worldPace,
-    );
     return clamp(
-      speed * LANDING_SURFACES[surface].speed * CONFIG.landingTargetDuration,
+      RACE_PACE *
+        LANDING_SURFACES[surface].speed *
+        CONFIG.landingTargetDuration,
       CONFIG.landingMinLength,
       CONFIG.landingMaxLength,
     );
   }
 
   get gravelActive(): boolean {
+    const world = this.distance - CONFIG.playerZ;
     return this.levelConfig.gravel.some(
-      (time) => this.elapsed >= time && this.elapsed < time + 4,
+      (time) => world >= time * RACE_PACE && world < (time + 4) * RACE_PACE,
     );
   }
 
   get snowActive(): boolean {
+    const world = this.distance - CONFIG.playerZ;
     return this.levelConfig.snow.some(
-      (time) => this.elapsed >= time && this.elapsed < time + 4,
+      (time) => world >= time * RACE_PACE && world < (time + 4) * RACE_PACE,
     );
   }
 
@@ -311,22 +299,24 @@ export class GameModel {
   }
 
   get finishZ(): number {
-    return this.elapsed >= CONFIG.duration - 4
-      ? CONFIG.playerZ -
-          Math.min(
-            75,
-            (CONFIG.duration - this.elapsed) *
-              this.speed *
-              this.speedMultiplier,
-          )
+    return RACE_DISTANCE - this.distance <= RACE_PACE * 4
+      ? Math.min(
+          CONFIG.playerZ,
+          CONFIG.playerZ - (RACE_DISTANCE - this.distance),
+        )
       : -130;
   }
 
+  get raceSpeed(): number {
+    return Math.max(10, this.speed * this.speedMultiplier * CONFIG.worldPace);
+  }
+
   get upcomingJump(): Jump | undefined {
+    const world = this.distance - CONFIG.playerZ;
     return this.levelJumps.find(
       (jump) =>
-        (jump.time ?? 0) > this.elapsed &&
-        (jump.time ?? 0) - this.elapsed < CONFIG.jumpWarningSeconds,
+        jump.at > world &&
+        jump.at - world < CONFIG.jumpWarningSeconds * this.raceSpeed,
     );
   }
 
@@ -334,7 +324,8 @@ export class GameModel {
     if (this.jump) return CONFIG.jumpAirFactor;
     const jump = this.upcomingJump;
     if (!jump) return 1;
-    const remaining = (jump.time ?? 0) - this.elapsed;
+    const remaining =
+      (jump.at - (this.distance - CONFIG.playerZ)) / this.raceSpeed;
     if (remaining >= CONFIG.jumpSlowSeconds) return 1;
     return Math.min(
       0.75,
@@ -344,7 +335,11 @@ export class GameModel {
 
   get slowMotion(): boolean {
     const jump = this.upcomingJump;
-    return !!jump && (jump.time ?? 0) - this.elapsed < CONFIG.jumpSlowSeconds;
+    return (
+      !!jump &&
+      (jump.at - (this.distance - CONFIG.playerZ)) / this.raceSpeed <
+        CONFIG.jumpSlowSeconds
+    );
   }
 
   get fallProgress(): number {
@@ -397,6 +392,7 @@ export class GameModel {
   private resetRun(): void {
     this.status = 'playing';
     this.elapsed = 0;
+    this.realElapsed = 0;
     this.distance = 0;
     this.speed = CONFIG.baseSpeed;
     this.playerX = 0;
@@ -436,7 +432,6 @@ export class GameModel {
     this.afterburner = false;
     this.snowTriggered.clear();
     this.passedJumps.clear();
-    this.jumpPositions.clear();
     this.jumpLengths.clear();
     this.passedJunctions.clear();
     this.bonusSpawned.clear();
@@ -463,8 +458,7 @@ export class GameModel {
       this.bursts = this.bursts.filter((burst) => burst.age < 1.6);
       return;
     }
-    const previousElapsed = this.elapsed;
-    this.elapsed = Math.min(CONFIG.duration, this.elapsed + dt);
+    this.realElapsed += dt;
     this.spinTimer = Math.max(0, this.spinTimer - dt);
     this.updateFirePower(dt);
     if (this.respawnTimer > 0) {
@@ -500,6 +494,7 @@ export class GameModel {
       timeScale *
       surfaceFactor *
       CONFIG.worldPace;
+    this.elapsed = Math.min(CONFIG.duration, this.elapsed + travel / RACE_PACE);
     const previousDistance = this.distance;
     this.distance += travel;
     if (controls.brake) this.accelerationTime = 0;
@@ -552,7 +547,7 @@ export class GameModel {
     if (this.snowActive) {
       this.playerX += Math.sin(this.elapsed * 5) * 4 * dt;
       const patch = this.levelConfig.snow.find(
-        (time) => this.elapsed >= time && this.elapsed < time + 4,
+        (time) => world >= time * RACE_PACE && world < (time + 4) * RACE_PACE,
       );
       if (patch !== undefined && !this.snowTriggered.has(patch)) {
         this.snowTriggered.add(patch);
@@ -573,7 +568,7 @@ export class GameModel {
       this.crashRoad();
       return;
     }
-    this.checkJump(previousElapsed, world, controls);
+    this.checkJump(previousWorld, world, controls);
     if (this.status !== 'playing') return;
     this.checkJunction(previousWorld, world);
     this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
@@ -821,7 +816,12 @@ export class GameModel {
     this.bonusScore += CONFIG.enemyScore;
     this.burst(enemy.x, enemy.z, 'enemy', 0xffa437);
     this.events.push('enemy');
-    if (this.enemyKills !== 1 && this.enemyKills % 3 !== 0) return;
+    if (this.enemyKills !== 1) {
+      if (this.enemyKills % 3 !== 0) return;
+      const opportunity = this.enemyKills / 3;
+      if (Math.floor(opportunity * 0.7) === Math.floor((opportunity - 1) * 0.7))
+        return;
+    }
     const pickup = this.pickups.find((item) => !item.active);
     if (!pickup) return;
     pickup.active = true;
@@ -890,7 +890,7 @@ export class GameModel {
   }
 
   private checkJump(
-    previousElapsed: number,
+    previousWorld: number,
     world: number,
     controls: Controls,
   ): void {
@@ -912,13 +912,12 @@ export class GameModel {
     }
     const jump = this.levelJumps.find(
       (item) =>
-        previousElapsed < (item.time ?? 0) &&
-        this.elapsed >= (item.time ?? 0) &&
+        previousWorld < item.at &&
+        world >= item.at &&
         !this.passedJumps.has(item.id),
     );
     if (!jump) return;
     this.passedJumps.add(jump.id);
-    this.jumpPositions.set(jump.id, world);
     if (
       this.speedMultiplier < jump.required ||
       this.speed < CONFIG.jumpTakeoffSpeed ||

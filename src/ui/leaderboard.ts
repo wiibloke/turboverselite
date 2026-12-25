@@ -194,9 +194,9 @@ export class Leaderboard {
   }
 }
 
-export function browserCookieStore(): CookieStore {
+export function browserCookieStore(name = LEADERBOARD_COOKIE): CookieStore {
   const read = (): string | undefined => {
-    const prefix = `${LEADERBOARD_COOKIE}=`;
+    const prefix = `${name}=`;
     const cookie = document.cookie
       .split(';')
       .map((part) => part.trim())
@@ -207,11 +207,11 @@ export function browserCookieStore(): CookieStore {
   return {
     read,
     write(value) {
-      document.cookie = `${LEADERBOARD_COOKIE}=${encodeURIComponent(value)}; Max-Age=31536000; ${options}`;
+      document.cookie = `${name}=${encodeURIComponent(value)}; Max-Age=31536000; ${options}`;
       return read() === value;
     },
     clear() {
-      document.cookie = `${LEADERBOARD_COOKIE}=; Max-Age=0; ${options}`;
+      document.cookie = `${name}=; Max-Age=0; ${options}`;
       return read() === undefined;
     },
   };

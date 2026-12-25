@@ -68,6 +68,9 @@ export const CONFIG = {
   landingTargetDuration: 1,
 } as const;
 
+export const RACE_PACE = CONFIG.baseSpeed * CONFIG.worldPace;
+export const RACE_DISTANCE = RACE_PACE * CONFIG.duration;
+
 export const JUMPS = [
   { id: 1, at: 1250, required: 3, length: 36, surface: 'water' },
   { id: 2, at: 2550, required: 4, length: 48, surface: 'sand' },
@@ -246,19 +249,16 @@ export const LEVELS: LevelDefinition[] = [
 
 export const JUNCTIONS = [
   { at: 650, side: -1, branch: 'sci-fi', main: 'real' },
-  { at: 1800, side: 1, branch: 'real', main: 'sci-fi' },
-  { at: 3200, side: -1, branch: 'sci-fi', main: 'real' },
-  { at: 4050, side: 1, branch: 'real', main: 'sci-fi' },
+  { at: 850, side: 1, branch: 'real', main: 'sci-fi' },
+  { at: 1100, side: -1, branch: 'sci-fi', main: 'real' },
+  { at: 1350, side: 1, branch: 'real', main: 'sci-fi' },
 ] as const;
 
 export const WIDE_ZONES = [
   { at: 420, side: -1 },
   { at: 950, side: 1 },
-  { at: 1550, side: -1 },
-  { at: 2200, side: 1 },
-  { at: 2900, side: -1 },
-  { at: 3450, side: 1 },
-  { at: 3850, side: -1 },
+  { at: 1150, side: -1 },
+  { at: 1300, side: 1 },
 ] as const;
 
 export type Environment = 'real' | 'sci-fi';
@@ -283,11 +283,12 @@ export function pickupSchedule(
     for (let i = 0; i < count; i++)
       schedule.push({ time: start + i * spacing, kind: 'speed' });
   }
-  for (const [time, kind] of [
+  const extras: [number, PickupKind][] = [
     [14, 'fire'],
     [42, 'shield'],
-    [55, 'fire'],
-  ] as const) {
+  ];
+  if (level.id % 3 === 1) extras.push([55, 'fire']);
+  for (const [time, kind] of extras) {
     let slot = time;
     while (schedule.some((item) => Math.abs(item.time - slot) < 1.5))
       slot += 1.5;

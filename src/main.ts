@@ -43,6 +43,9 @@ const controlMessage = document.querySelector('#control-message');
 const levelPanel = document.querySelector<HTMLElement>('#level-panel');
 const levelOptions = document.querySelector<HTMLElement>('#level-options');
 const levelClose = document.querySelector<HTMLButtonElement>('#level-close');
+const pausePanel = document.querySelector<HTMLElement>('#pause-panel');
+const pauseResume = document.querySelector<HTMLButtonElement>('#pause-resume');
+const pauseExit = document.querySelector<HTMLButtonElement>('#pause-exit');
 const overlay = document.querySelector<HTMLElement>('#overlay');
 const title = document.querySelector<HTMLElement>('#overlay-title');
 const summary = document.querySelector<HTMLElement>('#overlay-summary');
@@ -110,6 +113,9 @@ if (
   !levelPanel ||
   !levelOptions ||
   !levelClose ||
+  !pausePanel ||
+  !pauseResume ||
+  !pauseExit ||
   !overlay ||
   !title ||
   !summary
@@ -175,6 +181,7 @@ if (view) {
   const audio = new ArcadeAudio();
   const leaderboard = new Leaderboard(browserCookieStore());
   const notifications = new Notifications(hazard!);
+  const raceButtonMarkup = play.innerHTML;
   leaderboard.load();
   let previous = performance.now();
   let frame = 0;
@@ -314,6 +321,55 @@ if (view) {
     previousCollected = model.fireCollected;
     if (model.level === 1) submittedScore = undefined;
   }
+  function resumeRace(): void {
+    if (pausePanel) pausePanel.hidden = true;
+    keyboard.clear();
+    touch.clear();
+    pauseResume?.blur();
+  }
+  function exitRace(): void {
+    model.exit();
+    if (pausePanel) pausePanel.hidden = true;
+    notifications.clear();
+    keyboard.clear();
+    touch.clear();
+    if (play) play.innerHTML = raceButtonMarkup;
+    if (overlay) overlay.hidden = false;
+    if (logo) logo.hidden = false;
+    if (game) game.dataset.menu = 'true';
+    if (title) title.hidden = true;
+    if (summary) summary.hidden = true;
+    if (progress)
+      progress.textContent = `LEVEL 1/${LEVELS.length} • ${LEVELS[0]!.name} • ${LEVEL_THEMES[0].name}`;
+    play?.focus();
+  }
+  pauseResume.addEventListener('click', resumeRace);
+  pauseExit.addEventListener('click', exitRace);
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.repeat) return;
+    event.preventDefault();
+    if (!pausePanel.hidden) {
+      resumeRace();
+      return;
+    }
+    if (leaderboardPanel && !leaderboardPanel.hidden) {
+      leaderboardPanel.hidden = true;
+      return;
+    }
+    if (!controlsPanel.hidden) {
+      controlsPanel.hidden = true;
+      return;
+    }
+    if (!levelPanel.hidden) {
+      levelPanel.hidden = true;
+      return;
+    }
+    if (model.status !== 'playing') return;
+    keyboard.clear();
+    touch.clear();
+    pausePanel.hidden = false;
+    pauseResume.focus();
+  });
   play.addEventListener('click', (event) => {
     if (event.shiftKey) {
       levelPanel.hidden = false;
@@ -370,7 +426,8 @@ if (view) {
     if (
       (leaderboardPanel && !leaderboardPanel.hidden) ||
       (controlsPanel && !controlsPanel.hidden) ||
-      (levelPanel && !levelPanel.hidden)
+      (levelPanel && !levelPanel.hidden) ||
+      (pausePanel && !pausePanel.hidden)
     ) {
       gameView.update(model, 0);
       audio.update(model.speed * model.speedMultiplier, false);

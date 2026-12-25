@@ -31,6 +31,7 @@ and portrait mobile-sized screens. Mobile has a joystick and fire button;
 the steering-wheel Controls icon opens handedness and keyboard settings.
 The trophy icon at the top right opens the leaderboard.
 Shift-click **RACE** to open a level selector and try any of the ten levels.
+Press **Escape** during a race to pause and choose Resume or Exit Race.
 The selector shows circular track previews with short track/weather notes.
 Tracks split from level 3, narrow progressively, and wrap over/under from
 level 5; level 10 keeps two lanes per wrapped route. Barriers prevent leaving
@@ -51,7 +52,7 @@ the branch and add damage on contact.
   in the speed meter; held speed is unchanged. Fire drains as boosts expire
   and stays full when locked.
 - Road bends pull the car sideways. Going off-road reduces grip; a full crash
-  briefly recovers at the same road position, halves speed and firepower
+  adds 20% damage, briefly recovers at the same road position, halves speed and firepower
   (minimum ×1), and keeps the score and race time.
 - Junctions open onto short side roads labeled REAL or SCI-FI. Bridge jumps
   now require 3×/4× speed thresholds and held acceleration through takeoff and

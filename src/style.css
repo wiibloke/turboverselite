@@ -630,6 +630,33 @@ button:focus-visible {
   color: #c7e7ff;
   font-size: 0.65rem;
 }
+#pause-panel {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: #071326b8;
+}
+#pause-panel[hidden] {
+  display: none;
+}
+#pause-panel > div {
+  width: min(100%, 360px);
+  padding: 1rem;
+  border: 2px solid #72eaff;
+  border-radius: 0.75rem;
+  background: #101b32;
+  text-align: center;
+}
+#pause-panel h2 {
+  margin: 0 0 0.6rem;
+  color: #ffdb65;
+}
+#pause-panel p {
+  font-size: 0.85rem;
+}
 #controls-panel > div {
   width: min(100%, 360px);
   max-height: 85dvh;

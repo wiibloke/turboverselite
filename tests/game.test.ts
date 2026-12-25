@@ -357,6 +357,7 @@ test('off-road steering loses grip and a full crash respawns at the same distanc
   assert.ok(game.respawnTimer > 0);
   assert.ok(game.events.includes('crash'));
   assert.ok(game.bursts.some((burst) => burst.kind === 'explosion'));
+  assert.equal(game.damage, 20);
   advance(game, 0.5);
   assert.equal(game.distance, crashDistance);
   advance(game, 0.5);
@@ -1116,6 +1117,17 @@ test('level selection starts any campaign level without carrying a prior score',
   assert.equal(game.score, 0);
   game.startLevel(99);
   assert.equal(game.level, 7);
+});
+
+test('exiting a race returns to the ready menu and clears the run', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.level = 4;
+  game.bonusScore = 200;
+  game.exit();
+  assert.equal(game.status, 'ready');
+  assert.equal(game.level, 1);
+  assert.equal(game.score, 0);
 });
 
 test('tracks split progressively and wrap over and under with circular previews', () => {

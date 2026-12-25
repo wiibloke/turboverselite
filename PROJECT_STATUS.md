@@ -66,6 +66,7 @@
 - Roadside hay bales, traffic lights and overhead sign posts are collidable;
   reaching 100% damage plays a dramatic explosion before Game Over.
   Danger objects and enemy projectiles have red outer glows.
+- Falling off the road adds 20% damage and uses the same explosion effect.
 - Tracks split from level 3 into two four-lane routes, narrow progressively to
   two-lane tracks by level 10, and wrap over/under from level 5. The level selector
   shows circular track previews and short track/weather notes.
@@ -125,7 +126,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 55 tests pass.
+  validation and recoverable landing surfaces. All 56 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

@@ -415,6 +415,13 @@ export class GameModel {
     this.resetRun();
   }
 
+  exit(): void {
+    this.level = 1;
+    this.bankedScore = 0;
+    this.resetRun();
+    this.status = 'ready';
+  }
+
   startLevel(level: number): void {
     if (!Number.isInteger(level) || level < 1 || level > LEVELS.length) return;
     this.level = level;
@@ -1088,6 +1095,7 @@ export class GameModel {
   private crashRoad(): void {
     this.crashes++;
     this.crashReason = 'road';
+    this.damage = Math.min(100, this.damage + 20);
     this.burst(this.playerX, CONFIG.playerZ, 'explosion', 0xff7439);
     this.events.push('crash');
     if (this.damage >= 100) {

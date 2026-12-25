@@ -33,11 +33,12 @@ and portrait mobile-sized screens; controls remain keyboard-based.
   earns points; sustained acceleration increases the scoring rate and braking
   reduces it.
 - **F** (pink) doubles firepower to 2×, 4× and 8×. **S** (yellow) increases
-  speed by 0.5× each pickup, up to 4×. **+** (cyan) grants a 10-second collision shield.
+  speed by 0.5× each pickup, up to 5× in eight upgrades. **+** (cyan) grants a 10-second collision shield.
   **B** (gold) appears on the outer lane at wide points and awards 150 points.
   Fire boosts last 10 seconds each and drop one tier as they expire. Collect at
   least 80% of encountered fire pickups to lock ×8 while you maintain that rate.
-  The top-left power meter shows firepower, speed, and collection rate.
+  The top HUD meters start empty at ×1: speed fills over eight upgrades, and
+  fire fills over its three doubling upgrades.
 - Road bends pull the car sideways. Going off-road reduces grip; a full crash
   briefly recovers at the same road position, halves speed and firepower
   (minimum ×1), and keeps the score and race time.
@@ -53,7 +54,8 @@ and portrait mobile-sized screens; controls remain keyboard-based.
 - Wide road sections reward risky outer-lane driving; steer back toward the
   center before the road narrows.
 - The default road has four lanes. Enemies can fire from ahead or behind;
-  their orange rounds can be dodged or blocked by a shield.
+  their red rounds can be dodged or blocked by a shield. Shots and dropped
+  ammo show larger glowing red warning icons.
 - Levels progress from plain road (1), small ×1 jumps (2), ×2 jumps (3),
   ×4 jumps and gravel (4), longer jumps and sharper bends (5), snow and
   possible 360-degree spins (6), then increasingly difficult combinations

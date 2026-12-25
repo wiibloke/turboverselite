@@ -17,14 +17,16 @@ export interface Hazard {
   icon: string;
 }
 
+export const WARNING_ICON = 'M12 3 2 22h20L12 3Z M12 9v6 M12 18v1';
+
 const icons = {
   jump: 'M3 23h8l5-11 5 11h6 M16 12V3m-4 4 4-4 4 4',
-  danger: 'M12 3 2 22h20L12 3Z M12 9v6 M12 18v1',
+  danger: WARNING_ICON,
   snow: 'M12 2v20 M3.3 7l17.4 10 M3.3 17 20.7 7 M8 4l4 4 4-4 M8 20l4-4 4 4 M3 11l5-1-1-5 M21 13l-5 1 1 5',
   gravel: 'M3 21h18 M5 17l3-6 4 6 M13 17l3-9 4 9 M3 9l2-3 2 3',
   water: 'M2 8c3-4 5 4 8 0s5 4 8 0 4 0 4 0 M2 15c3-4 5 4 8 0s5 4 8 0 4 0 4 0',
   sand: 'M2 20c4-8 7-8 11 0s7 8 11 0 M4 13c3-6 6-6 9 0s6 6 9 0',
-  rear: 'M3 12h16 M13 6l6 6-6 6 M3 6v12',
+  rear: WARNING_ICON,
   junction: 'M12 22V10 M12 10 5 3 M12 10l7-7 M5 3h5 M5 3v5 M19 3h-5 M19 3v5',
   bonus: 'm12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6Z',
   road: 'M4 22 8 3 M20 22 16 3 M12 22v-4 M12 14v-4 M12 6V3',

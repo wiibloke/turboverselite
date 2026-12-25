@@ -1014,7 +1014,7 @@ export class GameModel {
       kind === 'speed'
         ? 0xffd54a
         : kind === 'ammo'
-          ? 0xffb84d
+          ? 0xff405f
           : kind === 'fire'
             ? 0xff638d
             : kind === 'bonus'

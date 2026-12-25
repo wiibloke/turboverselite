@@ -69,10 +69,10 @@ main {
 .logo-fire {
   position: absolute;
   z-index: -1;
-  left: -35%;
-  top: 0;
+  left: calc(-35% - 5px);
+  top: 10px;
   width: 135%;
-  height: 100%;
+  height: calc(100% - 20px);
   pointer-events: none;
   overflow: visible;
   fill: url(#logo-fire-gradient);
@@ -211,11 +211,11 @@ main {
   --meter-color: #f15b70;
 }
 .speed-meter {
-  --meter: 25%;
+  --meter: 0%;
   --meter-color: #38cfff;
 }
 .fire-meter {
-  --meter: 12.5%;
+  --meter: 0%;
   --meter-color: #ff9b45;
 }
 .meter-fill {
@@ -339,18 +339,31 @@ main {
   border-color: #edc17d;
   color: #ffe1a3;
 }
-.notice[data-kind='rear'] {
-  border-color: #ff638d;
-  color: #ff9ab6;
-}
 .notice[data-kind='fire'] {
   border-color: #ff638d;
   color: #ff9ab6;
 }
-.notice[data-kind='ammo'] {
-  border-color: #ffb84d;
-  color: #ffe1a3;
-  box-shadow: 0 0 16px #ffb84d88;
+.notice[data-kind='ammo'],
+.notice[data-kind='enemy-fire'],
+.notice[data-kind='rear'] {
+  width: calc(var(--notice-size) + 8px);
+  height: calc(var(--notice-size) + 8px);
+  margin: -4px 0 0 -4px;
+  border-color: #ff405f;
+  background: #3a1224f2;
+  color: #fff0f3;
+  box-shadow:
+    0 0 15px #ff294cbb,
+    0 0 28px #ff294c77,
+    inset 0 0 10px #ff294c55;
+}
+.notice[data-kind='ammo'] svg,
+.notice[data-kind='enemy-fire'] svg,
+.notice[data-kind='rear'] svg {
+  width: calc(var(--notice-size) * 0.9);
+  height: calc(var(--notice-size) * 0.9);
+  stroke-width: 2.4;
+  filter: drop-shadow(0 0 4px #ff294c);
 }
 .notice.leaving {
   animation: notice-out 0.28s ease-in forwards;

@@ -15,7 +15,8 @@ import { Road } from '../src/environment/road.ts';
 import { createCar } from '../src/player/car.ts';
 import { surfaceTexture } from '../src/environment/textures.ts';
 import { Mesh } from 'three';
-import { getHazard } from '../src/ui/hazard.ts';
+import { getHazard, WARNING_ICON } from '../src/ui/hazard.ts';
+import { fireProgress, speedProgress } from '../src/ui/meters.ts';
 import {
   Leaderboard,
   qualifies,
@@ -109,6 +110,8 @@ test('pickup multipliers double, cap, and award points for every pickup', () => 
       'speed',
       'speed',
       'speed',
+      'speed',
+      'speed',
     ] as const
   ).entries()) {
     const pickup = game.pickups[0];
@@ -121,7 +124,7 @@ test('pickup multipliers double, cap, and award points for every pickup', () => 
     assert.equal(game.bonusScore, (index + 1) * CONFIG.pickupScore);
   }
   assert.equal(game.fireMultiplier, 8);
-  assert.equal(game.speedMultiplier, 4);
+  assert.equal(game.speedMultiplier, 5);
   game.step(1 / 60, { ...emptyControls(), shoot: true });
   assert.equal(game.bullets.filter((bullet) => bullet.active).length, 8);
 });
@@ -616,6 +619,8 @@ test('enemies can approach from behind and fire toward the player from either di
   assert.ok(rearShot);
   assert.ok(rearShot.vz < 0);
   assert.ok(game.rearWarning > 0);
+  assert.ok(game.events.includes('enemy-shoot'));
+  assert.equal(getHazard(game)?.icon, WARNING_ICON);
   const front = game.enemies[0];
   assert.ok(front);
   front.active = true;
@@ -660,12 +665,12 @@ test('enemy bullets damage the player but can be dodged or blocked by shield', (
   assert.equal(game.damage, CONFIG.enemyShotDamage);
 });
 
-test('speed pickups advance in half steps to the same maximum', () => {
+test('speed pickups advance in eight half steps from 1 to 5', () => {
   const game = new GameModel(() => 0.5);
   game.start();
   game.enemyTimer = Infinity;
   game.pickupNext = Infinity;
-  for (let i = 1; i <= 7; i++) {
+  for (let i = 1; i <= 9; i++) {
     const pickup = game.pickups[0];
     assert.ok(pickup);
     pickup.active = true;
@@ -674,8 +679,19 @@ test('speed pickups advance in half steps to the same maximum', () => {
     pickup.z = CONFIG.playerZ;
     game.playerX = 0;
     game.step(1 / 60, emptyControls());
-    assert.equal(game.speedMultiplier, Math.min(4, 1 + i * 0.5));
+    assert.equal(game.speedMultiplier, Math.min(5, 1 + i * 0.5));
   }
+});
+
+test('speed and fire meters start empty and fill at their upgrade steps', () => {
+  assert.equal(speedProgress(1), 0);
+  assert.equal(speedProgress(1.5), 12.5);
+  assert.equal(speedProgress(3), 50);
+  assert.equal(speedProgress(5), 100);
+  assert.equal(fireProgress(1), 0);
+  assert.equal(fireProgress(2), 100 / 3);
+  assert.equal(fireProgress(4), 200 / 3);
+  assert.equal(fireProgress(8), 100);
 });
 
 test('trees have immediate contact shadows as well as real shadow casting', () => {

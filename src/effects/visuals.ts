@@ -26,7 +26,7 @@ const pickupColors: Record<PickupKind, number> = {
   fire: 0xff638d,
   shield: 0x59dfff,
   bonus: 0xffad36,
-  ammo: 0xffb84d,
+  ammo: 0xff405f,
 };
 const pickupLabels: Record<PickupKind, string> = {
   speed: 'SPEED',
@@ -139,12 +139,12 @@ export class VisualEffects {
     depthWrite: false,
   });
   private readonly enemyBulletMaterial = new MeshBasicMaterial({
-    color: 0xff8768,
+    color: 0xff405f,
   });
   private readonly enemyTrailMaterial = new MeshBasicMaterial({
-    color: 0xff573f,
+    color: 0xff294c,
     transparent: true,
-    opacity: 0.35,
+    opacity: 0.55,
     depthWrite: false,
   });
   private readonly ringGeometry = new TorusGeometry(0.9, 0.1, 6, 20);
@@ -152,14 +152,14 @@ export class VisualEffects {
   private readonly smokeGeometry = new SphereGeometry(0.6, 8, 6);
   private readonly gemGeometry = new OctahedronGeometry(0.65);
   private readonly labelGeometry = new PlaneGeometry(2.4, 1.2);
-  private readonly ammoCrateGeometry = new BoxGeometry(1.3, 0.5, 1.3);
+  private readonly ammoCrateGeometry = new BoxGeometry(1.5, 0.5, 1.5);
   private readonly ammoStripeGeometry = new BoxGeometry(0.16, 0.52, 1.32);
-  private readonly ammoBeaconGeometry = new ConeGeometry(0.18, 2.4, 8);
+  private readonly ammoBeaconGeometry = new ConeGeometry(0.25, 2.4, 8);
   private readonly ammoDark = new MeshBasicMaterial({ color: 0x263047 });
   private readonly ammoBeaconMaterial = new MeshBasicMaterial({
-    color: 0xffc34d,
+    color: 0xff405f,
     transparent: true,
-    opacity: 0.35,
+    opacity: 0.65,
     depthWrite: false,
   });
   private readonly bubbleGeometry = new RingGeometry(1, 1.07, 48);
@@ -242,10 +242,12 @@ export class VisualEffects {
     for (let i = 0; i < 32; i++) {
       const bullet = new Mesh(this.bulletGeometry, this.enemyBulletMaterial);
       bullet.rotation.x = Math.PI / 2;
+      bullet.scale.setScalar(1.2);
       bullet.visible = false;
       this.group.add(bullet);
       this.enemyBullets.push(bullet);
       const trail = new Mesh(this.trailGeometry, this.enemyTrailMaterial);
+      trail.scale.setScalar(1.25);
       trail.visible = false;
       this.group.add(trail);
       this.enemyTrails.push(trail);
@@ -474,6 +476,7 @@ export class VisualEffects {
         visual.gem.material = this.pickupMaterials[pickup.kind];
         visual.label.material = this.labels[pickup.kind];
         visual.halo.material = this.pickupMaterials[pickup.kind];
+        visual.halo.scale.setScalar(pickup.kind === 'ammo' ? 1.35 : 1);
         visual.ring.visible = pickup.kind !== 'ammo';
         visual.gem.visible = pickup.kind !== 'ammo';
         visual.crate.visible = pickup.kind === 'ammo';

@@ -6,7 +6,7 @@
   and scenery; gentle bends and width changes; responsive steering, acceleration
   and braking; arrows/QAOP layouts; three distinct enemy cars and simple AI.
 - Combat milestone: pooled forward projectiles, continuous firing with cooldown,
-  1×/2×/4×/8× patterns, visible F/S/+ pickups, speed cap 4×, 10-second shield,
+  1×/2×/4×/8× patterns, visible F/S/+ pickups, speed cap 5×, 10-second shield,
   collision damage, enemy destruction, distance/bonus scoring, and restart.
 - Polish milestone: real and sci-fi worlds with lighting, scenery, road and
   palette changes; world-switch ripple; pickup bubbles; explosions; physical
@@ -63,6 +63,10 @@
   limited, and only the engine sound plays during gameplay.
 - Damage, speed and fire are full-height colored HUD meters; the Race button
   is a rounded black-and-white checkerboard flag with transparent text backing.
+  Speed starts empty and fills over eight half-step upgrades to ×5; fire starts
+  empty and fills over its three doubling upgrades to ×8.
+- Enemy shots and dropped ammo use larger glowing red warning icons; enemy
+  projectiles and dropped ammo are also highlighted in red on the road.
 - Leaderboard entries include date/time, and initials are requested only for
   qualifying top-10 scores. The menu has a Leaderboard button below Race,
   and cookie removal requires confirmation.
@@ -71,7 +75,7 @@
 - The logo is hidden during gameplay and shown on start/level screens.
 - The TURBO word has subtle left-trailing flames; the start/level menu moves
   up responsively so it stays clear of the car.
-- Speed pickups advance in 0.5× steps to the same 4× maximum, with more
+- Speed pickups advance in 0.5× steps to a 5× maximum, with more
   pickups available before jumps. Tree contact shadows render immediately and
   the real shadow frustum is expanded; canvas and procedural surface resolution
   are doubled.
@@ -90,7 +94,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 42 tests pass.
+  validation and recoverable landing surfaces. All 43 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

@@ -3,13 +3,14 @@ import { Keyboard } from './input/keyboard.ts';
 import { GameView } from './core/view.ts';
 import { ArcadeAudio } from './audio/arcade.ts';
 import { CONFIG, LEVELS } from './config/game.ts';
-import { getHazard } from './ui/hazard.ts';
+import { getHazard, WARNING_ICON } from './ui/hazard.ts';
 import {
   Leaderboard,
   browserCookieStore,
   qualifies,
 } from './ui/leaderboard.ts';
 import { Notifications } from './ui/notifications.ts';
+import { fireProgress, speedProgress } from './ui/meters.ts';
 import './style.css';
 
 const viewport = document.querySelector<HTMLDivElement>('#viewport');
@@ -112,6 +113,7 @@ if (view) {
   let previousLocked = false;
   let previousCollected = 0;
   let previousHazard = '';
+  let lastEnemyShotNotice = -Infinity;
   let offered = false;
   let submittedScore: number | undefined;
 
@@ -228,6 +230,7 @@ if (view) {
     previousFire = model.fireMultiplier;
     previousLocked = model.firePowerLocked;
     previousCollected = model.fireCollected;
+    lastEnemyShotNotice = -Infinity;
     if (model.level === 1) submittedScore = undefined;
   });
   layout.addEventListener('click', () => {
@@ -258,14 +261,30 @@ if (view) {
     if (gameView.environment !== model.environment)
       gameView.setEnvironment(model.environment);
     gameView.update(model, wallDt);
+    const enemyShot = model.events.includes('enemy-shoot');
     for (const event of model.events) {
       if (event === 'ammo-drop')
         notifications.push({
           key: `ammo:${now}`,
           kind: 'ammo',
-          icon: 'M4 7h18v14H4Z M8 7V3h10v4 M4 12h18',
+          icon: WARNING_ICON,
           label: 'AMMO DROPPED',
         });
+      if (
+        event === 'enemy-shoot' &&
+        model.elapsed - lastEnemyShotNotice >= 1.25
+      ) {
+        notifications.push({
+          key: `enemy-fire:${now}`,
+          kind: 'enemy-fire',
+          icon: WARNING_ICON,
+          label:
+            model.rearWarning > 0
+              ? 'REAR FIRE • DODGE THE SHOTS'
+              : 'ENEMY FIRE • DODGE THE SHOTS',
+        });
+        lastEnemyShotNotice = model.elapsed;
+      }
     }
     model.events = [];
     audio.update(
@@ -282,7 +301,7 @@ if (view) {
     if (speedMeter) {
       speedMeter.style.setProperty(
         '--meter',
-        `${(model.speedMultiplier / CONFIG.maxSpeedMultiplier) * 100}%`,
+        `${speedProgress(model.speedMultiplier)}%`,
       );
       speedMeter.setAttribute('aria-valuenow', String(model.speedMultiplier));
     }
@@ -290,7 +309,7 @@ if (view) {
     if (fireMeter) {
       fireMeter.style.setProperty(
         '--meter',
-        `${(model.fireMultiplier / 8) * 100}%`,
+        `${fireProgress(model.fireMultiplier)}%`,
       );
       fireMeter.setAttribute('aria-valuenow', String(model.fireMultiplier));
     }
@@ -328,7 +347,7 @@ if (view) {
       const warning = getHazard(model);
       if (warning && (model.status === 'playing' || model.fallTimer > 0)) {
         const key = `${warning.kind}:${warning.title}`;
-        if (key !== previousHazard)
+        if (key !== previousHazard && (warning.kind !== 'rear' || !enemyShot))
           notifications.push({
             key: `${key}:${now}`,
             kind: warning.kind,

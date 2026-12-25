@@ -15,7 +15,7 @@ export const CONFIG = {
   maxSpeed: 43,
   worldPace: 0.65,
   speedStep: 0.5,
-  maxSpeedMultiplier: 4,
+  maxSpeedMultiplier: 5,
   brakingSpeed: 13,
   acceleration: 16,
   deceleration: 26,

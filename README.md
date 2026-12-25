@@ -72,6 +72,7 @@ the branch and add damage on contact.
   are speed (a single lightning bolt) and fire (a semicircle of bullets).
 - The default road has four lanes. Enemies can fire from ahead or behind;
   their red rounds have amber glows and can be dodged or blocked by a shield.
+  Shots travel straight from their launch point instead of bending with the road.
   Shots and dropped ammo show larger glowing red warning icons.
 - Levels progress from plain road (1), small ×1 jumps (2), ×2 jumps (3),
   ×4 jumps and gravel (4), longer jumps and sharper bends (5), snow and

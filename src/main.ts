@@ -22,6 +22,7 @@ import { Notifications } from './ui/notifications.ts';
 import { fireProgress, speedProgress } from './ui/meters.ts';
 import { trackNote, trackScene } from './ui/tracks.ts';
 import { PROGRESS_COOKIE, readUnlocked, unlockLevel } from './ui/progress.ts';
+import { renderRaceFlag } from './ui/flag.ts';
 import './style.css';
 
 const viewport = document.querySelector<HTMLDivElement>('#viewport');
@@ -284,7 +285,10 @@ if (view) {
   const audio = new ArcadeAudio();
   const leaderboard = new Leaderboard(browserCookieStore());
   const notifications = new Notifications(hazard!);
+  renderRaceFlag(play, 0);
   const raceButtonMarkup = play.innerHTML;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let lastFlagFrame = 0;
   leaderboard.load();
   let previous = performance.now();
   let frame = 0;
@@ -591,6 +595,10 @@ if (view) {
       previousMenu = menuVisible;
     }
     if (menuVisible) requestAnimationFrame(positionMenu);
+    if (menuVisible && now - lastFlagFrame > 32) {
+      renderRaceFlag(play!, reducedMotion?.matches ? 0 : now / 1000);
+      lastFlagFrame = now;
+    }
     if (touchPanel) touchPanel.hidden = model.status !== 'playing';
     if (gameView.environment !== model.environment)
       gameView.setEnvironment(model.environment);

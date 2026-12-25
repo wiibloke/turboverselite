@@ -471,24 +471,6 @@ button:focus-visible {
 #play svg text {
   filter: drop-shadow(0 2px 2px #000) drop-shadow(0 0 4px #000);
 }
-#play .flag-cloth {
-  transform-box: fill-box;
-  transform-origin: 0% 50%;
-  animation: flag-wave 2.4s ease-in-out infinite alternate;
-}
-@keyframes flag-wave {
-  from {
-    transform: perspective(500px) rotateY(-8deg) skewY(-2deg);
-  }
-  to {
-    transform: perspective(500px) rotateY(8deg) skewY(2deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #play .flag-cloth {
-    animation: none;
-  }
-}
 #play:hover {
   background: transparent;
   filter: drop-shadow(0 0 8px #fff8);

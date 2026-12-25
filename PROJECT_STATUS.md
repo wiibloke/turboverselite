@@ -96,8 +96,10 @@
 - Opponents keep their own speed; player acceleration/braking changes passing.
 - Scheduled powerups are a single speed lightning bolt and a semicircle of
   fire bullets; enemy ammo remains separate loot.
-- The RACE button is a larger responsive checkered flag with a waving cloth
-  animation that respects reduced-motion preferences.
+- The RACE button is a larger responsive checkered flag with traveling cloth
+  folds and shading; the pole stays steady and reduced motion is respected.
+- Player and opponent projectiles travel straight from their launch point
+  rather than bending with the road.
 - Opponent ammo has three distinct levels: bullets 3%, missiles 5%, mines 8%.
   Dropped ammo shows matching cartridges, missiles or mines and a type label.
 - Enemies can approach from behind and fire from ahead or behind; enemy shots
@@ -149,7 +151,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 69 tests pass.
+  validation and recoverable landing surfaces. All 71 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

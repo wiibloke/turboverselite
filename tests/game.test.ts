@@ -20,7 +20,11 @@ import {
   roadCenter,
   roadPoint,
 } from '../src/config/game.ts';
-import { GameModel, emptyControls } from '../src/game/model.ts';
+import {
+  GameModel,
+  emptyControls,
+  projectilePosition,
+} from '../src/game/model.ts';
 import { Road, roadSegment } from '../src/environment/road.ts';
 import { createCar } from '../src/player/car.ts';
 import { surfaceTexture } from '../src/environment/textures.ts';
@@ -36,6 +40,7 @@ import { renderQuality } from '../src/core/quality.ts';
 import { cameraTracking } from '../src/core/camera.ts';
 import { keyboardKeys } from '../src/input/keyboard.ts';
 import { pickupArtwork } from '../src/effects/visuals.ts';
+import { flagArtwork } from '../src/ui/flag.ts';
 import { trackNote, trackPath } from '../src/ui/tracks.ts';
 import { trackCenter, trackFrame } from '../src/config/tracks.ts';
 import { readUnlocked, unlockLevel } from '../src/ui/progress.ts';
@@ -136,6 +141,7 @@ test('speed and fire pickups show only their distinct road icons', () => {
     label: false,
     ammo: false,
   });
+
   assert.deepEqual(pickupArtwork('fire'), {
     speed: false,
     fire: true,
@@ -147,6 +153,39 @@ test('speed and fire pickups show only their distinct road icons', () => {
   });
   assert.equal(pickupArtwork('ammo').label, true);
   assert.equal(pickupArtwork('shield').ring, true);
+});
+
+test('the race flag ripples in local folds while its pole attachment stays fixed', () => {
+  const first = flagArtwork(0);
+  const second = flagArtwork(0.4);
+  assert.equal(first.cells.length, 60);
+  assert.notEqual(first.cells[10]!.d, second.cells[10]!.d);
+  assert.notEqual(first.outline, second.outline);
+  assert.equal(
+    first.cells[0]!.d.split(' ')[0],
+    second.cells[0]!.d.split(' ')[0],
+  );
+  assert.equal(first.cells[0]!.fill, 'rgb(255,255,255)');
+});
+
+test('projectiles keep straight launch-relative paths instead of following road curvature', () => {
+  const bullet = {
+    x: 2,
+    z: 6,
+    launch: { x: 2, z: 6, lane: 2, distance: 6, height: 3 },
+  };
+  assert.deepEqual(projectilePosition(bullet, 10), { x: 12, z: 6, height: 3 });
+  bullet.x = 4;
+  bullet.z = -10;
+  assert.deepEqual(projectilePosition(bullet, 10), {
+    x: 14,
+    z: -10,
+    height: 3,
+  });
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.step(0.05, { ...emptyControls(), shoot: true });
+  assert.ok(game.bullets[0]?.launch);
 });
 
 test('split branch orientation follows its own tangent', () => {

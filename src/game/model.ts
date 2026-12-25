@@ -16,6 +16,7 @@ import {
   junctionAt,
   playerBoundary,
   roadCurvature,
+  roadPoint,
   roadEdge,
   roadWidth,
   wideZoneAt,
@@ -57,6 +58,7 @@ export interface Bullet {
   x: number;
   z: number;
   vx: number;
+  launch?: ProjectileLaunch;
 }
 
 export interface EnemyBullet {
@@ -66,6 +68,29 @@ export interface EnemyBullet {
   vx: number;
   vz: number;
   kind: EnemyAmmoKind;
+  launch?: ProjectileLaunch;
+}
+
+export interface ProjectileLaunch {
+  x: number;
+  z: number;
+  lane: number;
+  distance: number;
+  height: number;
+}
+
+export function projectilePosition(
+  bullet: { x: number; z: number; launch?: ProjectileLaunch },
+  center: number,
+): { x: number; z: number; height: number } {
+  const launch = bullet.launch;
+  return launch
+    ? {
+        x: center + launch.x + bullet.x - launch.lane,
+        z: launch.z + bullet.z - launch.distance,
+        height: launch.height,
+      }
+    : { x: center + bullet.x, z: bullet.z, height: 0 };
 }
 
 export interface Pickup {
@@ -532,8 +557,14 @@ export class GameModel {
     this.events = [];
     this.bursts = [];
     for (const enemy of this.enemies) enemy.active = false;
-    for (const bullet of this.bullets) bullet.active = false;
-    for (const bullet of this.enemyBullets) bullet.active = false;
+    for (const bullet of this.bullets) {
+      bullet.active = false;
+      delete bullet.launch;
+    }
+    for (const bullet of this.enemyBullets) {
+      bullet.active = false;
+      delete bullet.launch;
+    }
     for (const pickup of this.pickups) {
       pickup.active = false;
       pickup.encountered = false;
@@ -896,6 +927,7 @@ export class GameModel {
     bullet.kind = enemyAmmoKind(enemy.variant);
     bullet.x = enemy.x;
     bullet.z = enemy.z + direction * 1.8;
+    bullet.launch = this.launchProjectile(bullet.x, bullet.z);
     const speed =
       CONFIG.enemyProjectileSpeed *
       (bullet.kind === 'missile' ? 1.15 : bullet.kind === 'mine' ? 0.45 : 1);
@@ -1255,6 +1287,7 @@ export class GameModel {
       bullet.x = this.playerX + offset;
       bullet.z = CONFIG.playerZ - 2;
       bullet.vx = offset * 1.8;
+      bullet.launch = this.launchProjectile(bullet.x, bullet.z);
     }
     this.fireCooldown = CONFIG.fireCooldown;
     this.events.push('shoot');
@@ -1267,5 +1300,31 @@ export class GameModel {
     color: number,
   ): void {
     this.bursts.push({ x, z, kind, age: 0, color });
+  }
+
+  private launchProjectile(x: number, z: number): ProjectileLaunch {
+    const reference = this.distance - CONFIG.playerZ;
+    const world = this.distance - z;
+    const track = splitProfile(world, this.level, this.splitBranch);
+    const point = roadPoint(
+      world,
+      reference,
+      this.levelConfig.bend,
+      this.level,
+      x + track.offset,
+    );
+    const center = roadPoint(
+      reference,
+      reference,
+      this.levelConfig.bend,
+      this.level,
+    );
+    return {
+      x: point.x - center.x,
+      z: point.z,
+      lane: x,
+      distance: z,
+      height: track.height,
+    };
   }
 }

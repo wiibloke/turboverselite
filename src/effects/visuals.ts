@@ -25,12 +25,11 @@ import {
   roadPoint,
   roadWidth,
   splitProfile,
-  splitHeading,
   type LandingSurface,
   type PickupKind,
   type EnemyAmmoKind,
 } from '../config/game.ts';
-import type { GameModel } from '../game/model.ts';
+import { projectilePosition, type GameModel } from '../game/model.ts';
 
 const pickupColors: Record<PickupKind, number> = {
   speed: 0x58f5a1,
@@ -355,6 +354,7 @@ export class VisualEffects {
     this.group.add(this.explosionFlash, this.explosionRing);
     for (let i = 0; i < 48; i++) {
       const bullet = new Mesh(this.bulletGeometry, this.bulletMaterial);
+      bullet.name = `player-bullet-${i + 1}`;
       bullet.rotation.x = Math.PI / 2;
       bullet.visible = false;
       this.group.add(bullet);
@@ -367,6 +367,7 @@ export class VisualEffects {
     }
     for (let i = 0; i < 32; i++) {
       const bullet = new Mesh(this.bulletGeometry, this.enemyBulletMaterial);
+      bullet.name = `enemy-bullet-${i + 1}`;
       bullet.rotation.x = Math.PI / 2;
       bullet.scale.setScalar(1.2);
       bullet.visible = false;
@@ -651,26 +652,18 @@ export class VisualEffects {
       const trail = this.trails[index];
       if (trail) trail.visible = visual.visible;
       if (bullet?.active) {
-        const location = point(bullet.z, bullet.x);
-        const heading =
-          location.heading +
-          splitHeading(
-            model.distance - bullet.z,
-            model.level,
-            model.splitBranch,
-          );
-        visual.position.set(
-          location.x,
-          1 +
-            splitProfile(
-              model.distance - bullet.z,
-              model.level,
-              model.splitBranch,
-            ).height,
-          location.z,
+        const location = projectilePosition(bullet, center);
+        const heading = Math.atan2(
+          bullet.vx,
+          CONFIG.projectileSpeed * CONFIG.worldPace,
         );
+        visual.position.set(location.x, 1 + location.height, location.z);
         visual.rotation.y = heading;
-        trail?.position.set(visual.position.x, 1, location.z + 0.8);
+        trail?.position.set(
+          visual.position.x,
+          1 + location.height,
+          location.z + 0.8,
+        );
         if (trail) trail.rotation.y = heading;
       }
     }
@@ -684,30 +677,14 @@ export class VisualEffects {
       if (glow) glow.visible = visual.visible;
       if (outer) outer.visible = visual.visible;
       if (bullet?.active) {
-        const location = point(bullet.z, bullet.x);
+        const location = projectilePosition(bullet, center);
         visual.geometry = this.enemyAmmoGeometry[bullet.kind];
         visual.material = this.enemyAmmoMaterial[bullet.kind];
         visual.scale.setScalar(
           bullet.kind === 'missile' ? 1.4 : bullet.kind === 'mine' ? 1.2 : 1.2,
         );
-        visual.position.set(
-          location.x,
-          1 +
-            splitProfile(
-              model.distance - bullet.z,
-              model.level,
-              model.splitBranch,
-            ).height,
-          location.z,
-        );
-        visual.rotation.y =
-          location.heading +
-          splitHeading(
-            model.distance - bullet.z,
-            model.level,
-            model.splitBranch,
-          ) +
-          Math.atan2(bullet.vx, bullet.vz);
+        visual.position.set(location.x, 1 + location.height, location.z);
+        visual.rotation.y = Math.atan2(bullet.vx, bullet.vz);
         glow?.position.copy(visual.position);
         glow?.rotation.set(0, visual.rotation.y, 0);
         glow?.scale.setScalar(bullet.kind === 'mine' ? 1.4 : 1);
@@ -716,7 +693,7 @@ export class VisualEffects {
         if (trail) {
           trail.position.set(
             visual.position.x,
-            1,
+            1 + location.height,
             location.z - Math.sign(bullet.vz) * 0.75,
           );
           trail.rotation.x = bullet.vz > 0 ? Math.PI / 2 : -Math.PI / 2;

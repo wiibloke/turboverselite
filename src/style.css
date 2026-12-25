@@ -23,6 +23,7 @@ main {
   height: 100dvh;
 }
 #game {
+  --logo-size: clamp(3.6rem, 11.6vw, 6rem);
   width: 100%;
   height: 100%;
   position: relative;
@@ -37,7 +38,7 @@ main {
   margin: 0;
   white-space: nowrap;
   font-family: Impact, Haettenschweiler, 'Arial Black', system-ui, sans-serif;
-  font-size: clamp(1.8rem, 5.8vw, 3rem);
+  font-size: var(--logo-size);
   font-weight: 900;
   line-height: 0.95;
   letter-spacing: -0.055em;
@@ -67,7 +68,9 @@ main {
     #8e88ff 72%,
     #4b3dbb 100%
   );
-  filter: drop-shadow(0 0 5px #5deaff88);
+  -webkit-text-stroke: 1px #8df3ff;
+  filter: drop-shadow(0 0 3px #d9ffff) drop-shadow(0 0 10px #5deaff)
+    drop-shadow(0 0 22px #7168ff);
 }
 #game-logo small {
   position: absolute;
@@ -83,7 +86,7 @@ main {
   line-height: 1;
   letter-spacing: 0.08em;
   -webkit-text-stroke: 0;
-  box-shadow: 0 0 8px #71eaff88;
+  box-shadow: 0 0 12px #71eaffaa;
 }
 #game-logo::after {
   content: '';
@@ -164,7 +167,7 @@ main {
 #power-indicator {
   position: absolute;
   z-index: 3;
-  top: 13rem;
+  top: calc(4.2rem + var(--logo-size) * 2 + 4rem);
   left: 0.6rem;
   width: auto;
   min-width: 88px;
@@ -207,7 +210,7 @@ main {
 #hazard {
   position: absolute;
   z-index: 3;
-  top: 10.5rem;
+  top: calc(4.2rem + var(--logo-size) * 2 + 1rem);
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
@@ -282,6 +285,11 @@ main {
   display: none;
 }
 #overlay > div {
+  position: absolute;
+  bottom: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 560px);
   padding: 1rem;
 }
 #overlay h2 {

@@ -22,6 +22,8 @@
 - The TURBO VERSE LITE title stays centered in the gameplay area below the
   score line and above the start/level menu, with stacked TURBO/VERSE words,
   a bottom-right LITE stamp, and warm metallic/real plus neon sci-fi halves.
+  The logo is doubled in size with a stronger sci-fi glow; start/level text
+  sits near the car so it does not compete with the title.
 - Difficulty update: sharper drifting bends, short traversable junctions,
   denser enemy traffic, off-road grip loss and in-place recovery with halved
   power, and three bridge jumps with speed thresholds and crash effects.

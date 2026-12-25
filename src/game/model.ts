@@ -9,6 +9,7 @@ import {
   enemyAmmoKind,
   splitSchedule,
   splitProfile,
+  SPLIT_TRANSITION,
   WIDE_ZONES,
   landingSurface,
   pickupSchedule,
@@ -281,6 +282,14 @@ export class GameModel {
       this.distance - CONFIG.playerZ,
       this.level,
       this.splitBranch,
+    );
+  }
+
+  get upcomingSplit(): ReturnType<typeof splitSchedule>[number] | undefined {
+    const world = this.distance - CONFIG.playerZ;
+    return splitSchedule(this.level).find(
+      (zone) =>
+        zone.at > world && zone.at - world < Math.max(120, this.raceSpeed * 5),
     );
   }
 
@@ -559,7 +568,9 @@ export class GameModel {
     const world = this.distance - CONFIG.playerZ;
     const previousWorld = previousDistance - CONFIG.playerZ;
     const split = splitSchedule(this.level).find(
-      (zone) => world >= zone.at - 45 && world <= zone.at + zone.length + 45,
+      (zone) =>
+        world >= zone.at - SPLIT_TRANSITION &&
+        world <= zone.at + zone.length + SPLIT_TRANSITION,
     );
     if (split && this.splitChoice !== split.id) {
       this.splitBranch = this.playerX < 0 ? -1 : 1;
@@ -613,6 +624,22 @@ export class GameModel {
     if (this.offRoad && direction === 0) {
       this.playerX += Math.sign(this.playerX) * CONFIG.offRoadDrift * dt;
     }
+    if (track.active && track.blend > 0.5) {
+      const limit = track.lanes * 2 - 1.1;
+      if (Math.abs(this.playerX) > limit) {
+        this.playerX = Math.sign(this.playerX) * limit;
+        this.offRoad = false;
+        if (this.collisionCooldown <= 0) {
+          this.collisionCooldown = CONFIG.collisionCooldown;
+          this.speed *= 0.85;
+          if (this.shield <= 0) {
+            this.damage = Math.min(100, this.damage + 8);
+            this.burst(this.playerX, CONFIG.playerZ, 'collision', 0xff627d);
+            if (this.damage >= 100) this.explode();
+          }
+        }
+      }
+    }
     this.checkObstacles(previousWorld, world);
     if (this.status !== 'playing') return;
     if (Math.abs(this.playerX) > boundary + CONFIG.crashMargin) {
@@ -644,12 +671,10 @@ export class GameModel {
       if (item) this.spawnPickup(item.kind);
       this.pickupNext = schedule[this.pickupIndex]?.time ?? Infinity;
     }
-    this.spawnBonuses();
+    this.checkBonuses();
     for (const enemy of this.enemies) {
       if (!enemy.active) continue;
       const previousZ = enemy.z;
-      if (enemy.fromBehind)
-        enemy.speed = this.speed * this.speedMultiplier + CONFIG.enemyRearSpeed;
       enemy.z += travel - enemy.speed * dt * timeScale * CONFIG.worldPace;
       enemy.timer -= dt;
       enemy.fireTimer -= dt;
@@ -800,7 +825,7 @@ export class GameModel {
     enemy.target = lane + offset;
     enemy.z = z;
     enemy.speed = fromBehind
-      ? this.speed * this.speedMultiplier + CONFIG.enemyRearSpeed
+      ? CONFIG.baseSpeed + CONFIG.enemyRearSpeed
       : CONFIG.enemyMinSpeed +
         this.random() * (CONFIG.enemyMaxSpeed - CONFIG.enemyMinSpeed);
     enemy.variant = this.spawnIndex % 3;
@@ -859,7 +884,7 @@ export class GameModel {
       'fire',
       'speed',
       'speed',
-      'shield',
+      'fire',
       'speed',
       'fire',
       'speed',
@@ -898,19 +923,19 @@ export class GameModel {
     this.events.push('ammo-drop');
   }
 
-  private spawnBonuses(): void {
+  private checkBonuses(): void {
     for (const zone of WIDE_ZONES.slice(0, 2)) {
-      if (this.bonusSpawned.has(zone.at) || this.distance < zone.at - 64)
+      const world = this.distance - CONFIG.playerZ;
+      if (this.bonusSpawned.has(zone.at) || Math.abs(world - zone.at) > 20)
         continue;
-      if (this.distance > zone.at + 20) continue;
-      const pickup = this.pickups.find((item) => !item.active);
-      if (!pickup) continue;
+      if (
+        Math.sign(this.playerX) !== zone.side ||
+        Math.abs(this.playerX) < roadWidth(world) / 2 - 2
+      )
+        continue;
       this.bonusSpawned.add(zone.at);
-      pickup.active = true;
-      pickup.encountered = false;
-      pickup.kind = 'bonus';
-      pickup.x = zone.side * (roadWidth(zone.at) / 2 - 1.2);
-      pickup.z = -64;
+      this.bonusScore += CONFIG.bonusPickupScore;
+      this.bonusTimer = 1.5;
     }
   }
 

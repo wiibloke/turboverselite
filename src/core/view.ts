@@ -50,9 +50,9 @@ export class GameView {
   environment: Environment = 'real';
   private level = 0;
   private theme: LevelTheme = LEVEL_THEMES[0];
-  private readonly ambient = new HemisphereLight(0xb9e7ff, 0x26372b, 1);
-  private readonly sun = new DirectionalLight(0xffedcf, 2.5);
-  private readonly fill = new DirectionalLight(0x8ccfff, 0.6);
+  private readonly ambient = new HemisphereLight(0xb9e7ff, 0x26372b, 1.3);
+  private readonly sun = new DirectionalLight(0xffedcf, 2.8);
+  private readonly fill = new DirectionalLight(0x8ccfff, 0.8);
   private readonly effects = new VisualEffects();
   private readonly reflectionGenerator = new PMREMGenerator(this.renderer);
   private readonly room = new RoomEnvironment();
@@ -158,7 +158,7 @@ export class GameView {
       this.sun.castShadow = false;
     }
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.domElement.setAttribute('aria-hidden', 'true');
     viewport.append(this.renderer.domElement);
     this.camera.position.set(0, 16, 28);

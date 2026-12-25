@@ -441,9 +441,11 @@ export interface SplitZone {
   wrap: boolean;
 }
 
+export const SPLIT_TRANSITION = 110;
+
 export function splitSchedule(level: number): SplitZone[] {
   if (level < 3) return [];
-  const lanes = level <= 4 ? 4 : level <= 6 ? 3 : level <= 8 ? 2 : 1;
+  const lanes = level <= 4 ? 4 : level <= 6 ? 3 : 2;
   return [0.2, 0.5, 0.78].map((fraction, index) => ({
     id: index + 1,
     at: RACE_DISTANCE * fraction,
@@ -465,22 +467,29 @@ export function splitProfile(
   lanes: number;
 } {
   const zone = splitSchedule(level).find(
-    (item) => world >= item.at - 45 && world <= item.at + item.length + 45,
+    (item) =>
+      world >= item.at - SPLIT_TRANSITION &&
+      world <= item.at + item.length + SPLIT_TRANSITION,
   );
   if (!zone) return { active: false, blend: 0, offset: 0, height: 0, lanes: 4 };
   const blend = Math.min(
     1,
-    Math.max(0, (world - (zone.at - 45)) / 45),
-    Math.max(0, (zone.at + zone.length + 45 - world) / 45),
+    Math.max(0, (world - (zone.at - SPLIT_TRANSITION)) / SPLIT_TRANSITION),
+    Math.max(
+      0,
+      (zone.at + zone.length + SPLIT_TRANSITION - world) / SPLIT_TRANSITION,
+    ),
   );
   const smooth = blend * blend * (3 - 2 * blend);
   const progress = Math.min(1, Math.max(0, (world - zone.at) / zone.length));
   const separation = zone.lanes * 2 + 2;
   const offset =
     side * separation * (zone.wrap ? Math.cos(progress * Math.PI) : 1) * smooth;
-  const height = zone.wrap
-    ? side * Math.sin(progress * Math.PI) * (level - 4) * 0.8 * smooth
-    : 0;
+  const height =
+    2 * smooth +
+    (zone.wrap
+      ? side * Math.sin(progress * Math.PI) * (level - 4) * 0.8 * smooth
+      : 0);
   return { active: true, blend: smooth, offset, height, lanes: zone.lanes };
 }
 
@@ -523,10 +532,7 @@ export function pickupSchedule(
     for (let i = 0; i < count; i++)
       schedule.push({ time: start + i * spacing, kind: 'speed' });
   }
-  const extras: [number, PickupKind][] = [
-    [14 * LEVEL_TIME_SCALE, 'fire'],
-    [42 * LEVEL_TIME_SCALE, 'shield'],
-  ];
+  const extras: [number, PickupKind][] = [[14 * LEVEL_TIME_SCALE, 'fire']];
   if (level.id % 3 === 1) extras.push([55 * LEVEL_TIME_SCALE, 'fire']);
   for (const [time, kind] of extras) {
     let slot = time;

@@ -416,8 +416,8 @@ test('bridge jumps require their speed threshold and failures land in a recovera
 test('pickup schedules are sparse but provide enough speed before each level jump', () => {
   const easy = pickupSchedule(LEVELS[0]!);
   const hard = pickupSchedule(LEVELS[3]!);
-  assert.equal(easy.length, 5);
-  assert.equal(hard.length, 11);
+  assert.equal(easy.length, 4);
+  assert.equal(hard.length, 10);
   assert.equal(hard.filter((item) => item.kind === 'speed').length, 8);
   assert.equal(
     LEVELS.flatMap((level) => pickupSchedule(level)).filter(
@@ -483,16 +483,8 @@ test('wide zones offer outer-lane premium pickups before a sharp narrowing', () 
   game.start();
   game.enemyTimer = Infinity;
   game.pickupNext = Infinity;
-  game.distance = zone.at - 64;
-  game.step(1 / 60, emptyControls());
-  const pickup = game.pickups.find(
-    (item) => item.active && item.kind === 'bonus',
-  );
-  assert.ok(pickup);
-  assert.ok(Math.abs(pickup.x) > 6);
   game.distance = zone.at + CONFIG.playerZ;
-  game.playerX = pickup.x;
-  pickup.z = CONFIG.playerZ;
+  game.playerX = zone.side * (roadWidth(zone.at) / 2 - 1.2);
   game.step(1 / 60, emptyControls());
   assert.equal(game.bonusScore, CONFIG.bonusPickupScore);
   assert.ok(game.bonusTimer > 0);
@@ -1131,11 +1123,48 @@ test('tracks split progressively and wrap over and under with circular previews'
   assert.equal(splitSchedule(3)[0]?.lanes, 4);
   assert.equal(splitSchedule(6)[0]?.lanes, 3);
   assert.equal(splitSchedule(8)[0]?.lanes, 2);
-  assert.equal(splitSchedule(10)[0]?.lanes, 1);
+  assert.equal(splitSchedule(10)[0]?.lanes, 2);
   const zone = splitSchedule(10)[0]!;
   const middle = zone.at + zone.length / 2;
   assert.ok(splitProfile(middle, 10, 1).height > 0);
   assert.ok(splitProfile(middle, 10, -1).height < 0);
   assert.notEqual(trackPath(1), trackPath(10));
-  assert.ok(trackNote(10).includes('single wrap'));
+  assert.ok(trackNote(10).includes('2-lane wrap'));
+});
+
+test('rear opponents keep their speed when the player accelerates or brakes', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  const enemy = game.enemies[0]!;
+  enemy.active = true;
+  enemy.fromBehind = true;
+  enemy.speed = 35;
+  enemy.z = 20;
+  enemy.timer = Infinity;
+  enemy.fireTimer = Infinity;
+  game.speed = 43;
+  game.speedMultiplier = 4;
+  game.step(0.05, { ...emptyControls(), accelerate: true });
+  assert.equal(enemy.speed, 35);
+  game.speed = 13;
+  game.speedMultiplier = 1;
+  game.step(0.05, { ...emptyControls(), brake: true });
+  assert.equal(enemy.speed, 35);
+});
+
+test('split barriers keep the car on the branch and apply damage', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.level = 10;
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  const zone = splitSchedule(10)[0]!;
+  game.distance = zone.at + CONFIG.playerZ + 10;
+  game.playerX = 4;
+  game.step(0.05, emptyControls());
+  assert.equal(game.status, 'playing');
+  assert.ok(Math.abs(game.playerX) <= zone.lanes * 2 - 1.1);
+  assert.equal(game.damage, 8);
 });

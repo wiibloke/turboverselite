@@ -33,7 +33,8 @@ The trophy icon at the top right opens the leaderboard.
 Shift-click **RACE** to open a level selector and try any of the ten levels.
 The selector shows circular track previews with short track/weather notes.
 Tracks split from level 3, narrow progressively, and wrap over/under from
-level 5; level 10 uses single-lane wrapped routes.
+level 5; level 10 keeps two lanes per wrapped route. Barriers prevent leaving
+the branch and add damage on contact.
 
 - Destroy enemy cars: 10 points. Collect a pickup: 50 points. Distance also
   earns points; sustained acceleration increases the scoring rate and braking
@@ -61,8 +62,9 @@ level 5; level 10 uses single-lane wrapped routes.
   to react. Water, sand and gravel fill the gaps and short landing zones;
   insufficient speed lands in the surface instead of causing a fatal hole.
   Water slows and slides most, sand drags and drifts, and gravel gives firmer grip.
-- Wide road sections reward risky outer-lane driving; steer back toward the
-  center before the road narrows.
+- Wide road sections reward risky outer-lane driving with bonus points; steer
+  back toward the center before the road narrows. The only scheduled powerups
+  are speed (lightning bolt) and fire (bullet fan), with glowing borders.
 - The default road has four lanes. Enemies can fire from ahead or behind;
   their red rounds have amber glows and can be dodged or blocked by a shield.
   Shots and dropped ammo show larger glowing red warning icons.

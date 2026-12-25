@@ -11,6 +11,7 @@ export interface Hazard {
     | 'sand'
     | 'rear'
     | 'junction'
+    | 'split'
     | 'bonus'
     | 'road';
   title: string;
@@ -29,6 +30,7 @@ const icons = {
   sand: 'M2 20c4-8 7-8 11 0s7 8 11 0 M4 13c3-6 6-6 9 0s6 6 9 0',
   rear: WARNING_ICON,
   junction: 'M12 22V10 M12 10 5 3 M12 10l7-7 M5 3h5 M5 3v5 M19 3h-5 M19 3v5',
+  split: 'M12 22V12 M12 12 4 4 M12 12l8-8 M4 4h5 M4 4v5 M20 4h-5 M20 4v5',
   bonus: 'm12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6Z',
   road: 'M4 22 8 3 M20 22 16 3 M12 22v-4 M12 14v-4 M12 6V3',
 };
@@ -111,6 +113,14 @@ export function getHazard(model: GameModel): Hazard | undefined {
       title: 'REAR FIRE',
       detail: 'DODGE THE SHOTS',
       icon: icons.rear,
+    };
+  const split = model.upcomingSplit;
+  if (split)
+    return {
+      kind: 'split',
+      title: 'ROAD SPLIT AHEAD',
+      detail: `CHOOSE LEFT OR RIGHT • ${split.lanes} LANES`,
+      icon: icons.split,
     };
   const junction = model.upcomingJunction;
   if (junction)

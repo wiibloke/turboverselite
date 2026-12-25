@@ -20,8 +20,6 @@ export function trackNote(level: number): string {
   const split = splitSchedule(level)[0];
   const track = !split
     ? 'open loop'
-    : split.lanes === 1
-      ? 'single wrap'
-      : `${split.lanes}-lane ${split.wrap ? 'wrap' : 'split'}`;
+    : `${split.lanes}-lane ${split.wrap ? 'wrap' : 'split'}`;
   return `${track} • ${LEVEL_THEMES[level - 1]?.weather ?? 'clear'}`;
 }

@@ -28,6 +28,8 @@ import {
   JUNCTIONS,
   LEVEL_THEMES,
   RACE_DISTANCE,
+  CONFIG,
+  SPLIT_TRANSITION,
   splitSchedule,
   splitProfile,
   junctionAt,
@@ -146,7 +148,7 @@ function sign(text: string, color: number): Mesh {
       context.lineWidth = 6;
       context.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
       context.fillStyle = '#ffffff';
-      context.font = 'bold 34px sans-serif';
+      context.font = `bold ${text.length > 8 ? 30 : 42}px sans-serif`;
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       context.fillText(text, canvas.width / 2, canvas.height / 2);
@@ -159,7 +161,6 @@ function sign(text: string, color: number): Mesh {
     side: DoubleSide,
   });
   const mesh = new Mesh(new PlaneGeometry(4.2, 1.3), material);
-  mesh.rotation.x = -Math.PI / 2;
   return mesh;
 }
 
@@ -308,6 +309,18 @@ export class Road {
     edges: Mesh[];
     lanes: Mesh[];
   }[] = [];
+  private readonly pillars: InstancedMesh;
+  private readonly barriers: InstancedMesh;
+  private readonly pillarMaterial = new MeshStandardMaterial({
+    color: 0x697985,
+    roughness: 0.95,
+  });
+  private readonly barrierMaterial = new MeshStandardMaterial({
+    color: 0x9baab4,
+    roughness: 0.55,
+    metalness: 0.2,
+  });
+  private readonly splitSigns: Group[] = [];
   private readonly weatherGeometry = new BufferGeometry();
   private readonly weatherMaterial = new PointsMaterial({
     color: 0xffffff,
@@ -401,11 +414,15 @@ export class Road {
       96,
     );
     this.hills = new InstancedMesh(terrainHill(), this.hillMaterial, 12);
+    this.pillars = new InstancedMesh(this.box, this.pillarMaterial, 180);
+    this.barriers = new InstancedMesh(this.box, this.barrierMaterial, 240);
     for (const mesh of [
       this.extraTrees,
       this.extraTrunks,
       this.extraBranches,
       this.hills,
+      this.pillars,
+      this.barriers,
     ]) {
       mesh.frustumCulled = false;
       this.group.add(mesh);
@@ -420,6 +437,18 @@ export class Road {
         index,
         new Color().setScalar(0.75 + (index % 4) * 0.08),
       );
+    for (let index = 0; index < 3; index++) {
+      const group = new Group();
+      const post = new Mesh(this.box, this.pillarMaterial);
+      post.scale.set(0.2, 3.5, 0.2);
+      post.position.y = 1.75;
+      const board = sign('SPLIT AHEAD', 0xffd54a);
+      board.position.set(0, 3.6, 0);
+      group.add(post, board);
+      group.visible = false;
+      this.group.add(group);
+      this.splitSigns.push(group);
+    }
     this.river.frustumCulled = false;
     this.beach.frustumCulled = false;
     this.group.add(this.river, this.beach);
@@ -848,7 +877,7 @@ export class Road {
     this.lane.emissive.setHex(sciFi ? 0x5e30bd : 0);
     this.gapMaterial.color.setHex(0x43372e);
     this.edgeGlowMaterial.color.setHex(sciFi ? 0x62eaff : 0xffd27d);
-    this.edgeGlowMaterial.opacity = sciFi ? 0.35 : 0.18;
+    this.edgeGlowMaterial.opacity = sciFi ? 0.5 : 0.3;
     for (const item of this.scenery) {
       item.natural.visible = !sciFi;
       item.neon.visible = sciFi;
@@ -864,11 +893,11 @@ export class Road {
   }
 
   private applyTheme(): void {
-    this.groundMaterial.color.setHex(this.theme.ground).multiplyScalar(0.55);
-    this.hillMaterial.color.setHex(this.theme.hill).multiplyScalar(0.45);
-    this.treeMaterial.color.setHex(this.theme.tree).multiplyScalar(0.55);
-    this.riverMaterial.color.setHex(this.theme.water).multiplyScalar(0.55);
-    this.beachMaterial.color.setHex(this.theme.sand).multiplyScalar(0.7);
+    this.groundMaterial.color.setHex(this.theme.ground).multiplyScalar(0.75);
+    this.hillMaterial.color.setHex(this.theme.hill).multiplyScalar(0.65);
+    this.treeMaterial.color.setHex(this.theme.tree).multiplyScalar(0.75);
+    this.riverMaterial.color.setHex(this.theme.water).multiplyScalar(0.75);
+    this.beachMaterial.color.setHex(this.theme.sand).multiplyScalar(0.85);
     this.river.visible = this.theme.river;
     this.beach.visible = this.theme.beach;
     this.weather.visible = this.theme.weather !== 'clear';
@@ -894,6 +923,9 @@ export class Road {
     this.waterMap.offset.x = distance / 180;
     this.waterMap.offset.y = distance / 140;
     const sceneryStart = distance - 28;
+    const playerWorld = distance - CONFIG.playerZ;
+    const groundBlend = splitProfile(playerWorld, level, 1).blend;
+    this.ground.position.y = -0.12 - 6.38 * groundBlend;
     this.river.position.set(roadCenter(sceneryStart, bend, level), -0.06, 28);
     this.beach.position.set(roadCenter(sceneryStart, bend, level), -0.04, 28);
     updateRibbon(this.river, sceneryStart, 190, bend, 0.7, -1.8, 0, level);
@@ -975,12 +1007,12 @@ export class Road {
       this.gravelDummy.position.set(
         roadCenter(world, bend, level) +
           side * (roadWidth(world) / 2 + 20 + (index % 3) * 5),
-        -6.4,
+        -0.12 - 6.28 * splitProfile(world, level, 1).blend,
         z,
       );
       this.gravelDummy.scale.set(
         8 + (index % 3) * 2,
-        8 + (index % 4),
+        4 + (index % 4) + 4 * splitProfile(world, level, 1).blend,
         10 + (index % 3) * 3,
       );
       this.gravelDummy.rotation.set(0, index, 0);
@@ -1031,6 +1063,23 @@ export class Road {
       );
     }
     const zones = splitSchedule(level);
+    let pillarIndex = 0;
+    let barrierIndex = 0;
+    for (const [index, group] of this.splitSigns.entries()) {
+      const zone = zones[index];
+      group.visible =
+        !!zone &&
+        distance - (zone.at - 120) > -160 &&
+        distance - (zone.at - 120) < 35;
+      if (zone)
+        group.position.set(
+          roadCenter(zone.at - 120, bend, level) +
+            roadWidth(zone.at - 120) / 2 +
+            2.5,
+          0,
+          distance - (zone.at - 120),
+        );
+    }
     for (const [index, item] of this.splits.entries()) {
       const zone = zones[Math.floor(index / 2)];
       const side = index % 2 === 0 ? -1 : 1;
@@ -1039,8 +1088,8 @@ export class Road {
         distance - zone.at > -160 &&
         distance - zone.at - zone.length < 35;
       if (!zone) continue;
-      const start = zone.at - 45;
-      const length = zone.length + 90;
+      const start = zone.at - SPLIT_TRANSITION;
+      const length = zone.length + SPLIT_TRANSITION * 2;
       const width = zone.lanes * 4;
       item.group.position.set(roadCenter(start, bend, level), 0, 0);
       updateSplitRibbon(
@@ -1084,7 +1133,58 @@ export class Road {
             0.08,
           );
       }
+      for (let i = 0; i < 12; i++) {
+        const world = zone.at - 20 + (i / 11) * (zone.length + 40);
+        const track = splitProfile(world, level, side);
+        if (track.blend < 0.1) continue;
+        for (const support of [-1, 1]) {
+          const ground = -0.12 - 6.38 * track.blend;
+          const height = Math.max(0.15, track.height - ground);
+          this.gravelDummy.position.set(
+            roadCenter(world, bend, level) +
+              track.offset +
+              support * (width / 2 - 0.6),
+            (ground + track.height) / 2,
+            distance - world,
+          );
+          this.gravelDummy.scale.set(0.7, height, 0.7);
+          this.gravelDummy.rotation.set(0, 0, 0);
+          this.gravelDummy.updateMatrix();
+          this.pillars.setMatrixAt(pillarIndex++, this.gravelDummy.matrix);
+        }
+      }
+      for (let i = 0; i < 20; i++) {
+        const world = start + (i / 19) * length;
+        const track = splitProfile(world, level, side);
+        if (track.blend < 0.1) continue;
+        const slope =
+          roadCenter(world + 1, bend, level) -
+          roadCenter(world - 1, bend, level) +
+          splitProfile(world + 1, level, side).offset -
+          splitProfile(world - 1, level, side).offset;
+        for (const edge of [-1, 1]) {
+          this.gravelDummy.position.set(
+            roadCenter(world, bend, level) +
+              track.offset +
+              edge * (width / 2 - 0.1),
+            track.height + 0.35,
+            distance - world,
+          );
+          this.gravelDummy.scale.set(0.18, 0.7, 3);
+          this.gravelDummy.rotation.set(0, -Math.atan2(slope, 2), 0);
+          this.gravelDummy.updateMatrix();
+          this.barriers.setMatrixAt(barrierIndex++, this.gravelDummy.matrix);
+        }
+      }
     }
+    this.gravelDummy.scale.setScalar(0);
+    this.gravelDummy.updateMatrix();
+    for (let i = pillarIndex; i < this.pillars.count; i++)
+      this.pillars.setMatrixAt(i, this.gravelDummy.matrix);
+    for (let i = barrierIndex; i < this.barriers.count; i++)
+      this.barriers.setMatrixAt(i, this.gravelDummy.matrix);
+    this.pillars.instanceMatrix.needsUpdate = true;
+    this.barriers.instanceMatrix.needsUpdate = true;
     for (const strip of this.strips) {
       const segment = roadSegment(distance - strip.z, 4.4, jumps);
       const split = splitProfile(distance - strip.z, level, 1);

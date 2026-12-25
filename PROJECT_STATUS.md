@@ -67,8 +67,13 @@
   reaching 100% damage plays a dramatic explosion before Game Over.
   Danger objects and enemy projectiles have red outer glows.
 - Tracks split from level 3 into two four-lane routes, narrow progressively to
-  single tracks by level 10, and wrap over/under from level 5. The level selector
+  two-lane tracks by level 10, and wrap over/under from level 5. The level selector
   shows circular track previews and short track/weather notes.
+- Splits have advance warnings, slower separation, motorway pillars and barriers;
+  barriers keep the car on track and add damage on contact.
+- Opponents keep their own speed; player acceleration/braking changes passing.
+- Scheduled powerups are speed (lightning bolt) and fire (bullet fan), with
+  glowing borders; enemy ammo remains separate loot.
 - Opponent ammo has three distinct levels: bullets 3%, missiles 5%, mines 8%.
   Dropped ammo shows matching cartridges, missiles or mines and a type label.
 - Enemies can approach from behind and fire from ahead or behind; enemy shots
@@ -120,7 +125,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 53 tests pass.
+  validation and recoverable landing surfaces. All 55 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

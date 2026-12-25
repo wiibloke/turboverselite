@@ -283,6 +283,16 @@ main {
   color: #fff0a1;
   box-shadow: 0 0 18px #ff9e4966;
 }
+.notice[data-kind='split'] {
+  border-color: #ffd54a;
+  color: #fff0a1;
+  box-shadow: 0 0 18px #ffd54a99;
+}
+.notice[data-kind='split'] {
+  border-color: #ffd54a;
+  color: #fff0a1;
+  box-shadow: 0 0 18px #ffd54a99;
+}
 .notice[data-kind='danger'] {
   border-color: #ff627d;
   color: #ffe3e8;

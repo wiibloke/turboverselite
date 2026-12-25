@@ -48,3 +48,130 @@ test('spawns three different enemies and moves them toward the player', () => {
   advance(game, 0.5);
   assert.ok(enemy.z > z);
 });
+
+test('held fire uses a cooldown and destroys an enemy for 10 bonus points', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = 1000;
+  game.pickupTimer = 1000;
+  game.step(1 / 60, { ...emptyControls(), shoot: true });
+  assert.equal(game.bullets.filter((bullet) => bullet.active).length, 1);
+  game.step(1 / 60, { ...emptyControls(), shoot: true });
+  assert.equal(game.bullets.filter((bullet) => bullet.active).length, 1);
+  const enemy = game.enemies[0];
+  assert.ok(enemy);
+  enemy.active = true;
+  enemy.x = 0;
+  enemy.z = 6;
+  enemy.timer = 1000;
+  enemy.target = 0;
+  enemy.speed = 20;
+  game.step(1 / 60, emptyControls());
+  assert.equal(enemy.active, false);
+  assert.equal(game.bonusScore, CONFIG.enemyScore);
+  assert.ok(game.events.includes('enemy'));
+});
+
+test('pickup multipliers double, cap, and award points for every pickup', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = 1000;
+  game.pickupTimer = 1000;
+  for (const [index, kind] of (
+    ['fire', 'fire', 'fire', 'fire', 'speed', 'speed', 'speed'] as const
+  ).entries()) {
+    const pickup = game.pickups[0];
+    assert.ok(pickup);
+    pickup.active = true;
+    pickup.kind = kind;
+    pickup.x = 0;
+    pickup.z = CONFIG.playerZ;
+    game.step(1 / 60, emptyControls());
+    assert.equal(game.bonusScore, (index + 1) * CONFIG.pickupScore);
+  }
+  assert.equal(game.fireMultiplier, 8);
+  assert.equal(game.speedMultiplier, 4);
+  game.step(1 / 60, { ...emptyControls(), shoot: true });
+  assert.equal(game.bullets.filter((bullet) => bullet.active).length, 8);
+});
+
+test('shield blocks collision damage for exactly ten seconds', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = 1000;
+  game.pickupTimer = 1000;
+  const pickup = game.pickups[0];
+  const enemy = game.enemies[0];
+  assert.ok(pickup);
+  assert.ok(enemy);
+  pickup.active = true;
+  pickup.kind = 'shield';
+  pickup.x = 0;
+  pickup.z = CONFIG.playerZ;
+  game.step(1 / 60, emptyControls());
+  assert.equal(game.shield, CONFIG.shieldDuration);
+  enemy.active = true;
+  enemy.x = 0;
+  enemy.z = CONFIG.playerZ;
+  enemy.target = 0;
+  enemy.timer = 1000;
+  enemy.speed = CONFIG.baseSpeed;
+  game.step(1 / 60, emptyControls());
+  assert.equal(game.damage, 0);
+  advance(game, 10);
+  assert.equal(game.shield, 0);
+  enemy.active = true;
+  enemy.x = 0;
+  enemy.z = CONFIG.playerZ;
+  game.collisionCooldown = 0;
+  game.step(1 / 60, emptyControls());
+  assert.ok(game.damage >= 1 && game.damage <= 10);
+});
+
+test('damage reaches 100, ends gameplay, and restart resets all state', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = 1000;
+  game.pickupTimer = 1000;
+  game.damage = 98;
+  const enemy = game.enemies[0];
+  assert.ok(enemy);
+  enemy.active = true;
+  enemy.x = 0;
+  enemy.z = CONFIG.playerZ;
+  enemy.target = 0;
+  enemy.timer = 1000;
+  enemy.speed = CONFIG.baseSpeed;
+  game.step(1 / 60, emptyControls());
+  assert.equal(game.damage, 100);
+  assert.equal(game.status, 'over');
+  assert.ok(game.events.includes('over'));
+  const distance = game.distance;
+  advance(game, 1);
+  assert.equal(game.distance, distance);
+  game.start();
+  assert.equal(game.status, 'playing');
+  assert.equal(game.damage, 0);
+  assert.equal(game.score, 0);
+  assert.equal(game.fireMultiplier, 1);
+  assert.equal(game.speedMultiplier, 1);
+  assert.equal(game.bullets.filter((bullet) => bullet.active).length, 0);
+});
+
+test('finishes at 60 seconds, shows a physical line and awards distance points', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = 1000;
+  game.pickupTimer = 1000;
+  advance(game, 58);
+  assert.equal(game.status, 'playing');
+  assert.ok(game.finishZ < -20);
+  advance(game, 2.1);
+  assert.equal(game.status, 'complete');
+  assert.ok(Math.abs(game.finishZ - CONFIG.playerZ) < 0.01);
+  assert.ok(game.score >= 2900);
+  assert.ok(game.events.includes('complete'));
+  const distance = game.distance;
+  advance(game, 2);
+  assert.equal(game.distance, distance);
+});

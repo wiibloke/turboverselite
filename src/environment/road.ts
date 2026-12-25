@@ -6,7 +6,7 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
 } from 'three';
-import { roadCenter, roadWidth } from '../config/game.ts';
+import { roadCenter, roadWidth, type Environment } from '../config/game.ts';
 
 interface Strip {
   mesh: Mesh;
@@ -21,11 +21,17 @@ export class Road {
   private readonly dashes: Strip[] = [];
   private readonly scenery: {
     mesh: Group;
+    natural: Group;
+    neon: Group;
     z: number;
     side: number;
     variant: number;
   }[] = [];
   private readonly ground: Mesh;
+  private readonly groundMaterial = new MeshStandardMaterial({
+    color: 0x305b48,
+    roughness: 1,
+  });
   private readonly asphalt = new MeshStandardMaterial({
     color: 0x303c53,
     roughness: 0.95,
@@ -46,11 +52,7 @@ export class Road {
   private readonly cone = new ConeGeometry(1, 1, 5);
 
   constructor() {
-    const groundMaterial = new MeshStandardMaterial({
-      color: 0x305b48,
-      roughness: 1,
-    });
-    this.ground = new Mesh(new PlaneGeometry(180, 180), groundMaterial);
+    this.ground = new Mesh(new PlaneGeometry(180, 180), this.groundMaterial);
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.set(0, -0.12, -25);
     this.ground.receiveShadow = true;
@@ -80,6 +82,9 @@ export class Road {
     for (let i = 0; i < 15; i++) {
       for (const side of [-1, 1]) {
         const mesh = new Group();
+        const natural = new Group();
+        const neon = new Group();
+        neon.visible = false;
         const variant = (i + (side === 1 ? 1 : 0)) % 3;
         const bark = new MeshStandardMaterial({ color: 0x715141 });
         const green = new MeshStandardMaterial({
@@ -93,30 +98,86 @@ export class Road {
           const trunk = new Mesh(this.box, bark);
           trunk.scale.set(0.45, 2, 0.45);
           trunk.position.y = 1;
-          mesh.add(trunk);
+          natural.add(trunk);
           for (let level = 0; level < 3; level++) {
             const leaves = new Mesh(this.cone, green);
             leaves.scale.set(1.8 - level * 0.35, 2.1, 1.8 - level * 0.35);
             leaves.position.y = 2.2 + level * 0.7;
             leaves.castShadow = true;
-            mesh.add(leaves);
+            natural.add(leaves);
           }
         } else if (variant === 1) {
           const stone = new Mesh(this.cone, rock);
           stone.scale.set(1.3, 1.3, 1.2);
           stone.position.y = 0.5;
           stone.rotation.z = 0.25;
-          mesh.add(stone);
+          natural.add(stone);
         } else {
           const shrub = new Mesh(this.cone, green);
           shrub.scale.set(1.3, 1.2, 1.3);
           shrub.position.y = 0.5;
-          mesh.add(shrub);
+          natural.add(shrub);
         }
+        const neonMaterial = new MeshStandardMaterial({
+          color: variant === 1 ? 0x995dff : 0x2571c9,
+          emissive: variant === 1 ? 0x5621aa : 0x0b547c,
+          roughness: 0.3,
+        });
+        const glow = new MeshStandardMaterial({
+          color: 0x7ef6ff,
+          emissive: 0x32a8ff,
+        });
+        if (variant === 0) {
+          const tower = new Mesh(this.box, neonMaterial);
+          tower.scale.set(1.4, 4.5, 1.4);
+          tower.position.y = 2.25;
+          neon.add(tower);
+          for (const y of [1, 2.4, 3.8]) {
+            const light = new Mesh(this.box, glow);
+            light.scale.set(1.6, 0.18, 1.6);
+            light.position.y = y;
+            neon.add(light);
+          }
+        } else if (variant === 1) {
+          const crystal = new Mesh(this.cone, neonMaterial);
+          crystal.scale.set(1.3, 3.5, 1.3);
+          crystal.position.y = 1.7;
+          neon.add(crystal);
+          const tip = new Mesh(this.cone, glow);
+          tip.scale.set(0.45, 0.7, 0.45);
+          tip.position.y = 3.7;
+          neon.add(tip);
+        } else {
+          const base = new Mesh(this.box, neonMaterial);
+          base.scale.set(2, 0.6, 2);
+          base.position.y = 0.3;
+          neon.add(base);
+          const pole = new Mesh(this.box, glow);
+          pole.scale.set(0.18, 3.3, 0.18);
+          pole.position.y = 1.9;
+          neon.add(pole);
+        }
+        mesh.add(natural, neon);
         mesh.position.z = -75 + i * 7;
         this.group.add(mesh);
-        this.scenery.push({ mesh, z: i * 7, side, variant });
+        this.scenery.push({ mesh, natural, neon, z: i * 7, side, variant });
       }
+    }
+  }
+
+  setEnvironment(environment: Environment): void {
+    const sciFi = environment === 'sci-fi';
+    this.groundMaterial.color.setHex(sciFi ? 0x10233e : 0x305b48);
+    this.asphalt.color.setHex(sciFi ? 0x142441 : 0x303c53);
+    this.asphalt.roughness = sciFi ? 0.3 : 0.95;
+    this.verge.color.setHex(sciFi ? 0x25345f : 0x8d6d48);
+    this.white.color.setHex(sciFi ? 0x52dfff : 0xffed9c);
+    this.lane.color.setHex(sciFi ? 0x9668ff : 0xf2e9c0);
+    this.white.emissive.setHex(sciFi ? 0x168db8 : 0);
+    this.lane.emissive.setHex(sciFi ? 0x5e30bd : 0);
+    for (const item of this.scenery) {
+      item.natural.visible = !sciFi;
+      item.neon.visible = sciFi;
     }
   }
 

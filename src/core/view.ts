@@ -2,18 +2,19 @@ import {
   AmbientLight,
   Color,
   DirectionalLight,
-  Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
-  SphereGeometry,
+  Texture,
   WebGLRenderer,
 } from 'three';
 import { CONFIG, roadCenter, type Environment } from '../config/game.ts';
 import { GameModel } from '../game/model.ts';
 import { Road } from '../environment/road.ts';
 import { createCar } from '../player/car.ts';
+import { VisualEffects } from '../effects/visuals.ts';
 
 export class GameView {
   readonly renderer = new WebGLRenderer({ antialias: true });
@@ -28,12 +29,7 @@ export class GameView {
   environment: Environment = 'real';
   private readonly ambient = new AmbientLight(0xffffff, 2);
   private readonly sun = new DirectionalLight(0xfff0c8, 3);
-  private readonly effects = new Group();
-  private readonly sparkGeometry = new SphereGeometry(0.17, 5, 4);
-  private readonly sparkMaterial = new MeshStandardMaterial({
-    color: 0xffd26b,
-    emissive: 0xff632d,
-  });
+  private readonly effects = new VisualEffects();
   private readonly observer: ResizeObserver | undefined;
 
   constructor(private readonly viewport: HTMLElement) {
@@ -43,7 +39,7 @@ export class GameView {
       this.sun,
       this.road.group,
       this.player.group,
-      this.effects,
+      this.effects.group,
     );
     this.sun.position.set(-15, 25, 8);
     this.sun.castShadow = true;
@@ -73,13 +69,27 @@ export class GameView {
     this.resize();
   }
 
-  update(model: GameModel): void {
+  switchEnvironment(): void {
+    this.environment = this.environment === 'real' ? 'sci-fi' : 'real';
+    const sciFi = this.environment === 'sci-fi';
+    this.road.setEnvironment(this.environment);
+    this.scene.background = new Color(sciFi ? 0x09172e : 0x173a51);
+    this.ambient.color.setHex(sciFi ? 0x8cafff : 0xffffff);
+    this.sun.color.setHex(sciFi ? 0x72e5ff : 0xfff0c8);
+    this.effects.switchWorld();
+  }
+
+  update(model: GameModel, dt: number): void {
     this.road.update(model.distance);
+    const center = roadCenter(model.distance - CONFIG.playerZ);
+    this.camera.position.x = center * 0.65;
+    this.camera.lookAt(roadCenter(model.distance + 18) * 0.65, 0, -12);
     this.player.group.position.set(
-      model.playerX + roadCenter(model.distance - CONFIG.playerZ),
+      model.playerX + center,
       0.05,
       CONFIG.playerZ,
     );
+    this.player.group.visible = model.status !== 'over';
     this.player.group.rotation.y = -model.steering * 0.16;
     this.player.group.rotation.z = -model.steering * 0.035;
     for (const [index, enemy] of model.enemies.entries()) {
@@ -94,21 +104,7 @@ export class GameView {
       visual.group.rotation.y =
         enemy.target < enemy.x ? 0.13 : enemy.target > enemy.x ? -0.13 : 0;
     }
-    this.effects.clear();
-    for (const burst of model.bursts) {
-      const amount = burst.kind === 'enemy' ? 9 : 5;
-      for (let i = 0; i < amount; i++) {
-        const spark = new Mesh(this.sparkGeometry, this.sparkMaterial);
-        const angle = i * 2.4;
-        spark.position.set(
-          burst.x + Math.cos(angle) * burst.age * 4,
-          0.6 + burst.age * 2,
-          burst.z + Math.sin(angle) * burst.age * 4,
-        );
-        spark.scale.setScalar(Math.max(0.01, 1.5 - burst.age));
-        this.effects.add(spark);
-      }
-    }
+    this.effects.update(model, dt);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -128,7 +124,15 @@ export class GameView {
       }
     });
     for (const geometry of geometries) geometry.dispose();
-    for (const material of materials) material.dispose();
+    for (const material of materials) {
+      if (
+        material instanceof MeshStandardMaterial ||
+        material instanceof MeshBasicMaterial
+      ) {
+        if (material.map instanceof Texture) material.map.dispose();
+      }
+      material.dispose();
+    }
     this.renderer.dispose();
   }
 

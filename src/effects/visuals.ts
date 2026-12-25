@@ -1,0 +1,329 @@
+import {
+  BoxGeometry,
+  CanvasTexture,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  OctahedronGeometry,
+  PlaneGeometry,
+  RingGeometry,
+  SphereGeometry,
+  TorusGeometry,
+} from 'three';
+import {
+  CONFIG,
+  roadCenter,
+  roadWidth,
+  type PickupKind,
+} from '../config/game.ts';
+import type { GameModel } from '../game/model.ts';
+
+const pickupColors: Record<PickupKind, number> = {
+  speed: 0xffd54a,
+  fire: 0xff638d,
+  shield: 0x59dfff,
+};
+const pickupLabels: Record<PickupKind, string> = {
+  speed: 'S',
+  fire: 'F',
+  shield: '+',
+};
+
+function icon(kind: PickupKind): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Cannot create pickup artwork.');
+  context.fillStyle = '#ffffff';
+  context.strokeStyle = '#101b32';
+  context.lineWidth = 8;
+  context.font = 'bold 88px sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.strokeText(pickupLabels[kind], 64, 68);
+  context.fillText(pickupLabels[kind], 64, 68);
+  return new CanvasTexture(canvas);
+}
+
+export class VisualEffects {
+  readonly group = new Group();
+  private readonly bullets: Mesh[] = [];
+  private readonly pickups: {
+    group: Group;
+    ring: Mesh;
+    gem: Mesh;
+    label: Mesh;
+  }[] = [];
+  private readonly sparks: Mesh[] = [];
+  private readonly bubbles: Mesh[] = [];
+  private readonly confetti: Mesh[] = [];
+  private readonly pickupMaterials: Record<PickupKind, MeshBasicMaterial> = {
+    speed: new MeshBasicMaterial({ color: pickupColors.speed }),
+    fire: new MeshBasicMaterial({ color: pickupColors.fire }),
+    shield: new MeshBasicMaterial({ color: pickupColors.shield }),
+  };
+  private readonly labels: Record<PickupKind, MeshBasicMaterial> = {
+    speed: new MeshBasicMaterial({
+      map: icon('speed'),
+      transparent: true,
+      depthWrite: false,
+    }),
+    fire: new MeshBasicMaterial({
+      map: icon('fire'),
+      transparent: true,
+      depthWrite: false,
+    }),
+    shield: new MeshBasicMaterial({
+      map: icon('shield'),
+      transparent: true,
+      depthWrite: false,
+    }),
+  };
+  private readonly sparkMaterials = new Map<number, MeshBasicMaterial>();
+  private readonly sparkGeometry = new OctahedronGeometry(0.22);
+  private readonly bulletGeometry = new SphereGeometry(0.2, 6, 4);
+  private readonly bulletMaterial = new MeshBasicMaterial({ color: 0x9affff });
+  private readonly ringGeometry = new TorusGeometry(0.9, 0.1, 6, 20);
+  private readonly gemGeometry = new OctahedronGeometry(0.65);
+  private readonly labelGeometry = new PlaneGeometry(1.2, 1.2);
+  private readonly bubbleGeometry = new RingGeometry(1, 1.07, 48);
+  private readonly confettiGeometry = new BoxGeometry(0.16, 0.08, 0.3);
+  private readonly shield = new Mesh(
+    new SphereGeometry(2.3, 20, 12),
+    new MeshBasicMaterial({
+      color: 0x52e8ff,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+    }),
+  );
+  private readonly muzzle = new Mesh(
+    new OctahedronGeometry(0.45),
+    new MeshBasicMaterial({ color: 0xfff27a }),
+  );
+  private readonly finish = new Group();
+  private readonly finishTiles: Mesh[] = [];
+  private readonly finishDark = new MeshBasicMaterial({ color: 0x10213a });
+  private readonly finishLight = new MeshBasicMaterial({ color: 0xf8f3dd });
+  private readonly finishPost = new MeshBasicMaterial({ color: 0x58e3f5 });
+  private readonly finishGeometry = new BoxGeometry(1, 1, 1);
+  private readonly ripple = new Mesh(
+    this.bubbleGeometry,
+    new MeshBasicMaterial({
+      color: 0x79eaff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    }),
+  );
+  private rippleAge = 2;
+  private confettiAge = 0;
+
+  constructor() {
+    for (let i = 0; i < 48; i++) {
+      const bullet = new Mesh(this.bulletGeometry, this.bulletMaterial);
+      bullet.scale.set(0.8, 0.8, 3);
+      bullet.visible = false;
+      this.group.add(bullet);
+      this.bullets.push(bullet);
+    }
+    for (let i = 0; i < 8; i++) {
+      const group = new Group();
+      const ring = new Mesh(this.ringGeometry, this.pickupMaterials.fire);
+      ring.rotation.x = -Math.PI / 2;
+      const gem = new Mesh(this.gemGeometry, this.pickupMaterials.fire);
+      gem.position.y = 0.7;
+      const label = new Mesh(this.labelGeometry, this.labels.fire);
+      label.rotation.x = -Math.PI / 2;
+      label.position.y = 1.4;
+      group.add(ring, gem, label);
+      group.visible = false;
+      this.group.add(group);
+      this.pickups.push({ group, ring, gem, label });
+      const bubble = new Mesh(
+        this.bubbleGeometry,
+        new MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        }),
+      );
+      bubble.rotation.x = -Math.PI / 2;
+      bubble.visible = false;
+      this.group.add(bubble);
+      this.bubbles.push(bubble);
+    }
+    for (let i = 0; i < 96; i++) {
+      const spark = new Mesh(this.sparkGeometry, this.sparkMaterial(0xffa437));
+      spark.visible = false;
+      this.group.add(spark);
+      this.sparks.push(spark);
+    }
+    for (let i = 0; i < 48; i++) {
+      const colors = [0xff638d, 0xffd54a, 0x59dfff, 0x74f4a8, 0x9b7bff];
+      const confetti = new Mesh(
+        this.confettiGeometry,
+        this.sparkMaterial(colors[i % colors.length] ?? 0xffffff),
+      );
+      confetti.visible = false;
+      this.group.add(confetti);
+      this.confetti.push(confetti);
+    }
+    this.shield.scale.y = 0.45;
+    this.shield.visible = false;
+    this.muzzle.visible = false;
+    this.ripple.rotation.x = -Math.PI / 2;
+    this.ripple.visible = false;
+    this.group.add(this.shield, this.muzzle, this.ripple);
+    for (let i = 0; i < 24; i++) {
+      const tile = new Mesh(
+        this.finishGeometry,
+        ((i % 12) + Math.floor(i / 12)) % 2 === 0
+          ? this.finishLight
+          : this.finishDark,
+      );
+      this.finish.add(tile);
+      this.finishTiles.push(tile);
+    }
+    for (const side of [-1, 1]) {
+      const post = new Mesh(this.finishGeometry, this.finishPost);
+      post.position.set(side * 7, 2, 0);
+      post.scale.set(0.25, 4, 0.25);
+      this.finish.add(post);
+    }
+    const beam = new Mesh(this.finishGeometry, this.finishPost);
+    beam.position.y = 4;
+    beam.scale.set(14, 0.23, 0.25);
+    this.finish.add(beam);
+    this.finish.visible = false;
+    this.group.add(this.finish);
+  }
+
+  switchWorld(): void {
+    this.rippleAge = 0;
+  }
+
+  update(model: GameModel, dt: number): void {
+    const center = roadCenter(model.distance - CONFIG.playerZ);
+    for (const [index, visual] of this.bullets.entries()) {
+      const bullet = model.bullets[index];
+      visual.visible = bullet?.active ?? false;
+      if (bullet?.active)
+        visual.position.set(
+          bullet.x + roadCenter(model.distance - bullet.z),
+          1,
+          bullet.z,
+        );
+    }
+    for (const [index, visual] of this.pickups.entries()) {
+      const pickup = model.pickups[index];
+      visual.group.visible = pickup?.active ?? false;
+      if (pickup?.active) {
+        visual.group.position.set(
+          pickup.x + roadCenter(model.distance - pickup.z),
+          0.2 + Math.sin(model.elapsed * 4 + index) * 0.13,
+          pickup.z,
+        );
+        visual.ring.material = this.pickupMaterials[pickup.kind];
+        visual.gem.material = this.pickupMaterials[pickup.kind];
+        visual.label.material = this.labels[pickup.kind];
+        visual.ring.rotation.z = model.elapsed;
+        visual.gem.rotation.y = model.elapsed * 2;
+      }
+    }
+    this.shield.visible = model.shield > 0 && model.status === 'playing';
+    this.shield.position.set(model.playerX + center, 1.1, CONFIG.playerZ);
+    this.shield.scale.set(1 + Math.sin(model.elapsed * 5) * 0.04, 0.45, 1.1);
+    this.muzzle.visible =
+      model.status === 'playing' && model.fireCooldown > 0.13;
+    this.muzzle.position.set(model.playerX + center, 0.8, CONFIG.playerZ - 2);
+    this.muzzle.scale.setScalar(model.fireMultiplier >= 4 ? 1.3 : 0.8);
+    let sparkIndex = 0;
+    let bubbleIndex = 0;
+    for (const burst of model.bursts) {
+      const worldX = burst.x + roadCenter(model.distance - burst.z);
+      if (burst.kind === 'pickup') {
+        const bubble = this.bubbles[bubbleIndex++];
+        if (bubble && bubble.material instanceof MeshBasicMaterial) {
+          bubble.visible = true;
+          bubble.position.set(worldX, 0.3, burst.z);
+          bubble.scale.setScalar(1 + burst.age * 4);
+          bubble.material.color.setHex(burst.color);
+          bubble.material.opacity = Math.max(0, 0.8 - burst.age * 0.65);
+        }
+      }
+      const amount =
+        burst.kind === 'enemy' ? 18 : burst.kind === 'collision' ? 9 : 5;
+      for (let i = 0; i < amount; i++) {
+        const spark = this.sparks[sparkIndex++];
+        if (!spark) break;
+        spark.visible = true;
+        spark.material = this.sparkMaterial(burst.color);
+        const angle = i * 2.4;
+        const spread = burst.age * (burst.kind === 'enemy' ? 6 : 3);
+        spark.position.set(
+          worldX + Math.cos(angle) * spread,
+          0.7 + Math.sin(i * 1.4) * burst.age * 3 + burst.age * 2,
+          burst.z + Math.sin(angle) * spread,
+        );
+        spark.scale.setScalar(Math.max(0.01, 1.6 - burst.age));
+      }
+    }
+    for (let i = sparkIndex; i < this.sparks.length; i++) {
+      const spark = this.sparks[i];
+      if (spark) spark.visible = false;
+    }
+    for (let i = bubbleIndex; i < this.bubbles.length; i++) {
+      const bubble = this.bubbles[i];
+      if (bubble) bubble.visible = false;
+    }
+    this.rippleAge += dt;
+    this.ripple.visible = this.rippleAge < 0.8;
+    this.ripple.position.set(center, 0.2, CONFIG.playerZ);
+    this.ripple.scale.setScalar(1 + this.rippleAge * 14);
+    if (this.ripple.material instanceof MeshBasicMaterial)
+      this.ripple.material.opacity = Math.max(0, 0.5 - this.rippleAge * 0.6);
+    this.finish.visible = model.elapsed >= CONFIG.duration - 4;
+    if (this.finish.visible) {
+      const z = model.finishZ;
+      const width = roadWidth(model.distance - z);
+      this.finish.position.set(roadCenter(model.distance - z), 0.12, z);
+      for (const [i, tile] of this.finishTiles.entries()) {
+        const col = i % 12;
+        const row = Math.floor(i / 12);
+        tile.position.set(((col - 5.5) * width) / 12, 0, row * 0.65);
+        tile.scale.set(width / 12, 0.08, 0.65);
+      }
+      this.finish.children.slice(24).forEach((object, index) => {
+        if (index < 2)
+          object.position.x = (index === 0 ? -1 : 1) * (width / 2 + 0.3);
+        else object.scale.x = width + 0.6;
+      });
+    }
+    if (model.status !== 'complete') this.confettiAge = 0;
+    else this.confettiAge += dt;
+    for (const [i, piece] of this.confetti.entries()) {
+      piece.visible = model.status === 'complete' && this.confettiAge < 2;
+      if (!piece.visible) continue;
+      const angle = i * 2.4;
+      piece.position.set(
+        center +
+          Math.cos(angle) * (3 + (i % 6)) +
+          Math.sin(this.confettiAge * 2 + i) * 2,
+        8 - this.confettiAge * 3 + Math.sin(i) * 3,
+        CONFIG.playerZ - 3 + Math.sin(angle) * 5,
+      );
+      piece.rotation.set(this.confettiAge * 4 + i, i, this.confettiAge * 3);
+    }
+  }
+
+  private sparkMaterial(color: number): MeshBasicMaterial {
+    let material = this.sparkMaterials.get(color);
+    if (!material) {
+      material = new MeshBasicMaterial({ color });
+      this.sparkMaterials.set(color, material);
+    }
+    return material;
+  }
+}

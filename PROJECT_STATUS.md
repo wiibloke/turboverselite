@@ -38,4 +38,7 @@
   gentle bends/width changes, steering, acceleration, braking, two keyboard
   layouts, and three distinct enemy vehicles with simple movement and collisions.
   Five tests pass and the game opens in the integrated browser.
-- Next: wire and validate weapons, pickups, scoring, shield and finish systems.
+- Milestone 2: pooled projectiles and pickups, firing cooldown and 1/2/4/8
+  weapon patterns, speed and shield pickups, collision damage, enemy and
+  distance scoring, physical finish line, game over, and restart. Ten tests pass.
+- Next: final browser verification and documentation polish.

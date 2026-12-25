@@ -1,6 +1,8 @@
 import { GameModel } from './game/model.ts';
 import { Keyboard } from './input/keyboard.ts';
 import { GameView } from './core/view.ts';
+import { ArcadeAudio } from './audio/arcade.ts';
+import { CONFIG } from './config/game.ts';
 import './style.css';
 
 const viewport = document.querySelector<HTMLDivElement>('#viewport');
@@ -11,6 +13,12 @@ const environment = document.querySelector<HTMLButtonElement>('#environment');
 const overlay = document.querySelector<HTMLElement>('#overlay');
 const title = document.querySelector<HTMLElement>('#overlay-title');
 const summary = document.querySelector<HTMLElement>('#overlay-summary');
+const damage = document.querySelector('#damage');
+const score = document.querySelector('#score');
+const speed = document.querySelector('#speed');
+const fire = document.querySelector('#fire');
+const shield = document.querySelector<HTMLElement>('#shield');
+const shieldTime = document.querySelector('#shield-time');
 
 if (
   !viewport ||
@@ -39,12 +47,14 @@ if (view) {
   const gameView = view;
   const model = new GameModel();
   const keyboard = new Keyboard();
+  const audio = new ArcadeAudio();
   let previous = performance.now();
   let frame = 0;
 
   play.addEventListener('click', () => {
     model.start();
     keyboard.clear();
+    audio.unlock();
     play.blur();
     overlay.hidden = true;
   });
@@ -57,7 +67,7 @@ if (view) {
     layout.blur();
   });
   environment.addEventListener('click', () => {
-    gameView.environment = gameView.environment === 'real' ? 'sci-fi' : 'real';
+    gameView.switchEnvironment();
     environment.textContent =
       gameView.environment === 'real' ? 'WORLD: REAL' : 'WORLD: SCI-FI';
     environment.setAttribute(
@@ -71,13 +81,13 @@ if (view) {
     const dt = Math.min((now - previous) / 1000, 0.05);
     previous = now;
     model.step(dt, keyboard.controls);
-    gameView.update(model);
-    const damage = document.querySelector('#damage');
-    const score = document.querySelector('#score');
-    const speed = document.querySelector('#speed');
-    const fire = document.querySelector('#fire');
-    const shield = document.querySelector<HTMLElement>('#shield');
-    const shieldTime = document.querySelector('#shield-time');
+    gameView.update(model, dt);
+    for (const event of model.events) audio.play(event);
+    model.events = [];
+    audio.update(
+      model.speed * model.speedMultiplier,
+      model.status === 'playing',
+    );
     if (damage) damage.textContent = `${model.damage}%`;
     if (score) score.textContent = String(model.score).padStart(6, '0');
     if (speed) speed.textContent = `×${model.speedMultiplier}`;
@@ -93,9 +103,9 @@ if (view) {
     }
     status!.textContent =
       model.status === 'ready'
-        ? 'PRESS PLAY • 60 SECONDS • ORIGINAL ARCADE RACING'
+        ? 'PRESS PLAY • 60 SECONDS • ARROWS / QAOP • SPACE TO FIRE'
         : model.status === 'playing'
-          ? 'ARROWS / QAOP TO DRIVE • SPACE TO FIRE'
+          ? `${keyboard.layout === 'arrows' ? '← → STEER • ↑ GAS • ↓ BRAKE' : 'A / O STEER • Q GAS • P BRAKE'} • SPACE FIRE • ${Math.ceil(CONFIG.duration - model.elapsed)}s`
           : 'PRESS RESTART TO RACE AGAIN';
     frame = requestAnimationFrame(tick);
   }
@@ -106,6 +116,7 @@ if (view) {
       cancelAnimationFrame(frame);
       keyboard.dispose();
       gameView.dispose();
+      audio.dispose();
     },
     { once: true },
   );

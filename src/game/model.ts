@@ -70,7 +70,7 @@ export class GameModel {
   playerX = 0;
   steering = 0;
   damage = 0;
-  score = 0;
+  bonusScore = 0;
   speedMultiplier = 1;
   fireMultiplier = 1;
   shield = 0;
@@ -109,6 +109,17 @@ export class GameModel {
     this.random = random;
   }
 
+  get score(): number {
+    return this.bonusScore + Math.floor(this.distance * CONFIG.distanceScore);
+  }
+
+  get finishZ(): number {
+    return this.elapsed >= CONFIG.duration - 4
+      ? CONFIG.playerZ -
+          (CONFIG.duration - this.elapsed) * this.speed * this.speedMultiplier
+      : -130;
+  }
+
   start(): void {
     this.status = 'playing';
     this.elapsed = 0;
@@ -117,7 +128,7 @@ export class GameModel {
     this.playerX = 0;
     this.steering = 0;
     this.damage = 0;
-    this.score = 0;
+    this.bonusScore = 0;
     this.speedMultiplier = 1;
     this.fireMultiplier = 1;
     this.shield = 0;
@@ -135,8 +146,12 @@ export class GameModel {
   }
 
   step(dt: number, controls: Controls): void {
-    if (this.status !== 'playing') return;
     dt = Math.min(dt, 0.05);
+    if (this.status !== 'playing') {
+      for (const burst of this.bursts) burst.age += dt;
+      this.bursts = this.bursts.filter((burst) => burst.age < 1.6);
+      return;
+    }
     this.elapsed = Math.min(CONFIG.duration, this.elapsed + dt);
     const targetSpeed = controls.brake
       ? CONFIG.brakingSpeed
@@ -196,6 +211,7 @@ export class GameModel {
         this.collide(enemy);
       }
     }
+    if (this.status !== 'playing') return;
     for (const bullet of this.bullets) {
       if (!bullet.active) continue;
       bullet.z -= CONFIG.projectileSpeed * dt;
@@ -210,7 +226,7 @@ export class GameModel {
         ) {
           bullet.active = false;
           enemy.active = false;
-          this.score += CONFIG.enemyScore;
+          this.bonusScore += CONFIG.enemyScore;
           this.burst(enemy.x, enemy.z, 'enemy', 0xffa437);
           this.events.push('enemy');
         }
@@ -247,7 +263,9 @@ export class GameModel {
     enemy.x = lane + offset;
     enemy.target = lane + offset;
     enemy.z = -67 - this.random() * 8;
-    enemy.speed = CONFIG.enemyMinSpeed + this.random() * 10;
+    enemy.speed =
+      CONFIG.enemyMinSpeed +
+      this.random() * (CONFIG.enemyMaxSpeed - CONFIG.enemyMinSpeed);
     enemy.variant = this.spawnIndex % 3;
     enemy.timer = 1 + this.random() * 2;
     this.spawnIndex++;
@@ -269,6 +287,7 @@ export class GameModel {
     enemy.target = enemy.x < this.playerX ? -4.8 : 4.8;
     enemy.timer = 1.5;
     enemy.z -= 2;
+    this.collisionCooldown = CONFIG.collisionCooldown;
     if (this.shield > 0) return;
     const amount = Math.floor(
       CONFIG.collisionDamage[0] +
@@ -276,11 +295,11 @@ export class GameModel {
           (CONFIG.collisionDamage[1] - CONFIG.collisionDamage[0] + 1),
     );
     this.damage = Math.min(100, this.damage + amount);
-    this.collisionCooldown = CONFIG.collisionCooldown;
     this.burst(this.playerX, CONFIG.playerZ, 'collision', 0xff627d);
     this.events.push('collision');
     if (this.damage >= 100) {
       this.status = 'over';
+      this.burst(this.playerX, CONFIG.playerZ, 'enemy', 0xff793e);
       this.events.push('over');
     }
   }
@@ -291,7 +310,7 @@ export class GameModel {
     if (kind === 'fire')
       this.fireMultiplier = Math.min(8, this.fireMultiplier * 2);
     if (kind === 'shield') this.shield = CONFIG.shieldDuration;
-    this.score += CONFIG.pickupScore;
+    this.bonusScore += CONFIG.pickupScore;
     const color =
       kind === 'speed' ? 0xffd54a : kind === 'fire' ? 0xff638d : 0x59dfff;
     this.burst(this.playerX, CONFIG.playerZ, 'pickup', color);

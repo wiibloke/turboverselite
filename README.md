@@ -150,10 +150,10 @@ formatting, TypeScript, ESLint and tests for pull requests and `main`, builds
 from the **Actions** tab. After deployment it verifies the live HTML and its
 built assets.
 
-GitHub Pages must be enabled for the repository with **GitHub Actions** as
-the source. The current plan does not support Pages on this private repository;
-use a public repository or a plan that supports private-repository Pages. The game
-site itself is public when hosted on GitHub Pages.
+GitHub Pages is enabled for the public repository with **GitHub Actions** as
+the source. The game is published at
+<https://wiibloke.github.io/turboverselite/>. GitHub Pages is public; private
+repositories require a plan that supports Pages.
 
 To rerun the live check manually:
 

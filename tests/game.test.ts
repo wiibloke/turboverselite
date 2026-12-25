@@ -16,6 +16,7 @@ import {
   playerBoundary,
   roadWidth,
   roadHeading,
+  roadCenter,
 } from '../src/config/game.ts';
 import { GameModel, emptyControls } from '../src/game/model.ts';
 import { Road, roadSegment } from '../src/environment/road.ts';
@@ -27,6 +28,7 @@ import { fireProgress, speedProgress } from '../src/ui/meters.ts';
 import { mergeControls, readHandedness } from '../src/input/touch.ts';
 import { renderQuality } from '../src/core/quality.ts';
 import { trackNote, trackPath } from '../src/ui/tracks.ts';
+import { trackCenter } from '../src/config/tracks.ts';
 import {
   Leaderboard,
   qualifies,
@@ -172,7 +174,10 @@ test('shield blocks collision damage for exactly ten seconds', () => {
   enemy.speed = CONFIG.baseSpeed;
   game.step(1 / 60, emptyControls());
   assert.equal(game.damage, 0);
-  advance(game, 10);
+  for (let i = 0; i < 600; i++) {
+    game.playerX = 0;
+    game.step(1 / 60, emptyControls());
+  }
   assert.equal(game.shield, 0);
   enemy.active = true;
   enemy.x = 0;
@@ -840,6 +845,35 @@ test('level completion banks score and next level resets the run without resetti
   assert.equal(game.score, total);
 });
 
+test('damage, speed and fire carry across campaign levels', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  for (let i = 0; i < 2; i++) {
+    const pickup = game.pickups[0]!;
+    pickup.active = true;
+    pickup.kind = 'fire';
+    pickup.x = 0;
+    pickup.z = CONFIG.playerZ;
+    game.step(1 / 60, emptyControls());
+  }
+  game.damage = 35;
+  game.speedMultiplier = 3;
+  game.fireBoosts = [4, 7];
+  game.shield = 3;
+  game.status = 'complete';
+  game.nextLevel();
+  assert.equal(game.level, 2);
+  assert.equal(game.damage, 35);
+  assert.equal(game.speedMultiplier, 3);
+  assert.equal(game.fireMultiplier, 4);
+  assert.deepEqual(game.fireBoosts, [4, 7]);
+  assert.equal(game.fireCollected, 2);
+  assert.equal(game.fireEncountered, 2);
+  assert.equal(game.shield, 3);
+});
+
 test('gravel and snow activate by level and snow can spin the car', () => {
   const game = new GameModel(() => 0.5);
   game.start();
@@ -1154,6 +1188,10 @@ test('tracks split progressively and wrap over and under with circular previews'
   assert.ok(splitProfile(middle, 10, -1).height < 0);
   assert.notEqual(trackPath(1), trackPath(10));
   assert.ok(trackNote(10).includes('2-lane wrap'));
+  assert.equal(
+    roadCenter(RACE_DISTANCE / 4, 1, 3),
+    trackCenter(RACE_DISTANCE / 4, 3, RACE_DISTANCE),
+  );
 });
 
 test('rear opponents keep their speed when the player accelerates or brakes', () => {

@@ -30,7 +30,9 @@ level. The canvas fills the screen on desktop
 and portrait mobile-sized screens. Mobile has a joystick and fire button;
 the steering-wheel Controls icon opens handedness and keyboard settings.
 The trophy icon at the top right opens the leaderboard.
-Shift-click **RACE** to open a level selector and try any of the ten levels.
+Click **RACE** to open a level selector and try any of the ten levels.
+Damage, speed and fire boosts
+carry between completed campaign levels.
 Press **Escape** during a race to pause and choose Resume or Exit Race.
 The selector shows circular track previews with short track/weather notes.
 Tracks split from level 3, narrow progressively, and wrap over/under from

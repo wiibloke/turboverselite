@@ -431,9 +431,29 @@ export class GameModel {
 
   nextLevel(): void {
     if (this.status !== 'complete' || this.level >= LEVELS.length) return;
+    const carried = {
+      damage: this.damage,
+      speedMultiplier: this.speedMultiplier,
+      fireMultiplier: this.fireMultiplier,
+      fireCollected: this.fireCollected,
+      fireEncountered: this.fireEncountered,
+      firePowerLocked: this.firePowerLocked,
+      fireBoosts: [...this.fireBoosts],
+      fireTracked: this.fireTracked,
+      shield: this.shield,
+    };
     this.bankedScore = this.score;
     this.level++;
     this.resetRun();
+    this.damage = carried.damage;
+    this.speedMultiplier = carried.speedMultiplier;
+    this.fireMultiplier = carried.fireMultiplier;
+    this.fireCollected = carried.fireCollected;
+    this.fireEncountered = carried.fireEncountered;
+    this.firePowerLocked = carried.firePowerLocked;
+    this.fireBoosts = carried.fireBoosts;
+    this.fireTracked = carried.fireTracked;
+    this.shield = carried.shield;
   }
 
   retryLevel(): void {
@@ -518,6 +538,7 @@ export class GameModel {
     }
     this.realElapsed += dt;
     this.spinTimer = Math.max(0, this.spinTimer - dt);
+    this.shield = Math.max(0, this.shield - dt);
     this.updateFirePower(dt);
     if (this.respawnTimer > 0) {
       this.afterburner = false;
@@ -664,7 +685,6 @@ export class GameModel {
     this.shotCooldown = Math.max(0, this.shotCooldown - dt);
     this.rearWarning = Math.max(0, this.rearWarning - dt);
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
-    this.shield = Math.max(0, this.shield - dt);
     this.bonusTimer = Math.max(0, this.bonusTimer - dt);
     this.enemyTimer -= dt;
     if (this.enemyTimer <= 0) {

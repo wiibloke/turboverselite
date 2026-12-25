@@ -57,6 +57,8 @@
   horizon about 15% down and longer road draw distance; a fixed sun follows it.
   The sun is larger against a bright blue sky with moving procedural clouds;
   terrain, trees, road and lighting use darker, more natural colors.
+- The chase camera follows the car and selected branch; it shifts sideways only
+  when the car is beneath an overlapping track.
 - The supplied TURBO VERSE LITE logo artwork is used at the top; player and
   enemy cars share a more sculpted supercar body, lights, skirts and diffuser.
   The logo copy is lightly posterized and optimized for faster mobile loading.
@@ -70,7 +72,8 @@
 - Tracks split from level 3 into two four-lane routes, narrow progressively to
   two-lane tracks by level 10, and wrap over/under from level 5. The level selector
   shows original circuit layouts with straights, hairpins and chicanes, plus
-  weather and surface backgrounds.
+  weather and surface backgrounds. The same layouts drive gameplay curvature,
+  scaled across each level's full race distance.
 - Splits have advance warnings, slower separation, motorway pillars and barriers;
   barriers keep the car on track and add damage on contact.
 - Opponents keep their own speed; player acceleration/braking changes passing.
@@ -127,7 +130,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 57 tests pass.
+  validation and recoverable landing surfaces. All 58 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

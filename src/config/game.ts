@@ -1,3 +1,5 @@
+import { trackCenter } from './tracks.ts';
+
 export const CONFIG = {
   duration: 180,
   roadWidth: 16,
@@ -557,14 +559,7 @@ export type GameEvent =
   | 'complete';
 
 export function roadCenter(distance: number, bend = 1, level = 1): number {
-  return (
-    Math.sin(distance * CONFIG.roadBendFrequency) * CONFIG.roadBend * bend +
-    Math.sin(distance * CONFIG.roadSecondaryFrequency) *
-      CONFIG.roadSecondaryBend *
-      bend +
-    Math.sin(distance * 0.035 + level * 0.4) * (level - 1) * 0.45 +
-    Math.sin(distance * 0.07) * (level - 1) * 0.2
-  );
+  return trackCenter(distance, level, RACE_DISTANCE) * (0.8 + bend * 0.2);
 }
 
 export function roadHeading(distance: number, bend = 1, level = 1): number {

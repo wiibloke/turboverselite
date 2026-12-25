@@ -215,13 +215,16 @@ export class GameView {
       model.level,
     );
     const track = model.track;
-    this.camera.position.x = center * 0.65 + model.playerX * 0.15;
-    this.camera.lookAt(
-      roadCenter(model.distance + 18, model.levelConfig.bend, model.level) *
-        0.65,
-      1,
-      -8,
-    );
+    const carX = center + track.offset + model.playerX;
+    const obscured = track.active && track.blend > 0.5 && track.height < 1;
+    this.camera.position.x = carX + (obscured ? model.splitBranch * 4 : 0);
+    const ahead =
+      roadCenter(
+        model.distance - CONFIG.playerZ + 12,
+        model.levelConfig.bend,
+        model.level,
+      ) - center;
+    this.camera.lookAt(carX + ahead * 0.25, 1, -8);
     const sunX =
       this.camera.position.x +
       30 * this.camera.aspect -

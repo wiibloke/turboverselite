@@ -399,7 +399,7 @@ if (view) {
     pauseResume.focus();
   });
   play.addEventListener('click', (event) => {
-    if (event.shiftKey) {
+    if (model.status === 'ready' || event.shiftKey) {
       levelPanel.hidden = false;
       return;
     }

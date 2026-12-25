@@ -1,7 +1,7 @@
-# TURBOVERSE Lite
+# TURBO VERSE LITE
 
 An original top-down 3D arcade combat racer. This is a first playable
-prototype: a three-minute race, with no campaign, VR, mobile-specific
+prototype: ten 90-second levels, with no VR, mobile-specific
 controls, external services, or paid assets.
 
 ## Play locally
@@ -25,14 +25,15 @@ while playing and press Ctrl+C to stop the server.
 Use **CONTROLS** in the HUD to switch layouts. The **WORLD** indicator shows the current
 environment; marked junctions switch between real and sci-fi according to
 whether you drive straight or take the signed branch. The game ends at three
-minutes or at 100% damage; press **RESTART** to play again. The canvas fills the screen on desktop
+minutes or at 100% damage; press **RETRY LEVEL** to retry, or **NEXT LEVEL** after completing a
+level. The canvas fills the screen on desktop
 and portrait mobile-sized screens; controls remain keyboard-based.
 
 - Destroy enemy cars: 10 points. Collect a pickup: 50 points. Distance also
   earns points; sustained acceleration increases the scoring rate and braking
   reduces it.
-- **F** (pink) doubles firepower to 2×, 4× and 8×. **S** (yellow) doubles
-  speed to 2× and 4×. **+** (cyan) grants a 10-second collision shield.
+- **F** (pink) doubles firepower to 2×, 4× and 8×. **S** (yellow) increases
+  speed by 0.5× each pickup, up to 4×. **+** (cyan) grants a 10-second collision shield.
   **B** (gold) appears on the outer lane at wide points and awards 150 points.
   Fire boosts last 10 seconds each and drop one tier as they expire. Collect at
   least 80% of encountered fire pickups to lock ×8 while you maintain that rate.
@@ -48,6 +49,15 @@ and portrait mobile-sized screens; controls remain keyboard-based.
   to react. A failed jump shows the car falling into the gap before Game Over.
 - Wide road sections reward risky outer-lane driving; steer back toward the
   center before the road narrows.
+- The default road has four lanes. Enemies can fire from ahead or behind;
+  their orange rounds can be dodged or blocked by a shield.
+- Levels progress from plain road (1), small ×1 jumps (2), ×2 jumps (3),
+  ×4 jumps and gravel (4), longer jumps and sharper bends (5), snow and
+  possible 360-degree spins (6), then increasingly difficult combinations
+  through level 10. Scores carry across levels.
+- Cars use rounded procedural bodies, glass cabins and detailed wheels. The
+  road and scenery use original procedural textures, softer lighting and
+  immediate contact shadows; rendering is doubled for sharper visuals.
 - The game uses original procedural geometry and synthesized Web Audio
   effects; no external artwork, soundtrack, AI, cloud, or paid API is used.
 

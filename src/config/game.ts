@@ -1,7 +1,7 @@
 export const CONFIG = {
-  duration: 180,
-  roadWidth: 12,
-  roadVariation: 1.3,
+  duration: 90,
+  roadWidth: 16,
+  roadVariation: 1.5,
   roadBend: 4.6,
   roadBendFrequency: 0.014,
   roadSecondaryBend: 0.9,
@@ -13,6 +13,8 @@ export const CONFIG = {
   playerLength: 3.5,
   baseSpeed: 25,
   maxSpeed: 43,
+  speedStep: 0.5,
+  maxSpeedMultiplier: 4,
   brakingSpeed: 13,
   acceleration: 21,
   deceleration: 26,
@@ -23,6 +25,10 @@ export const CONFIG = {
   enemyMinSpeed: 18,
   enemyMaxSpeed: 30,
   enemyLateralSpeed: 3.8,
+  enemyFireCooldown: 2.4,
+  enemyProjectileSpeed: 34,
+  enemyShotDamage: 6,
+  enemyRearSpeed: 10,
   enemyWidth: 1.7,
   enemyLength: 3.4,
   collisionDamage: [1, 10],
@@ -31,7 +37,7 @@ export const CONFIG = {
   fireBoostDuration: 10,
   fireLockRate: 0.8,
   projectileSpeed: 72,
-  pickupDistance: 150,
+  pickupDistance: 90,
   offRoadMargin: 0.8,
   crashMargin: 1,
   offRoadSteering: 0.42,
@@ -39,8 +45,8 @@ export const CONFIG = {
   respawnDuration: 0.8,
   jumpLength: 36,
   jumpTakeoffSpeed: 34,
-  jumpWarningDistance: 320,
-  jumpSlowDistance: 180,
+  jumpWarningSeconds: 4,
+  jumpSlowSeconds: 2,
   jumpSlowFactor: 0.35,
   jumpAirFactor: 0.75,
   jumpFallDuration: 1.2,
@@ -59,6 +65,162 @@ export const JUMPS = [
   { id: 2, at: 2550, required: 4, length: 48 },
   { id: 3, at: 3600, required: 4, length: 56 },
 ] as const;
+
+export interface Jump {
+  id: number;
+  at: number;
+  required: number;
+  length: number;
+  time?: number;
+}
+
+export interface RoadPatch {
+  id: number;
+  kind: 'gravel' | 'snow';
+  at: number;
+  time: number;
+  duration: number;
+  length: number;
+}
+
+export interface LevelDefinition {
+  id: number;
+  name: string;
+  bend: number;
+  enemyFactor: number;
+  jumps: { time: number; required: number; length: number }[];
+  gravel: number[];
+  snow: number[];
+}
+
+export const LEVELS: LevelDefinition[] = [
+  {
+    id: 1,
+    name: 'OPEN ROAD',
+    bend: 0.7,
+    enemyFactor: 1,
+    jumps: [],
+    gravel: [],
+    snow: [],
+  },
+  {
+    id: 2,
+    name: 'FIRST FLIGHT',
+    bend: 0.9,
+    enemyFactor: 1,
+    jumps: [
+      { time: 35, required: 1, length: 18 },
+      { time: 68, required: 1, length: 22 },
+    ],
+    gravel: [],
+    snow: [],
+  },
+  {
+    id: 3,
+    name: 'LIFT OFF',
+    bend: 1,
+    enemyFactor: 1.05,
+    jumps: [
+      { time: 28, required: 2, length: 28 },
+      { time: 55, required: 2, length: 32 },
+      { time: 78, required: 2, length: 32 },
+    ],
+    gravel: [],
+    snow: [],
+  },
+  {
+    id: 4,
+    name: 'GRAVEL RUN',
+    bend: 1.1,
+    enemyFactor: 1.1,
+    jumps: [
+      { time: 30, required: 4, length: 38 },
+      { time: 65, required: 4, length: 42 },
+    ],
+    gravel: [18, 46, 76],
+    snow: [],
+  },
+  {
+    id: 5,
+    name: 'LONG HAUL',
+    bend: 1.4,
+    enemyFactor: 1.15,
+    jumps: [
+      { time: 25, required: 4, length: 56 },
+      { time: 55, required: 4, length: 60 },
+      { time: 78, required: 4, length: 60 },
+    ],
+    gravel: [18, 45, 70],
+    snow: [],
+  },
+  {
+    id: 6,
+    name: 'WHITEOUT',
+    bend: 1.4,
+    enemyFactor: 1.2,
+    jumps: [
+      { time: 25, required: 4, length: 56 },
+      { time: 55, required: 4, length: 60 },
+      { time: 78, required: 4, length: 60 },
+    ],
+    gravel: [18, 45, 70],
+    snow: [25, 52, 78],
+  },
+  {
+    id: 7,
+    name: 'CROSSWIND',
+    bend: 1.55,
+    enemyFactor: 1.25,
+    jumps: [
+      { time: 22, required: 4, length: 60 },
+      { time: 48, required: 4, length: 64 },
+      { time: 74, required: 4, length: 64 },
+    ],
+    gravel: [15, 40, 68],
+    snow: [28, 58, 82],
+  },
+  {
+    id: 8,
+    name: 'NIGHT RUN',
+    bend: 1.65,
+    enemyFactor: 1.3,
+    jumps: [
+      { time: 20, required: 4, length: 64 },
+      { time: 45, required: 4, length: 68 },
+      { time: 70, required: 4, length: 68 },
+    ],
+    gravel: [15, 38, 62],
+    snow: [26, 52, 78],
+  },
+  {
+    id: 9,
+    name: 'FINAL APPROACH',
+    bend: 1.75,
+    enemyFactor: 1.35,
+    jumps: [
+      { time: 18, required: 4, length: 68 },
+      { time: 40, required: 4, length: 72 },
+      { time: 62, required: 4, length: 72 },
+      { time: 80, required: 4, length: 72 },
+    ],
+    gravel: [12, 34, 56, 76],
+    snow: [24, 48, 70],
+  },
+  {
+    id: 10,
+    name: 'TURBO FINISH',
+    bend: 1.85,
+    enemyFactor: 1.4,
+    jumps: [
+      { time: 16, required: 4, length: 72 },
+      { time: 36, required: 4, length: 76 },
+      { time: 56, required: 4, length: 76 },
+      { time: 76, required: 4, length: 80 },
+    ],
+    gravel: [12, 32, 52, 72],
+    snow: [22, 44, 66, 84],
+  },
+];
 
 export const JUNCTIONS = [
   { at: 650, side: -1, branch: 'sci-fi', main: 'real' },
@@ -83,6 +245,7 @@ export type GameStatus = 'ready' | 'playing' | 'over' | 'complete';
 export type PickupKind = 'speed' | 'fire' | 'shield' | 'bonus';
 export type GameEvent =
   | 'shoot'
+  | 'enemy-shoot'
   | 'enemy'
   | 'pickup'
   | 'collision'
@@ -91,11 +254,12 @@ export type GameEvent =
   | 'over'
   | 'complete';
 
-export function roadCenter(distance: number): number {
+export function roadCenter(distance: number, bend = 1): number {
   return (
-    Math.sin(distance * CONFIG.roadBendFrequency) * CONFIG.roadBend +
+    Math.sin(distance * CONFIG.roadBendFrequency) * CONFIG.roadBend * bend +
     Math.sin(distance * CONFIG.roadSecondaryFrequency) *
-      CONFIG.roadSecondaryBend
+      CONFIG.roadSecondaryBend *
+      bend
   );
 }
 
@@ -106,7 +270,7 @@ export function roadWidth(distance: number): number {
   for (const zone of WIDE_ZONES) {
     const wide = Math.exp(-Math.pow((distance - zone.at) / 42, 2));
     const narrow = Math.exp(-Math.pow((distance - zone.at - 100) / 28, 2));
-    width += (17 - width) * wide + (8.5 - width) * narrow;
+    width += (21 - width) * wide + (12 - width) * narrow;
   }
   return width;
 }
@@ -121,8 +285,11 @@ export function junctionAt(
   return JUNCTIONS.find((junction) => Math.abs(distance - junction.at) <= 18);
 }
 
-export function jumpAt(distance: number): (typeof JUMPS)[number] | undefined {
-  return JUMPS.find(
+export function jumpAt(
+  distance: number,
+  jumps: readonly Jump[] = JUMPS,
+): Jump | undefined {
+  return jumps.find(
     (jump) => distance >= jump.at && distance <= jump.at + jump.length,
   );
 }

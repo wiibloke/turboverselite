@@ -4,11 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101b32" />
-    <title>TURBOVERSE Lite</title>
+    <title>TURBO VERSE LITE</title>
   </head>
   <body>
     <main id="app">
-      <section id="game" aria-label="TURBOVERSE arcade game">
+      <section id="game" aria-label="TURBO VERSE LITE arcade game">
+        <h1 id="game-logo" aria-label="TURBO VERSE LITE">
+          <span class="real">TURBO</span><span class="sci-fi">VERSE</span
+          ><small>LITE</small>
+        </h1>
         <div id="hud" aria-label="Game information">
           <div class="hud-stats">
             <span>DAMAGE <b id="damage">0%</b></span
@@ -24,26 +28,30 @@
             <span id="environment" role="status" aria-live="polite"
               >WORLD: REAL</span
             >
-            <span id="timer">3:00</span>
+            <span id="timer">1:30</span>
+            <span id="level">LEVEL 1/10</span>
           </div>
         </div>
-        <div id="power-indicator" aria-label="Firepower boost">
-          <div>
-            <strong>FIREPOWER</strong><b id="power-value">×1</b
-            ><span id="power-speed">SPD ×1</span>
-          </div>
-          <div id="power-track"><span id="power-fill"></span></div>
-          <div id="power-detail">
-            <span id="power-rate">0/0 • 80% TO LOCK</span
-            ><span id="power-time">READY</span>
-          </div>
+        <div id="power-indicator" aria-label="Firepower boost" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M13 2 4 14h7l-1 8 10-12h-7l1-8Z" />
+          </svg>
+          <div><b id="power-value">×1</b><span id="power-time">10s</span></div>
         </div>
         <div id="viewport" role="img" aria-label="Top-down racing road"></div>
-        <p id="hazard" role="status" hidden></p>
+        <div id="hazard" role="status" hidden>
+          <svg viewBox="0 0 26 26" aria-hidden="true">
+            <path id="hazard-icon" d="" />
+          </svg>
+          <div>
+            <strong id="hazard-title"></strong><span id="hazard-detail"></span>
+          </div>
+        </div>
         <section id="overlay" aria-label="Game menu">
           <div>
             <h2 id="overlay-title">READY TO RACE?</h2>
-            <p id="overlay-summary">3 minutes. One road. Make it count.</p>
+            <p id="progress">LEVEL 1/10 • OPEN ROAD</p>
+            <p id="overlay-summary">90 seconds. Ten levels. Make it count.</p>
             <button id="play" type="button">PLAY</button>
           </div>
         </section>

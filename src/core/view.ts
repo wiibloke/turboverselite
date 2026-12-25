@@ -1,7 +1,9 @@
 import {
-  AmbientLight,
+  ACESFilmicToneMapping,
   Color,
   DirectionalLight,
+  Fog,
+  HemisphereLight,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -27,36 +29,48 @@ export class GameView {
     return createCar((index % 3) + 1, colors[index % 3] ?? 0x577dff);
   });
   environment: Environment = 'real';
-  private readonly ambient = new AmbientLight(0xffffff, 2);
-  private readonly sun = new DirectionalLight(0xfff0c8, 3);
+  private readonly ambient = new HemisphereLight(0xb9e7ff, 0x42513f, 2.1);
+  private readonly sun = new DirectionalLight(0xffedcf, 3.3);
+  private readonly fill = new DirectionalLight(0x8ccfff, 1.25);
   private readonly effects = new VisualEffects();
   private readonly observer: ResizeObserver | undefined;
   private playerFalling = false;
 
   constructor(private readonly viewport: HTMLElement) {
     this.scene.background = new Color(0x173a51);
+    this.scene.fog = new Fog(0x173a51, 65, 130);
     this.scene.add(
       this.ambient,
       this.sun,
+      this.fill,
       this.road.group,
       this.player.group,
       this.effects.group,
     );
     this.sun.position.set(-15, 25, 8);
+    this.fill.position.set(15, 12, -12);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
-    this.sun.shadow.camera.left = -25;
-    this.sun.shadow.camera.right = 25;
-    this.sun.shadow.camera.top = 35;
-    this.sun.shadow.camera.bottom = -35;
-    this.sun.shadow.camera.far = 75;
-    this.sun.shadow.normalBias = 0.08;
+    this.sun.target.position.set(0, 0, -25);
+    this.scene.add(this.sun.target);
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.camera.left = -45;
+    this.sun.shadow.camera.right = 45;
+    this.sun.shadow.camera.top = 65;
+    this.sun.shadow.camera.bottom = -45;
+    this.sun.shadow.camera.far = 130;
+    this.sun.shadow.camera.updateProjectionMatrix();
+    this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.bias = -0.0002;
     for (const enemy of this.enemies) {
       enemy.group.visible = false;
       this.scene.add(enemy.group);
     }
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(
+      Math.min(4, (window.devicePixelRatio || 1) * 2),
+    );
     this.renderer.shadowMap.enabled = true;
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.domElement.setAttribute('aria-hidden', 'true');
     viewport.append(this.renderer.domElement);
     this.camera.position.set(0, 34, 32);
@@ -76,16 +90,31 @@ export class GameView {
     const sciFi = this.environment === 'sci-fi';
     this.road.setEnvironment(this.environment);
     this.scene.background = new Color(sciFi ? 0x09172e : 0x173a51);
-    this.ambient.color.setHex(sciFi ? 0x8cafff : 0xffffff);
+    this.scene.fog = new Fog(sciFi ? 0x09172e : 0x173a51, 65, 130);
+    this.ambient.color.setHex(sciFi ? 0x8cafff : 0xb9e7ff);
+    this.ambient.groundColor.setHex(sciFi ? 0x192644 : 0x42513f);
     this.sun.color.setHex(sciFi ? 0x72e5ff : 0xfff0c8);
+    this.fill.color.setHex(sciFi ? 0x9e78ff : 0x8ccfff);
     this.effects.switchWorld();
   }
 
   update(model: GameModel, dt: number): void {
-    this.road.update(model.distance);
-    const center = roadCenter(model.distance - CONFIG.playerZ);
+    this.road.update(
+      model.distance,
+      model.levelJumps,
+      model.levelConfig.bend,
+      model.levelPatches,
+    );
+    const center = roadCenter(
+      model.distance - CONFIG.playerZ,
+      model.levelConfig.bend,
+    );
     this.camera.position.x = center * 0.65;
-    this.camera.lookAt(roadCenter(model.distance + 18) * 0.65, 0, -12);
+    this.camera.lookAt(
+      roadCenter(model.distance + 18, model.levelConfig.bend) * 0.65,
+      0,
+      -12,
+    );
     const falling = model.crashReason === 'jump' && model.fallTimer > 0;
     if (falling !== this.playerFalling) {
       this.playerFalling = falling;
@@ -115,7 +144,7 @@ export class GameView {
       (model.respawnTimer <= 0 ||
         model.respawnTimer < CONFIG.respawnDuration / 2);
     this.player.group.scale.setScalar(falling ? 1 - progress * 0.55 : 1);
-    this.player.group.rotation.y = -model.steering * 0.16;
+    this.player.group.rotation.y = -model.steering * 0.16 + model.spinAngle;
     this.player.group.rotation.z =
       -model.steering * 0.035 +
       (model.offRoad ? -Math.sign(model.playerX) * 0.15 : 0) +
@@ -126,7 +155,7 @@ export class GameView {
       if (!visual) continue;
       visual.group.visible = enemy.active;
       visual.group.position.set(
-        enemy.x + roadCenter(model.distance - enemy.z),
+        enemy.x + roadCenter(model.distance - enemy.z, model.levelConfig.bend),
         0.05,
         enemy.z,
       );
@@ -168,6 +197,9 @@ export class GameView {
   private resize = (): void => {
     const { width, height } = this.viewport.getBoundingClientRect();
     if (!width || !height) return;
+    this.renderer.setPixelRatio(
+      Math.min(4, (window.devicePixelRatio || 1) * 2),
+    );
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.fov = Math.max(

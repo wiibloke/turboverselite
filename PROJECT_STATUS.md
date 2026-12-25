@@ -1,4 +1,4 @@
-# TURBOVERSE Lite project status
+# TURBO VERSE LITE project status
 
 ## Playable prototype
 
@@ -11,9 +11,17 @@
 - Polish milestone: real and sci-fi worlds with lighting, scenery, road and
   palette changes; world-switch ripple; pickup bubbles; explosions; physical
   finish line; confetti capped at two seconds; original synthesized audio.
-- The race ends at three minutes or 100% damage. Game Over / Level Complete show
-  the final score and restart button. No campaign, VR, or mobile-specific
-  controls were added.
+- The campaign has ten 90-second levels. Level completion shows progress and
+  cumulative score with a Next Level button; Game Over retries the current
+  level. No VR or mobile-specific controls were added.
+- Level 1 has no jumps; level 2 has small ×1 jumps; level 3 uses ×2; level 4
+  adds ×4 jumps and gravel; level 5 adds longer jumps and sharper bends; level
+  6 adds snow and possible 360-degree spins. Levels 7–10 escalate combinations.
+- Jump gaps follow the road curvature with gravel-textured rims and physical
+  ramps. Warnings are large icon-led panels at the top center.
+- The TURBO VERSE LITE title stays centered in the gameplay area below the
+  score line and above the start/level menu, with stacked TURBO/VERSE words,
+  a bottom-right LITE stamp, and warm metallic/real plus neon sci-fi halves.
 - Difficulty update: sharper drifting bends, short traversable junctions,
   denser enemy traffic, off-road grip loss and in-place recovery with halved
   power, and three bridge jumps with speed thresholds and crash effects.
@@ -31,6 +39,18 @@
   tier at a time. Collecting at least 80% of encountered fire pickups locks ×8
   while that rate is maintained. A top-left meter shows firepower, speed and
   collection rate.
+- The default road is four lanes wide, with three lane dividers and wider
+  jump gaps; wide and narrow sections retain variation without forcing the
+  player into the previous slim default lanes.
+- Graphics upgrade: curved sports-car bodies and cabins, detailed wheels and
+  lights, procedural asphalt/ground/gravel textures, organic scenery, rounded
+  sci-fi structures, improved lighting and shadows, and pooled effect trails.
+- Enemies can approach from behind and fire from ahead or behind; enemy shots
+  are distinct, dodgeable, and blocked by shield.
+- Speed pickups advance in 0.5× steps to the same 4× maximum, with more
+  pickups available before jumps. Tree contact shadows render immediately and
+  the real shadow frustum is expanded; canvas and procedural surface resolution
+  are doubled.
 
 ## Verification
 
@@ -42,12 +62,13 @@
   sustained scoring, off-road recovery, jump thresholds, pickup spacing and
   physical junction/jump rendering, lane-selected worlds, premium pickups and
   held acceleration for jumps, early warning/slow motion and the falling crash,
-  plus fire boost expiry and the 80% lock. All 25 tests pass.
+  plus fire boost expiry and the 80% lock, campaign progression, road-aligned
+  jump ramps, and icon warnings. All 36 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset
   the HUD; the extended race and hazards are covered by automated tests. The
-  three-minute timer and off-road crash/recovery warning were also checked in
+  90-second timer and off-road crash/recovery warning were also checked in
   the browser. The game fills portrait and desktop viewports without overflow;
   the top-left firepower meter was verified at 390×844.
 - Vite emits an informational Three.js bundle-size warning; production source

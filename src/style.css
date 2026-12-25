@@ -28,7 +28,81 @@ main {
   position: relative;
   overflow: hidden;
 }
+#game-logo {
+  position: absolute;
+  z-index: 6;
+  top: 4.2rem;
+  left: 50%;
+  transform: translateX(-50%) skewX(-8deg);
+  margin: 0;
+  white-space: nowrap;
+  font-family: Impact, Haettenschweiler, 'Arial Black', system-ui, sans-serif;
+  font-size: clamp(1.8rem, 5.8vw, 3rem);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.055em;
+  filter: drop-shadow(0 3px 0 #071326) drop-shadow(0 0 8px #10213d);
+}
+#game-logo span {
+  display: block;
+  -webkit-text-stroke: 1px #091426;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+#game-logo .real {
+  background-image: linear-gradient(
+    180deg,
+    #fff1b3 5%,
+    #ffb75a 38%,
+    #f06b32 72%,
+    #9b3a22 100%
+  );
+}
+#game-logo .sci-fi {
+  background-image: linear-gradient(
+    180deg,
+    #d4ffff 5%,
+    #72f5ff 35%,
+    #8e88ff 72%,
+    #4b3dbb 100%
+  );
+  filter: drop-shadow(0 0 5px #5deaff88);
+}
+#game-logo small {
+  position: absolute;
+  right: -0.55rem;
+  bottom: -0.3rem;
+  transform: rotate(-10deg);
+  border: 1px solid #8df3ff;
+  border-radius: 0.2rem;
+  padding: 0.08rem 0.3rem;
+  background: #101b32;
+  color: #e8fbff;
+  font-size: 0.28em;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  -webkit-text-stroke: 0;
+  box-shadow: 0 0 8px #71eaff88;
+}
+#game-logo::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -0.3rem;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    #ff9e62,
+    #fff0b0 45%,
+    #71f0ff 60%,
+    #9e83ff
+  );
+  transform: skewX(-20deg);
+}
 #viewport {
+  position: relative;
   width: 100%;
   height: 100%;
   background: #173a51;
@@ -37,6 +111,17 @@ main {
   display: block;
   width: 100%;
   height: 100%;
+}
+#viewport::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 48%,
+    #07132644 100%
+  );
 }
 #hud {
   position: absolute;
@@ -79,9 +164,13 @@ main {
 #power-indicator {
   position: absolute;
   z-index: 3;
-  top: 4.2rem;
+  top: 13rem;
   left: 0.6rem;
-  width: min(38vw, 170px);
+  width: auto;
+  min-width: 88px;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   padding: 0.4rem;
   border: 1px solid #ff638d;
   border-radius: 0.35rem;
@@ -89,39 +178,28 @@ main {
   color: #ffe3ee;
   font-size: clamp(0.5rem, 1.2vw, 0.65rem);
 }
-#power-indicator > div:first-child,
-#power-detail {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.3rem;
+#power-indicator[hidden] {
+  display: none;
+}
+#power-indicator svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+#power-indicator div {
+  display: grid;
+}
+#power-time {
+  font-size: 0.55rem;
+  color: #ffd54a;
 }
 #power-value {
   color: #ff8cb0;
 }
-#power-speed {
-  color: #ffd54a;
-}
-#power-track {
-  height: 7px;
-  margin: 0.3rem 0;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #34415f;
-}
-#power-fill {
-  display: block;
-  width: 12.5%;
-  height: 100%;
-  background: #ff638d;
-  transition:
-    width 0.2s ease,
-    background 0.2s ease;
-}
 #power-indicator[data-locked='true'] {
   border-color: #ffd54a;
-}
-#power-indicator[data-locked='true'] #power-fill {
-  background: #ffd54a;
 }
 #power-indicator[data-locked='true'] #power-value {
   color: #ffd54a;
@@ -129,18 +207,42 @@ main {
 #hazard {
   position: absolute;
   z-index: 3;
-  top: 7.2rem;
+  top: 10.5rem;
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
-  padding: 0.35rem 0.65rem;
-  border: 1px solid #ffd54a;
-  border-radius: 0.3rem;
-  background: #101b32df;
+  padding: 0.55rem 0.75rem;
+  border: 2px solid #ffd54a;
+  border-radius: 0.6rem;
+  background: linear-gradient(135deg, #172b49f5, #101b32f5);
   color: #ffdf71;
-  max-width: calc(100% - 1rem);
-  text-align: center;
-  font-size: clamp(0.62rem, 1.6vw, 0.85rem);
+  width: min(72vw, 320px);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-align: left;
+  box-shadow: 0 5px 22px #050b1d99;
+}
+#hazard svg {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#hazard strong {
+  display: block;
+  font-size: clamp(0.9rem, 2.5vw, 1.2rem);
+  line-height: 1;
+}
+#hazard span {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: clamp(0.58rem, 1.6vw, 0.75rem);
+  color: #edf5ff;
 }
 #hazard[hidden] {
   display: none;
@@ -155,8 +257,21 @@ main {
   color: #ffe3e8;
   box-shadow: 0 0 18px #ff627d66;
 }
+#hazard[data-kind='snow'] {
+  border-color: #a6efff;
+  color: #bdf5ff;
+}
+#hazard[data-kind='gravel'] {
+  border-color: #e5a76b;
+  color: #ffd19b;
+}
+#hazard[data-kind='rear'] {
+  border-color: #ff638d;
+  color: #ff9ab6;
+}
 #overlay {
   position: absolute;
+  z-index: 4;
   inset: 0;
   display: grid;
   place-items: center;

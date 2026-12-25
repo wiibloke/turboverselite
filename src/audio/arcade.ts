@@ -53,6 +53,7 @@ export class ArcadeAudio {
     const sounds: Record<GameEvent, [number, number, number, OscillatorType]> =
       {
         shoot: [760, 240, 0.08, 'square'],
+        'enemy-shoot': [420, 160, 0.12, 'triangle'],
         enemy: [120, 35, 0.3, 'sawtooth'],
         pickup: [440, 1100, 0.24, 'sine'],
         collision: [140, 48, 0.22, 'triangle'],

@@ -1,6 +1,8 @@
 import {
   BoxGeometry,
+  CapsuleGeometry,
   CanvasTexture,
+  ConeGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -50,13 +52,20 @@ function icon(kind: PickupKind): CanvasTexture {
 export class VisualEffects {
   readonly group = new Group();
   private readonly bullets: Mesh[] = [];
+  private readonly trails: Mesh[] = [];
+  private readonly enemyBullets: Mesh[] = [];
+  private readonly enemyTrails: Mesh[] = [];
+  private readonly enemyMuzzles: Mesh[] = [];
   private readonly pickups: {
     group: Group;
     ring: Mesh;
     gem: Mesh;
     label: Mesh;
+    halo: Mesh;
   }[] = [];
   private readonly sparks: Mesh[] = [];
+  private readonly smoke: Mesh[] = [];
+  private readonly snow: Mesh[] = [];
   private readonly bubbles: Mesh[] = [];
   private readonly confetti: Mesh[] = [];
   private readonly pickupMaterials: Record<PickupKind, MeshBasicMaterial> = {
@@ -89,9 +98,27 @@ export class VisualEffects {
   };
   private readonly sparkMaterials = new Map<number, MeshBasicMaterial>();
   private readonly sparkGeometry = new OctahedronGeometry(0.22);
-  private readonly bulletGeometry = new SphereGeometry(0.2, 6, 4);
+  private readonly bulletGeometry = new CapsuleGeometry(0.13, 0.65, 4, 8);
+  private readonly trailGeometry = new ConeGeometry(0.16, 1.1, 8);
   private readonly bulletMaterial = new MeshBasicMaterial({ color: 0x9affff });
+  private readonly trailMaterial = new MeshBasicMaterial({
+    color: 0x53dfff,
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+  });
+  private readonly enemyBulletMaterial = new MeshBasicMaterial({
+    color: 0xff8768,
+  });
+  private readonly enemyTrailMaterial = new MeshBasicMaterial({
+    color: 0xff573f,
+    transparent: true,
+    opacity: 0.35,
+    depthWrite: false,
+  });
   private readonly ringGeometry = new TorusGeometry(0.9, 0.1, 6, 20);
+  private readonly haloGeometry = new TorusGeometry(1.13, 0.025, 6, 24);
+  private readonly smokeGeometry = new SphereGeometry(0.6, 8, 6);
   private readonly gemGeometry = new OctahedronGeometry(0.65);
   private readonly labelGeometry = new PlaneGeometry(1.2, 1.2);
   private readonly bubbleGeometry = new RingGeometry(1, 1.07, 48);
@@ -108,6 +135,15 @@ export class VisualEffects {
   private readonly muzzle = new Mesh(
     new OctahedronGeometry(0.45),
     new MeshBasicMaterial({ color: 0xfff27a }),
+  );
+  private readonly shieldRing = new Mesh(
+    this.haloGeometry,
+    new MeshBasicMaterial({
+      color: 0x8af5ff,
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false,
+    }),
   );
   private readonly finish = new Group();
   private readonly finishTiles: Mesh[] = [];
@@ -130,10 +166,35 @@ export class VisualEffects {
   constructor() {
     for (let i = 0; i < 48; i++) {
       const bullet = new Mesh(this.bulletGeometry, this.bulletMaterial);
-      bullet.scale.set(0.8, 0.8, 3);
+      bullet.rotation.x = Math.PI / 2;
       bullet.visible = false;
       this.group.add(bullet);
       this.bullets.push(bullet);
+      const trail = new Mesh(this.trailGeometry, this.trailMaterial);
+      trail.rotation.x = -Math.PI / 2;
+      trail.visible = false;
+      this.group.add(trail);
+      this.trails.push(trail);
+    }
+    for (let i = 0; i < 32; i++) {
+      const bullet = new Mesh(this.bulletGeometry, this.enemyBulletMaterial);
+      bullet.rotation.x = Math.PI / 2;
+      bullet.visible = false;
+      this.group.add(bullet);
+      this.enemyBullets.push(bullet);
+      const trail = new Mesh(this.trailGeometry, this.enemyTrailMaterial);
+      trail.visible = false;
+      this.group.add(trail);
+      this.enemyTrails.push(trail);
+    }
+    for (let i = 0; i < 10; i++) {
+      const muzzle = new Mesh(
+        new OctahedronGeometry(0.35),
+        this.enemyBulletMaterial,
+      );
+      muzzle.visible = false;
+      this.group.add(muzzle);
+      this.enemyMuzzles.push(muzzle);
     }
     for (let i = 0; i < 8; i++) {
       const group = new Group();
@@ -144,10 +205,13 @@ export class VisualEffects {
       const label = new Mesh(this.labelGeometry, this.labels.fire);
       label.rotation.x = -Math.PI / 2;
       label.position.y = 1.4;
-      group.add(ring, gem, label);
+      const halo = new Mesh(this.haloGeometry, this.pickupMaterials.fire);
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.1;
+      group.add(ring, gem, label, halo);
       group.visible = false;
       this.group.add(group);
-      this.pickups.push({ group, ring, gem, label });
+      this.pickups.push({ group, ring, gem, label, halo });
       const bubble = new Mesh(
         this.bubbleGeometry,
         new MeshBasicMaterial({
@@ -168,6 +232,29 @@ export class VisualEffects {
       this.group.add(spark);
       this.sparks.push(spark);
     }
+    for (let i = 0; i < 24; i++) {
+      const smoke = new Mesh(
+        this.smokeGeometry,
+        new MeshBasicMaterial({
+          color: 0x25364b,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        }),
+      );
+      smoke.visible = false;
+      this.group.add(smoke);
+      this.smoke.push(smoke);
+    }
+    for (let i = 0; i < 36; i++) {
+      const flake = new Mesh(
+        new SphereGeometry(0.08, 4, 3),
+        new MeshBasicMaterial({ color: 0xe4f7ff }),
+      );
+      flake.visible = false;
+      this.group.add(flake);
+      this.snow.push(flake);
+    }
     for (let i = 0; i < 48; i++) {
       const colors = [0xff638d, 0xffd54a, 0x59dfff, 0x74f4a8, 0x9b7bff];
       const confetti = new Mesh(
@@ -181,9 +268,11 @@ export class VisualEffects {
     this.shield.scale.y = 0.45;
     this.shield.visible = false;
     this.muzzle.visible = false;
+    this.shieldRing.rotation.x = -Math.PI / 2;
+    this.shieldRing.visible = false;
     this.ripple.rotation.x = -Math.PI / 2;
     this.ripple.visible = false;
-    this.group.add(this.shield, this.muzzle, this.ripple);
+    this.group.add(this.shield, this.shieldRing, this.muzzle, this.ripple);
     for (let i = 0; i < 24; i++) {
       const tile = new Mesh(
         this.finishGeometry,
@@ -213,34 +302,85 @@ export class VisualEffects {
   }
 
   update(model: GameModel, dt: number): void {
-    const center = roadCenter(model.distance - CONFIG.playerZ);
+    const center = roadCenter(
+      model.distance - CONFIG.playerZ,
+      model.levelConfig.bend,
+    );
     for (const [index, visual] of this.bullets.entries()) {
       const bullet = model.bullets[index];
       visual.visible = bullet?.active ?? false;
-      if (bullet?.active)
+      const trail = this.trails[index];
+      if (trail) trail.visible = visual.visible;
+      if (bullet?.active) {
         visual.position.set(
-          bullet.x + roadCenter(model.distance - bullet.z),
+          bullet.x +
+            roadCenter(model.distance - bullet.z, model.levelConfig.bend),
           1,
           bullet.z,
         );
+        trail?.position.set(visual.position.x, 1, bullet.z + 0.8);
+      }
+    }
+    for (const [index, visual] of this.enemyBullets.entries()) {
+      const bullet = model.enemyBullets[index];
+      visual.visible = bullet?.active ?? false;
+      const trail = this.enemyTrails[index];
+      if (trail) trail.visible = visual.visible;
+      if (bullet?.active) {
+        visual.position.set(
+          bullet.x +
+            roadCenter(model.distance - bullet.z, model.levelConfig.bend),
+          1,
+          bullet.z,
+        );
+        visual.rotation.y = Math.atan2(bullet.vx, bullet.vz);
+        if (trail) {
+          trail.position.set(
+            visual.position.x,
+            1,
+            bullet.z - Math.sign(bullet.vz) * 0.75,
+          );
+          trail.rotation.x = bullet.vz > 0 ? Math.PI / 2 : -Math.PI / 2;
+          trail.rotation.z = -Math.atan2(bullet.vx, Math.abs(bullet.vz));
+        }
+      }
+    }
+    for (const [index, visual] of this.enemyMuzzles.entries()) {
+      const enemy = model.enemies[index];
+      visual.visible = !!enemy?.active && enemy.flash > 0;
+      if (enemy?.active && visual.visible) {
+        const direction = Math.sign(CONFIG.playerZ - enemy.z);
+        visual.position.set(
+          enemy.x +
+            roadCenter(model.distance - enemy.z, model.levelConfig.bend),
+          0.8,
+          enemy.z + direction * 1.8,
+        );
+        visual.scale.setScalar(0.8 + enemy.flash * 3);
+      }
     }
     for (const [index, visual] of this.pickups.entries()) {
       const pickup = model.pickups[index];
       visual.group.visible = pickup?.active ?? false;
       if (pickup?.active) {
         visual.group.position.set(
-          pickup.x + roadCenter(model.distance - pickup.z),
+          pickup.x +
+            roadCenter(model.distance - pickup.z, model.levelConfig.bend),
           0.2 + Math.sin(model.elapsed * 4 + index) * 0.13,
           pickup.z,
         );
         visual.ring.material = this.pickupMaterials[pickup.kind];
         visual.gem.material = this.pickupMaterials[pickup.kind];
         visual.label.material = this.labels[pickup.kind];
+        visual.halo.material = this.pickupMaterials[pickup.kind];
         visual.ring.rotation.z = model.elapsed;
         visual.gem.rotation.y = model.elapsed * 2;
       }
     }
     this.shield.visible = model.shield > 0 && model.status === 'playing';
+    this.shieldRing.visible = this.shield.visible;
+    this.shieldRing.position.set(model.playerX + center, 0.3, CONFIG.playerZ);
+    this.shieldRing.scale.setScalar(1.8 + Math.sin(model.elapsed * 5) * 0.08);
     this.shield.position.set(model.playerX + center, 1.1, CONFIG.playerZ);
     this.shield.scale.set(1 + Math.sin(model.elapsed * 5) * 0.04, 0.45, 1.1);
     this.muzzle.visible =
@@ -249,8 +389,10 @@ export class VisualEffects {
     this.muzzle.scale.setScalar(model.fireMultiplier >= 4 ? 1.3 : 0.8);
     let sparkIndex = 0;
     let bubbleIndex = 0;
+    let smokeIndex = 0;
     for (const burst of model.bursts) {
-      const worldX = burst.x + roadCenter(model.distance - burst.z);
+      const worldX =
+        burst.x + roadCenter(model.distance - burst.z, model.levelConfig.bend);
       if (burst.kind === 'pickup') {
         const bubble = this.bubbles[bubbleIndex++];
         if (bubble && bubble.material instanceof MeshBasicMaterial) {
@@ -263,6 +405,20 @@ export class VisualEffects {
       }
       const amount =
         burst.kind === 'enemy' ? 18 : burst.kind === 'collision' ? 9 : 5;
+      if (burst.kind === 'enemy') {
+        for (let i = 0; i < 4; i++) {
+          const smoke = this.smoke[smokeIndex++];
+          if (!smoke || !(smoke.material instanceof MeshBasicMaterial)) break;
+          smoke.visible = true;
+          smoke.position.set(
+            worldX + Math.cos(i * 2.4) * burst.age * 2,
+            0.7 + burst.age * 2.5,
+            burst.z + Math.sin(i * 2.4) * burst.age * 2,
+          );
+          smoke.scale.setScalar(0.6 + burst.age * 1.8);
+          smoke.material.opacity = Math.max(0, 0.35 - burst.age * 0.23);
+        }
+      }
       for (let i = 0; i < amount; i++) {
         const spark = this.sparks[sparkIndex++];
         if (!spark) break;
@@ -286,6 +442,10 @@ export class VisualEffects {
       const bubble = this.bubbles[i];
       if (bubble) bubble.visible = false;
     }
+    for (let i = smokeIndex; i < this.smoke.length; i++) {
+      const smoke = this.smoke[i];
+      if (smoke) smoke.visible = false;
+    }
     this.rippleAge += dt;
     this.ripple.visible = this.rippleAge < 0.8;
     this.ripple.position.set(center, 0.2, CONFIG.playerZ);
@@ -296,7 +456,11 @@ export class VisualEffects {
     if (this.finish.visible) {
       const z = model.finishZ;
       const width = roadWidth(model.distance - z);
-      this.finish.position.set(roadCenter(model.distance - z), 0.12, z);
+      this.finish.position.set(
+        roadCenter(model.distance - z, model.levelConfig.bend),
+        0.12,
+        z,
+      );
       for (const [i, tile] of this.finishTiles.entries()) {
         const col = i % 12;
         const row = Math.floor(i / 12);
@@ -311,6 +475,17 @@ export class VisualEffects {
     }
     if (model.status !== 'complete') this.confettiAge = 0;
     else this.confettiAge += dt;
+    for (const [index, flake] of this.snow.entries()) {
+      flake.visible = model.snowActive;
+      if (!flake.visible) continue;
+      flake.position.set(
+        center +
+          Math.sin(index * 2.4) * 12 +
+          Math.sin(model.elapsed * 2 + index) * 0.7,
+        2 + ((((index * 0.7 - model.elapsed * 2) % 6) + 6) % 6),
+        CONFIG.playerZ - 12 + ((index * 2.3 + model.elapsed * 4) % 28),
+      );
+    }
     for (const [i, piece] of this.confetti.entries()) {
       piece.visible = model.status === 'complete' && this.confettiAge < 2;
       if (!piece.visible) continue;

@@ -1,0 +1,78 @@
+import {
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+  RGBAFormat,
+  SRGBColorSpace,
+} from 'three';
+
+export type Surface = 'asphalt' | 'ground' | 'gravel' | 'sci-fi';
+
+function random(x: number, y: number, seed: number): number {
+  let value =
+    Math.imul(x + seed * 71, 374761393) + Math.imul(y + seed * 137, 668265263);
+  value = Math.imul(value ^ (value >>> 13), 1274126177);
+  return ((value ^ (value >>> 16)) >>> 0) / 4294967295;
+}
+
+export function surfaceTexture(surface: Surface): DataTexture {
+  const size = 512;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const index = (y * size + x) * 4;
+      const noise = random(
+        x,
+        y,
+        surface === 'asphalt' ? 3 : surface === 'ground' ? 7 : 11,
+      );
+      const broad = Math.sin(x * 0.13 + Math.sin(y * 0.09)) * 0.5 + 0.5;
+      let shade = 190 + noise * 48;
+      if (surface === 'asphalt')
+        shade = 165 + noise * 65 + (broad > 0.8 ? 8 : 0);
+      if (surface === 'ground') shade = 150 + noise * 75 + broad * 20;
+      if (surface === 'gravel')
+        shade = 140 + noise * 95 + (noise > 0.9 ? 25 : 0);
+      if (surface === 'sci-fi')
+        shade = 155 + noise * 35 + (x % 64 === 0 || y % 64 === 0 ? 45 : 0);
+      data[index] = shade;
+      data[index + 1] = shade;
+      data[index + 2] = shade;
+      data[index + 3] = 255;
+    }
+  }
+  const texture = new DataTexture(data, size, size, RGBAFormat);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function shadowTexture(): DataTexture {
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const distance = Math.hypot(
+        (x - size / 2) / (size / 2),
+        (y - size / 2) / (size / 2),
+      );
+      const alpha = Math.max(0, 1 - distance);
+      const index = (y * size + x) * 4;
+      data[index] = 8;
+      data[index + 1] = 15;
+      data[index + 2] = 24;
+      data[index + 3] = Math.round(alpha * alpha * 160);
+    }
+  }
+  const texture = new DataTexture(data, size, size, RGBAFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}

@@ -5,7 +5,10 @@ import {
   Float32BufferAttribute,
   Group,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
+  SphereGeometry,
+  TorusGeometry,
 } from 'three';
 
 export interface Car {
@@ -13,18 +16,28 @@ export interface Car {
   body: MeshStandardMaterial;
 }
 
+type Section = { z: number; width: number; bottom: number; top: number };
+
 const geometries = {
   box: new BoxGeometry(1, 1, 1),
-  wheel: new CylinderGeometry(0.43, 0.43, 0.34, 12),
-  hub: new CylinderGeometry(0.22, 0.22, 0.36, 10),
+  wheel: new CylinderGeometry(0.43, 0.43, 0.34, 20),
+  hub: new CylinderGeometry(0.22, 0.22, 0.08, 16),
+  rim: new TorusGeometry(0.31, 0.065, 8, 24),
+  spoke: new BoxGeometry(0.055, 0.32, 0.055),
+  cap: new SphereGeometry(0.1, 10, 8),
+  lamp: new SphereGeometry(1, 12, 8),
 };
 
-function material(color: number, emissive = 0): MeshStandardMaterial {
+function material(
+  color: number,
+  emissive = 0,
+  roughness = 0.48,
+): MeshStandardMaterial {
   return new MeshStandardMaterial({
     color,
     emissive,
     emissiveIntensity: 0.7,
-    roughness: 0.48,
+    roughness,
     metalness: 0.15,
   });
 }
@@ -48,38 +61,38 @@ function box(
   return mesh;
 }
 
-function wedge(bottom: number, top: number, length: number): BufferGeometry {
-  const z = length / 2;
-  const vertices = [
-    -bottom,
-    0,
-    -z,
-    bottom,
-    0,
-    -z,
-    bottom,
-    0,
-    z,
-    -bottom,
-    0,
-    z,
-    -top,
-    0.65,
-    -z * 0.55,
-    top,
-    0.65,
-    -z * 0.55,
-    top,
-    0.65,
-    z * 0.55,
-    -top,
-    0.65,
-    z * 0.55,
-  ];
-  const indices = [
-    0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2,
-    3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7,
-  ];
+function loft(sections: Section[]): BufferGeometry {
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  for (const section of sections) {
+    const { z, width, bottom, top } = section;
+    const bevel = Math.min(0.16, (top - bottom) * 0.35);
+    const points = [
+      [-width * 0.78, bottom],
+      [width * 0.78, bottom],
+      [width, bottom + bevel],
+      [width, top - bevel],
+      [width * 0.78, top],
+      [-width * 0.78, top],
+      [-width, top - bevel],
+      [-width, bottom + bevel],
+    ];
+    for (const [x, y] of points) vertices.push(x ?? 0, y ?? 0, z);
+  }
+  for (let ring = 0; ring < sections.length - 1; ring++) {
+    for (let point = 0; point < 8; point++) {
+      const next = (point + 1) % 8;
+      const a = ring * 8 + point;
+      const b = ring * 8 + next;
+      const c = (ring + 1) * 8 + point;
+      const d = (ring + 1) * 8 + next;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+  const end = (sections.length - 1) * 8;
+  for (let i = 1; i < 7; i++) {
+    indices.push(0, i + 1, i, end, end + i, end + i + 1);
+  }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
   geometry.setIndex(indices);
@@ -87,55 +100,154 @@ function wedge(bottom: number, top: number, length: number): BufferGeometry {
   return geometry;
 }
 
+function addMesh(
+  parent: Group,
+  geometry: BufferGeometry,
+  mat: MeshStandardMaterial,
+): Mesh {
+  const mesh = new Mesh(geometry, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
 export function createCar(variant = 0, color = 0xff5b36): Car {
   const group = new Group();
-  const body = material(color);
-  const dark = material(0x132034);
-  const glass = material(0x16475e, 0x103145);
-  const trim = material(0xe9f5ee);
-  const lamp = material(0xe9ffff, 0x75f8ff);
-  const rear = material(0xff394f, 0xff1640);
-  box(group, dark, 0, 0.48, 0, 1.9, 0.28, 3.6);
-  box(group, body, 0, 0.72, 0, 2.1, 0.55, 3.65);
-  box(group, body, 0, 1, -1.1, 2.15, 0.22, 1.35);
-  box(group, body, 0, 0.99, 1.05, 2.04, 0.22, 1.35);
-  const cabin = new Mesh(wedge(0.8, 0.6, 1.5), glass);
-  cabin.position.set(0, 1.04, 0.05);
-  cabin.castShadow = true;
-  group.add(cabin);
-  box(group, body, 0, 1.72, 0.08, 1.22, 0.12, 0.87);
-  box(group, dark, 0, 0.64, -1.86, 1.52, 0.2, 0.16);
-  box(group, trim, 0, 0.82, -1.88, 0.56, 0.08, 0.1);
+  const body = new MeshPhysicalMaterial({
+    color,
+    roughness: 0.28,
+    metalness: 0.4,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.2,
+  });
+  const dark = material(0x111a29, 0, 0.7);
+  const rubber = material(0x10131b, 0, 0.95);
+  const glass = new MeshPhysicalMaterial({
+    color: 0x173d52,
+    roughness: 0.12,
+    metalness: 0.4,
+    clearcoat: 1,
+    clearcoatRoughness: 0.08,
+    emissive: 0x0a1d2b,
+    emissiveIntensity: 0.35,
+  });
+  const trim = material(0xc8d8e3, 0, 0.25);
+  const lamp = material(0xf0ffff, 0x8aefff, 0.18);
+  const rear = material(0xff394f, 0xff1640, 0.25);
+  const accent = material(
+    variant === 1 ? 0x74e5ff : variant === 2 ? 0xffcf62 : 0x17283a,
+    0,
+    0.35,
+  );
+
+  box(group, dark, 0, 0.4, 0, 1.85, 0.18, 3.5);
+  const shell = addMesh(
+    group,
+    loft([
+      { z: -1.95, width: 0.78, bottom: 0.5, top: 0.82 },
+      { z: -1.55, width: 1.02, bottom: 0.48, top: 1.02 },
+      { z: -0.8, width: 1.08, bottom: 0.48, top: 1.08 },
+      { z: 0.25, width: 1.04, bottom: 0.48, top: 1.06 },
+      { z: 1.2, width: 1.1, bottom: 0.48, top: 1.08 },
+      { z: 1.75, width: 0.98, bottom: 0.5, top: 0.96 },
+      { z: 1.95, width: 0.8, bottom: 0.55, top: 0.82 },
+    ]),
+    body,
+  );
+  shell.name = 'car-body';
+  const cabin = addMesh(
+    group,
+    loft([
+      { z: -0.78, width: 0.78, bottom: 1.02, top: 1.08 },
+      { z: -0.3, width: 0.61, bottom: 1.08, top: 1.62 },
+      { z: 0.4, width: 0.58, bottom: 1.08, top: 1.62 },
+      { z: 0.83, width: 0.76, bottom: 1.02, top: 1.08 },
+    ]),
+    glass,
+  );
+  cabin.name = 'car-cabin';
+  addMesh(
+    group,
+    loft([
+      { z: -0.25, width: 0.62, bottom: 1.58, top: 1.68 },
+      { z: 0.08, width: 0.64, bottom: 1.6, top: 1.71 },
+      { z: 0.42, width: 0.6, bottom: 1.58, top: 1.66 },
+    ]),
+    body,
+  );
+
   for (const side of [-1, 1]) {
-    box(group, lamp, side * 0.72, 0.88, -1.84, 0.43, 0.15, 0.1);
-    box(group, rear, side * 0.72, 0.83, 1.84, 0.45, 0.15, 0.1);
-    box(group, body, side * 0.88, 1.17, 1.36, 0.16, 0.22, 0.23);
+    const head = new Mesh(geometries.lamp, lamp);
+    head.position.set(side * 0.68, 0.85, -1.82);
+    head.scale.set(0.29, 0.12, 0.13);
+    head.rotation.y = side * -0.15;
+    group.add(head);
+    const tail = new Mesh(geometries.lamp, rear);
+    tail.position.set(side * 0.67, 0.82, 1.83);
+    tail.scale.set(0.3, 0.1, 0.1);
+    group.add(tail);
+    box(group, dark, side * 0.65, 0.58, -1.91, 0.42, 0.17, 0.08);
+    box(group, trim, side * 0.86, 1.05, 0.1, 0.09, 0.08, 0.65);
+    box(group, dark, side * 0.87, 0.6, 0.05, 0.08, 0.08, 1.3);
+    const mirror = new Mesh(geometries.cap, body);
+    mirror.position.set(side * 1.04, 1.12, -0.48);
+    mirror.scale.set(1.5, 0.65, 1);
+    group.add(mirror);
     for (const z of [-1.15, 1.15]) {
-      const tire = new Mesh(geometries.wheel, dark);
+      const tire = new Mesh(geometries.wheel, rubber);
       tire.rotation.z = Math.PI / 2;
       tire.position.set(side * 1.06, 0.48, z);
       tire.castShadow = true;
       group.add(tire);
+      const rim = new Mesh(geometries.rim, dark);
+      rim.rotation.y = Math.PI / 2;
+      rim.position.set(side * 1.25, 0.48, z);
+      group.add(rim);
       const hub = new Mesh(geometries.hub, trim);
       hub.rotation.z = Math.PI / 2;
-      hub.position.set(side * 1.25, 0.48, z);
+      hub.position.set(side * 1.28, 0.48, z);
       group.add(hub);
+      for (let i = 0; i < 5; i++) {
+        const spoke = new Mesh(geometries.spoke, trim);
+        const angle = (i / 5) * Math.PI * 2;
+        spoke.position.set(
+          side * 1.33,
+          0.48 + Math.cos(angle) * 0.13,
+          z + Math.sin(angle) * 0.13,
+        );
+        spoke.rotation.x = -angle;
+        group.add(spoke);
+      }
+      const cap = new Mesh(geometries.cap, dark);
+      cap.position.set(side * 1.35, 0.48, z);
+      cap.scale.x = 0.45;
+      group.add(cap);
     }
   }
+  box(group, dark, 0, 0.56, -1.93, 0.65, 0.13, 0.1);
+  box(group, trim, 0, 0.78, -1.93, 0.42, 0.045, 0.08);
+  box(group, dark, 0, 0.62, 1.92, 1.2, 0.17, 0.1);
   if (variant === 0) {
-    box(group, dark, 0, 1.04, -0.8, 0.25, 0.025, 0.75);
-    box(group, dark, 0, 1.04, 1.15, 0.25, 0.025, 0.8);
-    box(group, body, 0, 1.32, 1.65, 2.25, 0.13, 0.38);
+    box(group, accent, 0, 1.08, -1.03, 0.23, 0.025, 0.75);
+    box(group, accent, 0, 1.06, 1.18, 0.23, 0.025, 0.75);
   } else if (variant === 1) {
-    box(group, trim, 0, 1.1, -1.05, 0.36, 0.06, 1.1);
-    box(group, trim, 0, 1.1, 1.15, 0.36, 0.06, 0.8);
-    box(group, body, 0, 1.35, 1.65, 2.38, 0.15, 0.5);
+    for (const side of [-1, 1]) {
+      box(group, accent, side * 0.23, 1.08, -1.03, 0.13, 0.025, 0.78);
+      box(group, accent, side * 0.23, 1.06, 1.18, 0.13, 0.025, 0.75);
+    }
   } else if (variant === 2) {
-    box(group, dark, 0, 1.1, -1.05, 1.3, 0.06, 0.3);
-    box(group, dark, 0, 1.1, 1.15, 1.3, 0.06, 0.3);
+    box(group, accent, 0, 1.08, -1.03, 1.15, 0.025, 0.3);
+    box(group, accent, 0, 1.06, 1.18, 1.15, 0.025, 0.3);
   } else {
-    box(group, trim, 0, 1.01, -1.05, 0.15, 0.05, 1.12);
-    box(group, trim, 0, 1.01, 1.1, 0.15, 0.05, 0.8);
+    box(group, trim, 0, 1.08, -1.03, 0.13, 0.025, 0.8);
+    box(group, trim, 0, 1.06, 1.18, 0.13, 0.025, 0.75);
+  }
+  if (variant !== 2) {
+    for (const side of [-1, 1])
+      box(group, dark, side * 0.72, 1.16, 1.62, 0.12, 0.3, 0.15);
+    box(group, body, 0, 1.32, 1.66, 2.15, 0.13, 0.38);
+    box(group, dark, 0, 1.39, 1.66, 2.2, 0.035, 0.4);
   }
   return { group, body };
 }

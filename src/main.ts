@@ -2,7 +2,8 @@ import { GameModel } from './game/model.ts';
 import { Keyboard } from './input/keyboard.ts';
 import { GameView } from './core/view.ts';
 import { ArcadeAudio } from './audio/arcade.ts';
-import { CONFIG } from './config/game.ts';
+import { CONFIG, LEVELS } from './config/game.ts';
+import { getHazard } from './ui/hazard.ts';
 import './style.css';
 
 const viewport = document.querySelector<HTMLDivElement>('#viewport');
@@ -21,12 +22,14 @@ const shield = document.querySelector<HTMLElement>('#shield');
 const shieldTime = document.querySelector('#shield-time');
 const hazard = document.querySelector<HTMLElement>('#hazard');
 const timer = document.querySelector('#timer');
+const level = document.querySelector('#level');
+const progress = document.querySelector('#progress');
 const powerIndicator = document.querySelector<HTMLElement>('#power-indicator');
 const powerValue = document.querySelector('#power-value');
-const powerFill = document.querySelector<HTMLElement>('#power-fill');
-const powerRate = document.querySelector('#power-rate');
 const powerTime = document.querySelector('#power-time');
-const powerSpeed = document.querySelector('#power-speed');
+const hazardTitle = document.querySelector('#hazard-title');
+const hazardDetail = document.querySelector('#hazard-detail');
+const hazardIcon = document.querySelector('#hazard-icon');
 
 if (
   !viewport ||
@@ -60,13 +63,24 @@ if (view) {
   const audio = new ArcadeAudio();
   let previous = performance.now();
   let frame = 0;
+  let previousFire = 1;
+  let previousLocked = false;
+  let previousCollected = 0;
+  let powerPopupUntil = 0;
 
   play.addEventListener('click', () => {
-    model.start();
+    if (model.status === 'complete' && model.level < LEVELS.length)
+      model.nextLevel();
+    else if (model.status === 'over') model.retryLevel();
+    else model.start();
     keyboard.clear();
     audio.unlock();
     play.blur();
     overlay.hidden = true;
+    previousFire = model.fireMultiplier;
+    previousLocked = model.firePowerLocked;
+    previousCollected = model.fireCollected;
+    powerPopupUntil = 0;
   });
   layout.addEventListener('click', () => {
     keyboard.layout = keyboard.layout === 'arrows' ? 'qaop' : 'arrows';
@@ -94,20 +108,35 @@ if (view) {
     if (score) score.textContent = String(model.score).padStart(6, '0');
     if (speed) speed.textContent = `×${model.speedMultiplier}`;
     if (fire) fire.textContent = `×${model.fireMultiplier}`;
-    if (powerIndicator)
+    if (level) level.textContent = `LEVEL ${model.level}/${LEVELS.length}`;
+    if (powerIndicator) {
+      const changed = model.fireMultiplier !== previousFire;
+      const collected = model.fireCollected !== previousCollected;
+      const locked = model.firePowerLocked && !previousLocked;
+      if (changed || collected || locked) {
+        powerPopupUntil = now + 1600;
+        if (powerValue) {
+          const delta = model.fireMultiplier - previousFire;
+          powerValue.textContent =
+            delta > 0
+              ? `+${delta}×`
+              : delta < 0
+                ? `−${Math.abs(delta)}×`
+                : `×${model.fireMultiplier}`;
+        }
+      }
+      powerIndicator.hidden = now > powerPopupUntil;
       powerIndicator.dataset.locked = String(model.firePowerLocked);
-    if (powerValue) powerValue.textContent = `×${model.fireMultiplier}`;
-    if (powerSpeed) powerSpeed.textContent = `SPD ×${model.speedMultiplier}`;
-    if (powerFill)
-      powerFill.style.width = `${(model.fireMultiplier / 8) * 100}%`;
-    if (powerRate)
-      powerRate.textContent = `${model.fireCollected}/${model.fireEncountered} • ${Math.round(model.firePickupRate * 100)}%`;
-    if (powerTime)
-      powerTime.textContent = model.firePowerLocked
-        ? 'LOCKED'
-        : model.fireBoostRemaining > 0
-          ? `${Math.ceil(model.fireBoostRemaining)}s`
-          : '80% TO LOCK';
+      if (powerTime)
+        powerTime.textContent = model.firePowerLocked
+          ? 'LOCKED'
+          : model.fireBoostRemaining > 0
+            ? `${Math.ceil(model.fireBoostRemaining)}s`
+            : 'FIRE';
+      previousFire = model.fireMultiplier;
+      previousLocked = model.firePowerLocked;
+      previousCollected = model.fireCollected;
+    }
     if (shield) shield.hidden = model.shield <= 0;
     if (shieldTime) shieldTime.textContent = `${Math.ceil(model.shield)}s`;
     const remaining = Math.ceil(CONFIG.duration - model.elapsed);
@@ -117,43 +146,48 @@ if (view) {
       model.environment === 'real' ? 'WORLD: REAL' : 'WORLD: SCI-FI';
     environment!.dataset.world = model.environment;
     if (hazard) {
-      const jump = model.upcomingJump;
-      const junction = model.upcomingJunction;
-      const message =
-        model.fallTimer > 0
-          ? 'JUMP FAILED • FALLING!'
-          : model.respawnTimer > 0
-            ? 'CRASH • RECOVERING • POWER HALVED'
-            : model.jump
-              ? 'AIRBORNE • HOLD ACCELERATE'
-              : jump
-                ? `${model.offRoad ? 'OFF ROAD • ' : ''}${model.slowMotion ? 'SLOW-MO • ' : ''}JUMP AHEAD • ${jump.required}×+ SPEED • HOLD GAS • ${Math.ceil(jump.at - (model.distance - CONFIG.playerZ))}m`
-                : model.offRoad
-                  ? 'OFF ROAD • STEER BACK!'
-                  : junction
-                    ? `JUNCTION • ${junction.side < 0 ? 'LEFT' : 'RIGHT'} ${junction.branch.toUpperCase()} / STRAIGHT ${junction.main.toUpperCase()}`
-                    : model.bonusTimer > 0
-                      ? `BONUS • +${CONFIG.bonusPickupScore}`
-                      : model.roadHint;
+      const warning = getHazard(model);
       hazard.hidden =
-        (model.status !== 'playing' && model.fallTimer <= 0) || !message;
-      hazard.textContent = message;
-      hazard.dataset.kind =
-        model.fallTimer > 0 ? 'danger' : jump || model.jump ? 'jump' : '';
+        (model.status !== 'playing' && model.fallTimer <= 0) || !warning;
+      if (warning) {
+        if (hazardTitle && hazardTitle.textContent !== warning.title)
+          hazardTitle.textContent = warning.title;
+        if (hazardDetail && hazardDetail.textContent !== warning.detail)
+          hazardDetail.textContent = warning.detail;
+        hazardIcon?.setAttribute('d', warning.icon);
+        hazard.dataset.kind = warning.kind;
+      }
     }
     if (model.showGameOver || model.status === 'complete') {
       overlay!.hidden = false;
       title!.textContent =
-        model.status === 'over' ? 'GAME OVER' : 'LEVEL COMPLETE';
-      summary!.textContent = `${model.crashReason === 'jump' ? 'JUMP FAILED • ' : ''}FINAL SCORE: ${String(model.score).padStart(6, '0')}`;
-      play!.textContent = 'RESTART';
+        model.status === 'over'
+          ? 'GAME OVER'
+          : model.level === LEVELS.length
+            ? 'CAMPAIGN COMPLETE'
+            : 'LEVEL COMPLETE';
+      summary!.textContent = `${model.crashReason === 'jump' ? 'JUMP FAILED • ' : ''}LEVEL SCORE: ${String(model.levelScore).padStart(6, '0')} • TOTAL: ${String(model.score).padStart(6, '0')}`;
+      if (progress)
+        progress.textContent = `LEVEL ${model.level}/${LEVELS.length} • ${model.levelConfig.name}`;
+      play!.textContent =
+        model.status === 'over'
+          ? 'RETRY LEVEL'
+          : model.level < LEVELS.length
+            ? 'NEXT LEVEL'
+            : 'RESTART CAMPAIGN';
+    } else if (model.status === 'ready') {
+      if (progress)
+        progress.textContent = `LEVEL 1/${LEVELS.length} • ${LEVELS[0]!.name}`;
+      summary!.textContent = '90 seconds. Ten levels. Make it count.';
     }
     status!.textContent =
       model.status === 'ready'
-        ? 'PRESS PLAY • 3 MINUTES • ARROWS / QAOP • SPACE TO FIRE'
+        ? 'PRESS PLAY • 90 SECONDS • ARROWS / QAOP • SPACE TO FIRE'
         : model.status === 'playing'
           ? `${keyboard.layout === 'arrows' ? '← → STEER • ↑ GAS • ↓ BRAKE' : 'A / O STEER • Q GAS • P BRAKE'} • SPACE FIRE • ${Math.floor(Math.ceil(CONFIG.duration - model.elapsed) / 60)}:${String(Math.ceil(CONFIG.duration - model.elapsed) % 60).padStart(2, '0')}`
-          : 'PRESS RESTART TO RACE AGAIN';
+          : model.status === 'complete' && model.level < LEVELS.length
+            ? 'PRESS NEXT LEVEL TO CONTINUE'
+            : 'PRESS RESTART TO RACE AGAIN';
     frame = requestAnimationFrame(tick);
   }
   frame = requestAnimationFrame(tick);

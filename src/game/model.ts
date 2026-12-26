@@ -237,6 +237,11 @@ export class GameModel {
   private readonly random: () => number;
   private turboIndex = 0;
   private turbo: ReturnType<typeof turboSchedule> = [];
+  private scheduledPickups: ReturnType<typeof pickupSchedule> = [];
+  private lastPickupLane = 0;
+  private enemyVariants: number[] = [];
+  private lastEnemyLane = -1;
+  private lastRearSpawn = -1;
 
   constructor(random: () => number = Math.random) {
     this.random = random;
@@ -543,8 +548,13 @@ export class GameModel {
     this.speedMultiplier = 1;
     this.turboRemaining = 0;
     this.turboIndex = 0;
-    this.turbo = turboSchedule(this.level);
+    this.turbo = turboSchedule(this.level, this.random);
     this.turboNext = this.turbo[0]?.time ?? Infinity;
+    this.scheduledPickups = pickupSchedule(this.levelConfig, this.random);
+    this.lastPickupLane = 0;
+    this.enemyVariants = [];
+    this.lastEnemyLane = -1;
+    this.lastRearSpawn = -1;
     this.lastPickup = undefined;
     this.pickupNotice = 0;
     this.fireMultiplier = 1;
@@ -558,8 +568,8 @@ export class GameModel {
     this.shotCooldown = 0;
     this.rearWarning = 0;
     this.fireCooldown = 0;
-    this.enemyTimer = 0.7;
-    this.pickupNext = pickupSchedule(this.levelConfig)[0]?.time ?? Infinity;
+    this.enemyTimer = 0.4 + this.random() * 0.6;
+    this.pickupNext = this.scheduledPickups[0]?.time ?? Infinity;
     this.spawnIndex = 0;
     this.pickupIndex = 0;
     this.enemyKills = 0;
@@ -803,10 +813,11 @@ export class GameModel {
     if (this.enemyTimer <= 0) {
       this.spawnEnemy();
       this.enemyTimer =
-        CONFIG.enemySpawn / this.levelConfig.enemyFactor + this.random() * 0.6;
+        CONFIG.enemySpawn / this.levelConfig.enemyFactor +
+        (this.random() - 0.5) * 1.2;
     }
     if (this.pickupNext !== Infinity && this.elapsed >= this.pickupNext) {
-      const schedule = pickupSchedule(this.levelConfig);
+      const schedule = this.scheduledPickups;
       const item = schedule[this.pickupIndex];
       if (item) this.spawnPickup(item.kind);
       this.pickupNext = schedule[this.pickupIndex]?.time ?? Infinity;
@@ -979,16 +990,25 @@ export class GameModel {
   private spawnEnemy(): void {
     const enemy = this.enemies.find((item) => !item.active);
     if (!enemy) return;
-    const fromBehind = this.spawnIndex % 4 === 3;
+    const fromBehind =
+      this.spawnIndex >= 2 &&
+      this.spawnIndex - this.lastRearSpawn >= 3 &&
+      (this.random() < 0.3 ||
+        (this.lastRearSpawn < 0 && this.spawnIndex >= 3) ||
+        this.spawnIndex - this.lastRearSpawn >= 5);
+    if (fromBehind) this.lastRearSpawn = this.spawnIndex;
     const z = fromBehind ? 28 : -67 - this.random() * 8;
     const width = roadWidth(this.distance - z);
+    let laneIndex = Math.min(3, Math.floor(this.random() * 4));
+    if (laneIndex === this.lastEnemyLane) laneIndex = (laneIndex + 1) % 4;
+    this.lastEnemyLane = laneIndex;
     const lane = fromBehind
       ? clamp(
           Math.round(this.playerX / 4) * 4 + (this.random() > 0.5 ? 2 : -2),
           -width / 2 + 1.5,
           width / 2 - 1.5,
         )
-      : (((this.spawnIndex % 4) - 1.5) * width) / 4;
+      : ((laneIndex - 1.5) * width) / 4;
     const offset = (this.random() - 0.5) * 1.3;
     enemy.active = true;
     enemy.x = lane + offset;
@@ -998,7 +1018,17 @@ export class GameModel {
       ? CONFIG.baseSpeed + CONFIG.enemyRearSpeed
       : CONFIG.enemyMinSpeed +
         this.random() * (CONFIG.enemyMaxSpeed - CONFIG.enemyMinSpeed);
-    enemy.variant = this.spawnIndex % 3;
+    if (!this.enemyVariants.length) {
+      this.enemyVariants = [0, 1, 2];
+      for (let i = this.enemyVariants.length - 1; i > 0; i--) {
+        const j = Math.min(i, Math.floor(this.random() * (i + 1)));
+        [this.enemyVariants[i], this.enemyVariants[j]] = [
+          this.enemyVariants[j]!,
+          this.enemyVariants[i]!,
+        ];
+      }
+    }
+    enemy.variant = this.enemyVariants.pop()!;
     enemy.timer = 1 + this.random() * 2;
     enemy.fromBehind = fromBehind;
     enemy.fireTimer = fromBehind ? 0.2 : 1.1 + this.random() * 0.8;
@@ -1079,12 +1109,17 @@ export class GameModel {
     pickup.active = true;
     pickup.encountered = false;
     pickup.kind = kind ?? kinds[this.pickupIndex % kinds.length] ?? 'fire';
-    pickup.x =
-      pickup.kind === 'turbo'
-        ? 0
-        : pickup.kind === 'speed'
-          ? ([-2, 2, -2, 2][Math.floor(this.pickupIndex / 2) % 4] ?? 0)
-          : ([-5, -2, 2, 5][this.pickupIndex % 4] ?? 0);
+    if (pickup.kind === 'turbo') pickup.x = 0;
+    else {
+      const lanes = pickup.kind === 'speed' ? [-2, 2] : [-5, -2, 2, 5];
+      let lane = Math.min(
+        lanes.length - 1,
+        Math.floor(this.random() * lanes.length),
+      );
+      if (lanes[lane] === this.lastPickupLane) lane = (lane + 1) % lanes.length;
+      pickup.x = lanes[lane]!;
+    }
+    this.lastPickupLane = pickup.x;
     pickup.z =
       pickup.kind === 'turbo'
         ? -CONFIG.pickupSpawnLead - CONFIG.pickupCollectionWindow

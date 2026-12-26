@@ -1336,6 +1336,91 @@ test('pickup schedules are sparse but provide enough speed before each level jum
   );
 });
 
+test('boost timing and turbo positions vary without dropping required upgrades', () => {
+  for (const level of LEVELS) {
+    const early = pickupSchedule(level, () => 0);
+    const late = pickupSchedule(level, () => 0.99);
+    assert.equal(early.length, late.length);
+    assert.deepEqual(
+      early.map((item) => item.kind).sort(),
+      late.map((item) => item.kind).sort(),
+    );
+    assert.ok(early.some((item, index) => item.time !== late[index]!.time));
+    for (const schedule of [early, late]) {
+      assert.ok(
+        schedule.every(
+          (item, index) => index === 0 || item.time > schedule[index - 1]!.time,
+        ),
+      );
+      const speed = schedule.filter((item) => item.kind === 'speed');
+      const jump = level.jumps[0];
+      if (jump && jump.required > 1)
+        assert.ok(
+          speed.filter((item) => item.time < jump.time - 3).length >=
+            Math.ceil((jump.required - 1) / CONFIG.speedStep),
+        );
+    }
+    const first = turboSchedule(level.id, () => 0);
+    const second = turboSchedule(level.id, () => 0.99);
+    assert.equal(first.length, 2);
+    assert.equal(second.length, 2);
+    assert.ok(first[1]!.at - first[0]!.at >= 300);
+    assert.ok(second[1]!.at - second[0]!.at >= 300);
+    for (const turbo of [...first, ...second]) {
+      assert.ok(turbo.at >= CONFIG.pickupSpawnLead);
+      assert.ok(
+        turbo.at +
+          CONFIG.baseSpeed *
+            CONFIG.turboMultiplier *
+            CONFIG.worldPace *
+            CONFIG.turboDuration +
+          CONFIG.turboMargin <=
+          turbo.end,
+      );
+    }
+  }
+});
+
+test('each run keeps its randomized schedule and varies pickup and enemy lanes', () => {
+  const low = new GameModel(() => 0);
+  const high = new GameModel(() => 0.99);
+  for (const game of [low, high]) {
+    game.start();
+    game.enemyTimer = Infinity;
+    game.turboNext = Infinity;
+    const next = game.pickupNext;
+    game.step(0.01, emptyControls());
+    assert.equal(game.pickupNext, next);
+    setRaceTime(game, next);
+    game.step(0.01, emptyControls());
+    assert.ok(
+      game.pickups.some((pickup) => pickup.active && pickup.kind === 'speed'),
+    );
+  }
+  assert.notEqual(low.pickupNext, high.pickupNext);
+  assert.equal(low.pickups.find((pickup) => pickup.active)?.x, -2);
+  assert.equal(high.pickups.find((pickup) => pickup.active)?.x, 2);
+  for (const game of [low, high]) {
+    game.start();
+    game.pickupNext = Infinity;
+    game.turboNext = Infinity;
+    for (let i = 0; i < 4; i++) {
+      game.enemyTimer = 0;
+      game.step(0.01, emptyControls());
+    }
+    assert.equal(
+      new Set(
+        game.enemies
+          .filter((enemy) => enemy.active)
+          .map((enemy) => enemy.variant),
+      ).size,
+      3,
+    );
+    assert.ok(game.enemies.some((enemy) => enemy.active && enemy.fromBehind));
+  }
+  assert.notEqual(low.enemies[0]!.x, high.enemies[0]!.x);
+});
+
 test('bridge gaps and junction branches are physically rendered at their road positions', () => {
   const road = new Road();
   road.update(0);
@@ -2337,6 +2422,11 @@ test('exiting a race returns to the ready menu and clears the run', () => {
   assert.equal(game.status, 'ready');
   assert.equal(game.level, 1);
   assert.equal(game.score, 0);
+  game.startLevel(4);
+  game.status = 'over';
+  game.exit();
+  assert.equal(game.status, 'ready');
+  assert.equal(game.level, 1);
 });
 
 test('tracks split progressively and wrap over and under with circular previews', () => {

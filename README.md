@@ -68,6 +68,9 @@ the branch and add damage on contact.
   artwork, and the HUD meter drains until the burst ends before the next corner.
   Speed, fire and turbo artwork floats above the road ahead of the car and
   faces the camera; the turbo road icon is twice the size of speed and fire.
+  Speed and fire timing, pickup lanes and turbo positions vary each run; enemy
+  lanes, car types and approach patterns also vary without removing required
+  speed upgrades before jumps.
   The bullet, missile and landmine artwork is reserved for enemy fire. Every
   supplied road pickup and enemy-fire graphic switches to its matching REAL or
   SCI-FI version when the active world changes.
@@ -101,7 +104,8 @@ the branch and add damage on contact.
 - Levels progress from plain road (1), small ×1 jumps (2), ×2 jumps (3),
   ×4 jumps and gravel (4), longer jumps and sharper bends (5), snow and
   possible 360-degree spins (6), then increasingly difficult combinations
-  through level 10. Scores carry across levels.
+  through level 10. Scores carry across levels. Home on the result screen
+  returns to the start screen.
 - Cars use rounded procedural bodies, glass cabins and detailed wheels. The
   road and scenery use original procedural textures, softer lighting and
   immediate contact shadows. Procedural reflections, underglow, headlight halos

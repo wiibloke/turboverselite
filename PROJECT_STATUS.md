@@ -15,7 +15,8 @@
   and speed pickups cover the map faster; the timer reflects distance progress.
   Level completion shows progress and
   cumulative score with a Next Level button; Game Over retries the current
-  level. No VR was added; mobile has a joystick and fire button with saved
+  level. Home returns from Game Over or level completion to the start screen.
+  No VR was added; mobile has a joystick and fire button with saved
   handedness, plus icon-only Controls and Leaderboard buttons below the top bar.
 - Level 1 has no jumps; level 2 has small ×1 jumps; level 3 uses ×2; level 4
   adds ×4 jumps and gravel; level 5 adds longer jumps and sharper bends; level
@@ -103,6 +104,8 @@
 - Opponents keep their own speed; player acceleration/braking changes passing.
 - Scheduled powerups are a single speed lightning bolt and a semicircle of
   fire bullets; supplied REAL/SCI-FI PNGs replace their road and HUD artwork.
+  Speed and fire timing, pickup lanes, turbo positions and enemy approach
+  patterns vary per run while preserving required jump upgrades.
   Turbo is a separate fixed 0.7-second 16× pickup scheduled twice per track
   on long straights, with a large rear afterburner and a draining top HUD meter.
   Speed, fire and turbo artwork floats above the road ahead of the car and

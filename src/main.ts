@@ -48,6 +48,7 @@ const game = document.querySelector<HTMLElement>('#game');
 const logo = document.querySelector<HTMLElement>('#game-logo');
 const status = document.querySelector<HTMLParagraphElement>('#status');
 const play = document.querySelector<HTMLButtonElement>('#play');
+const home = document.querySelector<HTMLButtonElement>('#home');
 const layout = document.querySelector<HTMLButtonElement>('#layout');
 const touchPanel = document.querySelector<HTMLElement>('#touch-controls');
 const touchPad = document.querySelector<HTMLElement>('#touch-pad');
@@ -160,6 +161,7 @@ if (
   !viewport ||
   !status ||
   !play ||
+  !home ||
   !layout ||
   !touchPanel ||
   !touchPad ||
@@ -515,11 +517,14 @@ if (view) {
       infoTop = Math.min(infoTop, title.getBoundingClientRect().top);
     if (summary && !summary.hidden)
       infoTop = Math.min(infoTop, summary.getBoundingClientRect().top);
-    const buttonHeight = play.getBoundingClientRect().height || 120;
+    const actionsHeight =
+      play.parentElement?.getBoundingClientRect().height ||
+      play.getBoundingClientRect().height ||
+      120;
     const midpoint = (logoBottom + infoTop) / 2;
     const top = Math.max(
-      logoBottom + buttonHeight / 2 + 8,
-      Math.min(midpoint, infoTop - buttonHeight / 2 - 8),
+      logoBottom + actionsHeight / 2 + 8,
+      Math.min(midpoint, infoTop - actionsHeight / 2 - 8),
     );
     overlay.style.setProperty('--race-top', `${top}px`);
   }
@@ -649,6 +654,7 @@ if (view) {
     remote.active = model.status === 'playing';
     audio.unlock();
     play?.blur();
+    if (home) home.hidden = true;
     if (overlay) overlay.hidden = true;
     if (logo) logo.hidden = true;
     if (game) game.dataset.menu = 'false';
@@ -670,6 +676,10 @@ if (view) {
   function exitRace(): void {
     model.exit();
     if (pausePanel) pausePanel.hidden = true;
+    if (levelPanel) levelPanel.hidden = true;
+    if (leaderboardPanel) leaderboardPanel.hidden = true;
+    if (controlsPanel) controlsPanel.hidden = true;
+    if (home) home.hidden = true;
     notifications.clear();
     keyboard.clear();
     touch.clear();
@@ -681,12 +691,15 @@ if (view) {
     if (game) game.dataset.menu = 'true';
     if (title) title.hidden = true;
     if (summary) summary.hidden = true;
+    offered = false;
+    playedEndJingle = false;
     if (progress)
       progress.textContent = `LEVEL 1/${LEVELS.length} • ${LEVELS[0]!.name} • ${LEVEL_THEMES[0].name}`;
     play?.focus();
   }
   pauseResume.addEventListener('click', resumeRace);
   pauseExit.addEventListener('click', exitRace);
+  home.addEventListener('click', exitRace);
   mobileExit?.addEventListener('click', handleBack);
   function handleBack(): void {
     if (pausePanel && !pausePanel.hidden) {
@@ -731,7 +744,7 @@ if (view) {
             'button:not(:disabled), input:not(:disabled), [tabindex="0"]',
           ),
         ]
-      : [play, layout, leaderboardButton].filter(
+      : [play, home, layout, leaderboardButton].filter(
           (item): item is HTMLButtonElement => !!item,
         );
     const visible = focusables.filter(
@@ -854,6 +867,8 @@ if (view) {
     const dt = Math.min(wallDt, 0.05);
     previous = now;
     if (mobileExit) mobileExit.hidden = model.status !== 'playing';
+    if (home)
+      home.hidden = !(model.showGameOver || model.status === 'complete');
     remote.active =
       model.status === 'playing' &&
       (!leaderboardPanel || leaderboardPanel.hidden) &&

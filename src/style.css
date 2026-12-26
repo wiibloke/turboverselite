@@ -572,6 +572,21 @@ button:focus-visible {
 .overlay-actions #play {
   margin-top: 0;
 }
+#home {
+  min-width: 7rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid #83f1fa;
+  background: #101b32;
+  color: #edf8ff;
+  font-size: 0.8rem;
+}
+#home[hidden] {
+  display: none;
+}
+#home:hover,
+#home:focus-visible {
+  background: #327da1;
+}
 #touch-controls {
   position: absolute;
   z-index: 4;

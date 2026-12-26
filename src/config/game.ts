@@ -813,6 +813,7 @@ export function roadsideClear(
 
 export function pickupSchedule(
   level: LevelDefinition,
+  random: () => number = () => 0.5,
 ): { time: number; kind: PickupKind }[] {
   const schedule: { time: number; kind: PickupKind }[] = [];
   const required = Math.max(1, ...level.jumps.map((jump) => jump.required));
@@ -820,10 +821,11 @@ export function pickupSchedule(
     required <= 1 ? 0 : Math.ceil((required - 1) / CONFIG.speedStep);
   const count = level.id <= 2 ? 2 : needed + 2;
   const firstJump = level.jumps[0]?.time ?? CONFIG.duration;
+  const jitter = (range: number) => (random() - 0.5) * range * 2;
   if (level.id <= 2) {
     schedule.push(
-      { time: 8 * LEVEL_TIME_SCALE, kind: 'speed' },
-      { time: 24 * LEVEL_TIME_SCALE, kind: 'speed' },
+      { time: 8 * LEVEL_TIME_SCALE + jitter(4), kind: 'speed' },
+      { time: 24 * LEVEL_TIME_SCALE + jitter(4), kind: 'speed' },
     );
   } else {
     const spacing = Math.min(
@@ -837,22 +839,33 @@ export function pickupSchedule(
       1,
       firstJump - 5 * LEVEL_TIME_SCALE - (count - 1) * spacing,
     );
+    const minimumGap = Math.min(2, spacing * 0.65);
     for (let i = 0; i < count; i++)
-      schedule.push({ time: start + i * spacing, kind: 'speed' });
+      schedule.push({
+        time: Math.max(
+          i === 0 ? 1 : schedule[i - 1]!.time + minimumGap,
+          Math.min(
+            firstJump - 3,
+            start + i * spacing + jitter(Math.min(2.5, spacing * 0.3)),
+          ),
+        ),
+        kind: 'speed',
+      });
   }
   const extras: [number, PickupKind][] = [[14 * LEVEL_TIME_SCALE, 'fire']];
   if (level.id % 3 === 1) extras.push([55 * LEVEL_TIME_SCALE, 'fire']);
   for (const [time, kind] of extras) {
-    let slot = time;
+    let slot = Math.max(1, time + jitter(8));
     while (schedule.some((item) => Math.abs(item.time - slot) < 1.5))
       slot += 1.5;
-    schedule.push({ time: slot, kind });
+    schedule.push({ time: Math.min(CONFIG.duration - 5, slot), kind });
   }
   return schedule.sort((a, b) => a.time - b.time);
 }
 
 export function turboSchedule(
   level: number,
+  random: () => number = () => 0.5,
 ): { at: number; end: number; time: number }[] {
   const travel =
     CONFIG.baseSpeed *
@@ -882,7 +895,7 @@ export function turboSchedule(
       return penalty + before + after;
     }, 0);
   const sections = straightSections(level, RACE_DISTANCE)
-    .flatMap((section) => {
+    .map((section) => {
       const candidates: {
         at: number;
         end: number;
@@ -890,7 +903,14 @@ export function turboSchedule(
         penalty: number;
       }[] = [];
       const latest = section.end - travel - CONFIG.turboMargin;
-      for (let at = section.start + CONFIG.turboMargin; at <= latest; at += 8) {
+      for (
+        let at = Math.max(
+          section.start + CONFIG.turboMargin,
+          CONFIG.pickupSpawnLead,
+        );
+        at <= latest;
+        at += 8
+      ) {
         const end = at + travel;
         if (clear(at, end))
           candidates.push({
@@ -900,16 +920,39 @@ export function turboSchedule(
             penalty: splitPenalty(at, end),
           });
       }
-      return candidates
-        .sort((a, b) => a.penalty - b.penalty || a.at - b.at)
-        .slice(0, 1);
+      return candidates.sort((a, b) => a.penalty - b.penalty || a.at - b.at);
     })
-    .sort((a, b) => a.at - b.at);
-  const first = sections[0];
+    .filter((candidates) => candidates.length > 0);
+  const choose = (candidates: (typeof sections)[number]) => {
+    const minimum = candidates[0]!.penalty;
+    const preferred = candidates.filter((item) => item.penalty === minimum);
+    return preferred[
+      Math.min(preferred.length - 1, Math.floor(random() * preferred.length))
+    ]!;
+  };
+  const first = sections[0] ? choose(sections[0]) : undefined;
   if (!first) return [];
-  const second = sections
-    .filter((section) => section.at - first.at >= 300)
-    .sort((a, b) => a.penalty - b.penalty || b.at - a.at)[0];
+  const eligible = sections
+    .map((candidates) =>
+      candidates.filter((candidate) => candidate.at - first.at >= 300),
+    )
+    .filter((candidates) => candidates.length > 0);
+  const minimum = Math.min(
+    ...eligible.map((candidates) => candidates[0]!.penalty),
+  );
+  const preferred = eligible.filter(
+    (candidates) => candidates[0]!.penalty === minimum,
+  );
+  const second = preferred.length
+    ? choose(
+        preferred[
+          Math.min(
+            preferred.length - 1,
+            Math.floor(random() * preferred.length),
+          )
+        ]!,
+      )
+    : undefined;
   return [first, ...(second ? [second] : [])].map(({ at, end, time }) => ({
     at,
     end,

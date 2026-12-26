@@ -14,6 +14,7 @@ import {
   splitRibbonGeometry,
   splitClearance,
   groundHeight,
+  mainRoadBlend,
   roadsideClear,
   shoreProfile,
   sceneryOffset,
@@ -35,10 +36,21 @@ import {
   emptyControls,
   projectilePosition,
 } from '../src/game/model.ts';
-import { Road, roadSegment } from '../src/environment/road.ts';
-import { createCar } from '../src/player/car.ts';
+import {
+  Road,
+  hillVisibility,
+  roadSegment,
+  roadSurfaceSegment,
+} from '../src/environment/road.ts';
+import { createCar, setCarEnvironment } from '../src/player/car.ts';
 import { surfaceTexture } from '../src/environment/textures.ts';
-import { Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three';
+import {
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  Vector3,
+} from 'three';
 import { getHazard, WARNING_ICON } from '../src/ui/hazard.ts';
 import {
   fireProgress,
@@ -57,7 +69,16 @@ import {
   cameraTracking,
   sunPosition,
 } from '../src/core/camera.ts';
-import { keyboardKeys } from '../src/input/keyboard.ts';
+import { isEscapeKey, keyboardKeys } from '../src/input/keyboard.ts';
+import { detectDevice, preferredControlMode } from '../src/input/device.ts';
+import {
+  readRemoteOrientation,
+  remoteAction,
+  remoteDirection,
+  remoteKey,
+  remoteKeys,
+} from '../src/input/remote.ts';
+import { remoteDiagram } from '../src/ui/remotes.ts';
 import {
   pickupArtwork,
   pickupFloatHeight,
@@ -140,6 +161,50 @@ test('straights stay stable and steering counters gentle outward corner drift', 
   assert.ok(coasting.playerX > -4);
   assert.ok(steering.playerX - coasting.playerX > 2);
   assert.equal(coasting.crashes, 0);
+});
+
+test('sci-fi hides only the wheels and keeps the same car body', () => {
+  const car = createCar();
+  const body = car.group.getObjectByName('car-body');
+  assert.equal(car.wheels.children.length, 4);
+  assert.equal(car.wheels.visible, true);
+  setCarEnvironment(car, 'sci-fi');
+  assert.equal(car.wheels.visible, false);
+  assert.equal(car.group.getObjectByName('car-body'), body);
+  assert.equal(body?.visible, true);
+  setCarEnvironment(car, 'real');
+  assert.equal(car.wheels.visible, true);
+});
+
+test('sci-fi adds only a small steering reversal inertia', () => {
+  const real = new GameModel(() => 0.5);
+  const sciFi = new GameModel(() => 0.5);
+  for (const game of [real, sciFi]) {
+    game.start();
+    game.enemyTimer = Infinity;
+    game.pickupNext = Infinity;
+    game.turboNext = Infinity;
+    game.steering = -1;
+  }
+  sciFi.environment = 'sci-fi';
+  real.step(0.05, { ...emptyControls(), right: true });
+  sciFi.step(0.05, { ...emptyControls(), right: true });
+  assert.ok(sciFi.steering < real.steering);
+  assert.ok(real.steering - sciFi.steering < 0.3);
+  for (let i = 0; i < 24; i++) {
+    real.step(1 / 60, { ...emptyControls(), right: true });
+    sciFi.step(1 / 60, { ...emptyControls(), right: true });
+  }
+  assert.equal(real.steering, 1);
+  assert.equal(sciFi.steering, 1);
+  const neutral = new GameModel(() => 0.5);
+  neutral.start();
+  neutral.environment = 'sci-fi';
+  neutral.enemyTimer = Infinity;
+  neutral.pickupNext = Infinity;
+  neutral.turboNext = Infinity;
+  neutral.step(0.05, { ...emptyControls(), right: true });
+  assert.equal(neutral.steering, 0.5);
 });
 
 test('opponents and pickups keep their road-relative lanes through bends', () => {
@@ -451,7 +516,7 @@ test('junction signs and obstacles do not appear on overlapping split roads', ()
 test('world transition signs are overhead and only label the changing route', () => {
   const road = new Road();
   const junction = JUNCTIONS[0]!;
-  road.update(junction.at - 50 + CONFIG.playerZ);
+  road.update(junction.at - 50 + CONFIG.playerZ, [], 1, [], 0, [], 1, -8);
   const group = road.group.getObjectByName(`road-junction-${junction.at}`);
   assert.ok(group);
   const gantry = group.getObjectByName('junction-gantry');
@@ -459,8 +524,14 @@ test('world transition signs are overhead and only label the changing route', ()
   assert.equal(gantry.visible, true);
   assert.equal(group.getObjectByName('transition-sci-fi')?.visible, true);
   assert.equal(group.getObjectByName('transition-real')?.visible, false);
-  road.setEnvironment('sci-fi');
   road.update(junction.at - 50 + CONFIG.playerZ);
+  assert.equal(gantry.visible, false);
+  assert.equal(group.getObjectByName('transition-sci-fi')?.visible, false);
+  road.setEnvironment('sci-fi');
+  road.update(junction.at - 50 + CONFIG.playerZ, [], 1, [], 0, [], 1, -8);
+  assert.equal(gantry.visible, false);
+  road.update(junction.at - 50 + CONFIG.playerZ);
+  assert.equal(gantry.visible, true);
   assert.equal(group.getObjectByName('transition-sci-fi')?.visible, false);
   assert.equal(group.getObjectByName('transition-real')?.visible, true);
   road.update(junction.at + CONFIG.playerZ + 1);
@@ -471,6 +542,10 @@ test('world transition signs are overhead and only label the changing route', ()
   );
   const game = new GameModel(() => 0.5);
   game.start();
+  game.distance = junction.at + CONFIG.playerZ - 50;
+  assert.equal(Boolean(game.upcomingJunction), false);
+  game.playerX = -8;
+  assert.equal(game.upcomingJunction?.at, junction.at);
   game.distance = junction.at + CONFIG.playerZ + 1;
   assert.equal(game.upcomingJunction, undefined);
 });
@@ -545,6 +620,56 @@ test('split transitions stay continuous and terrain is anchored to each world po
   road.update(zone.at + zone.length + 70, [], 1, [], 0, [], 6);
   assert.equal(road.group.getObjectByName('split-road-1')?.visible, true);
   assert.ok(road.group.getObjectByName('roadside-grass'));
+  assert.equal(mainRoadBlend(0), 1);
+  assert.equal(mainRoadBlend(0.05), 0);
+  assert.ok(mainRoadBlend(0.025) > 0 && mainRoadBlend(0.025) < 1);
+});
+
+test('main road strips are clipped at split boundaries instead of overlaying branches', () => {
+  const zone = splitSchedule(6)[0]!;
+  const entry = zone.at - 110;
+  const exit = zone.at + zone.length + 110;
+  const before = roadSurfaceSegment(entry - 2, 8, [], 6);
+  assert.ok(before);
+  assert.equal(before.center + before.depth / 2, entry);
+  assert.equal(roadSurfaceSegment(entry + 10, 8, [], 6), undefined);
+  const after = roadSurfaceSegment(exit + 2, 8, [], 6);
+  assert.ok(after);
+  assert.equal(after.center - after.depth / 2, exit);
+  const road = new Road();
+  road.update(zone.at + CONFIG.playerZ, [], 1, [], 0, [], 6);
+  assert.ok(
+    road.group.children
+      .filter((child) => child.name === 'road-strip')
+      .every((child) => !child.visible),
+  );
+});
+
+test('jump landings continue flat into their surface without a second ramp', () => {
+  const game = new GameModel(() => 0.5);
+  game.startLevel(4);
+  const jump = game.levelJumps[0]!;
+  const patch = game.levelPatches.find((item) => item.id === 100 + jump.id);
+  assert.ok(patch);
+  assert.equal(patch.at, jump.at + jump.length);
+  assert.equal(patch.fadeStart, false);
+  assert.ok(patch.length >= 22);
+  const road = new Road();
+  road.update(
+    jump.at + CONFIG.playerZ,
+    game.levelJumps,
+    1,
+    game.levelPatches,
+    0,
+    [],
+    4,
+  );
+  const group = road.group.getObjectByName(`bridge-jump-${jump.id}`);
+  const gap = group?.getObjectByName('jump-gap');
+  const landing = group?.getObjectByName('jump-landing');
+  assert.ok(gap instanceof Mesh);
+  assert.equal(landing, undefined);
+  assert.equal(gap.geometry.getAttribute('position').getY(0), 0);
 });
 
 test('split barriers are continuous curved rails instead of segmented boxes', () => {
@@ -634,28 +759,141 @@ test('real scenery has intermittent shores and safe clearance on level ten', () 
   assert.ok(width() > 5);
 });
 
-test('surface patches feather their edges and keep lane markings above them', () => {
+test('road surfaces blend inside the asphalt without an overlay or a halfway fade', () => {
   const road = new Road();
   const patch = {
     id: 1,
     kind: 'sand' as const,
     at: 100,
     time: 0,
-    duration: 4,
-    length: 65,
+    duration: CONFIG.roadPatchDuration,
+    length: RACE_PACE * CONFIG.roadPatchDuration,
   };
   road.update(110, [], 1, [patch], 0, [], 1);
-  const group = road.group.getObjectByName('road-patch-1');
-  const mesh = group?.children[0];
+  assert.equal(road.group.getObjectByName('road-patch-1'), undefined);
+  const mesh = road.group.children.find(
+    (child) =>
+      child.name === 'road-strip' &&
+      child.visible &&
+      child instanceof Mesh &&
+      child.material instanceof MeshStandardMaterial &&
+      child.material.customProgramCacheKey() === 'road-surfaces',
+  );
   assert.ok(mesh instanceof Mesh);
   assert.ok(mesh.material instanceof MeshStandardMaterial);
-  assert.equal(mesh.material.transparent, true);
-  assert.equal(mesh.material.depthWrite, false);
-  assert.ok(mesh.material.alphaMap);
+  assert.equal(mesh.material.transparent, false);
+  assert.equal(mesh.material.depthWrite, true);
+  assert.equal(mesh.material.customProgramCacheKey(), 'road-surfaces');
+  assert.ok(
+    road.group.children.some(
+      (child) =>
+        child.name === 'road-strip' &&
+        child.visible &&
+        child instanceof Mesh &&
+        child.material instanceof MeshStandardMaterial &&
+        child.material.customProgramCacheKey() !== 'road-surfaces',
+    ),
+  );
+  const shader = {
+    uniforms: {} as Record<string, { value: unknown }>,
+    vertexShader: '#include <common>\n#include <begin_vertex>',
+    fragmentShader: '#include <common>\n#include <map_fragment>',
+  };
+  Reflect.apply(mesh.material.onBeforeCompile, mesh.material, [shader]);
+  assert.match(shader.vertexShader, /vRoadWorld = roadWorld/);
+  assert.match(
+    shader.fragmentShader,
+    /smoothstep\(vRoadPatch\.x, vRoadPatch\.x \+ vRoadPatch\.z/,
+  );
+  assert.match(
+    shader.fragmentShader,
+    /smoothstep\(vRoadPatch\.y - vRoadPatch\.w, vRoadPatch\.y/,
+  );
+  assert.match(shader.fragmentShader, /diffuseColor\.rgb = mix/);
+  assert.ok(shader.uniforms.roadGravel);
+  assert.ok(shader.uniforms.roadSnow);
+  const range = mesh.geometry.getAttribute('roadPatch');
+  assert.deepEqual(
+    [range.getX(0), range.getY(0), range.getZ(0), range.getW(0)],
+    [patch.at, patch.at + patch.length, 8, 8],
+  );
+  assert.equal(mesh.geometry.getAttribute('roadKind').getX(0), 3);
   const uv = mesh.geometry.getAttribute('uv');
-  assert.equal(uv.getY(0), 0);
-  assert.equal(uv.getY(uv.count - 2), 1);
-  assert.ok(mesh.geometry.getAttribute('position').getY(0) < 0.08);
+  const world = mesh.geometry.getAttribute('roadWorld');
+  assert.ok(world);
+  assert.ok(uv.getY(0) > 0);
+  assert.equal(world.getX(0), world.getX(1));
+  assert.ok(world.getX(world.count - 1) > world.getX(0));
+  assert.equal(mesh.geometry.getAttribute('position').getY(0), 0);
+  road.update(110, [], 1, [], 0, [], 1);
+  assert.ok(
+    road.group.children
+      .filter((child) => child.name === 'road-strip' && child instanceof Mesh)
+      .every(
+        (child) =>
+          child instanceof Mesh &&
+          child.material instanceof MeshStandardMaterial &&
+          child.material.customProgramCacheKey() !== 'road-surfaces',
+      ),
+  );
+});
+
+test('gravel and snow patches never overlap jump gaps or their landing surfaces', () => {
+  assert.ok(CONFIG.roadPatchDuration > 4);
+  for (const level of LEVELS) {
+    const times = [...level.gravel, ...level.snow].sort((a, b) => a - b);
+    for (const [index, time] of times.entries()) {
+      const start = time * RACE_PACE;
+      const end = start + RACE_PACE * CONFIG.roadPatchDuration;
+      if (index > 0)
+        assert.ok(
+          start - times[index - 1]! * RACE_PACE >=
+            RACE_PACE * CONFIG.roadPatchDuration + 8,
+        );
+      for (const jump of level.jumps) {
+        const jumpStart = jump.time * RACE_PACE;
+        const jumpEnd = jumpStart + jump.length + CONFIG.landingMinLength;
+        assert.ok(
+          end <= jumpStart - 8 || start >= jumpEnd + 8,
+          `level ${level.id} patch ${start} overlaps jump ${jumpStart}`,
+        );
+      }
+    }
+  }
+  assert.equal(LEVELS[5]!.snow.length, 3);
+  assert.equal(LEVELS[9]!.gravel.length, 4);
+  assert.equal(LEVELS[9]!.snow.length, 4);
+});
+
+test('alternative surfaces stay active through their extended length', () => {
+  const game = new GameModel(() => 0.5);
+  game.startLevel(4);
+  const gravel = game.levelConfig.gravel[0]!;
+  game.distance = (gravel + 4.1) * RACE_PACE + CONFIG.playerZ;
+  assert.equal(game.gravelActive, true);
+  game.distance =
+    (gravel + CONFIG.roadPatchDuration + 0.1) * RACE_PACE + CONFIG.playerZ;
+  assert.equal(game.gravelActive, false);
+  game.startLevel(6);
+  const snow = game.levelConfig.snow[0]!;
+  game.distance = (snow + 4.1) * RACE_PACE + CONFIG.playerZ;
+  assert.equal(game.snowActive, true);
+  game.distance =
+    (snow + CONFIG.roadPatchDuration + 0.1) * RACE_PACE + CONFIG.playerZ;
+  assert.equal(game.snowActive, false);
+});
+
+test('Escape is recognized across desktop key variants', () => {
+  assert.equal(
+    isEscapeKey({ key: 'Escape', code: 'Escape', keyCode: 27 }),
+    true,
+  );
+  assert.equal(isEscapeKey({ key: 'Esc', code: '', keyCode: 0 }), true);
+  assert.equal(isEscapeKey({ key: '', code: '', keyCode: 27 }), true);
+  assert.equal(
+    isEscapeKey({ key: 'Enter', code: 'Enter', keyCode: 13 }),
+    false,
+  );
 });
 
 test('real terrain textures follow the level environment and the sun stays fixed in world space', () => {
@@ -679,6 +917,24 @@ test('real terrain textures follow the level environment and the sun stays fixed
   assert.ok(samples.some((sample) => sample.visible));
   assert.ok(samples.some((sample) => !sample.visible));
   assert.ok(new Set(samples.map((sample) => Math.round(sample.x))).size > 2);
+});
+
+test('terrain hills are radial mounds without flat square surfaces over the road', () => {
+  const road = new Road();
+  const hills = road.group.getObjectByName('real-hills');
+  assert.ok(hills instanceof Mesh);
+  const positions = hills.geometry.getAttribute('position');
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i);
+    const z = positions.getZ(i);
+    assert.ok(x * x + z * z <= 1.0001);
+    assert.ok(!(Math.abs(x) > 0.99 && Math.abs(z) > 0.99));
+  }
+  assert.ok(positions.getY(0) > 0.8);
+  assert.ok(positions.getY(positions.count - 1) < 0.001);
+  assert.ok(hills.geometry.getAttribute('uv'));
+  assert.equal(hillVisibility(-20), 0);
+  assert.equal(hillVisibility(-45), 1);
 });
 
 test('roadside obstacles stay at their fixed road-relative position', () => {
@@ -1555,6 +1811,65 @@ test('touch controls merge with keyboard and handedness defaults safely', () => 
   );
 });
 
+test('mobile and TV devices choose appropriate controls and remote keys rotate correctly', () => {
+  assert.equal(
+    detectDevice({ userAgent: 'Mozilla/5.0 iPhone', maxTouchPoints: 5 }),
+    'mobile',
+  );
+  assert.equal(
+    detectDevice({
+      userAgent: 'Macintosh',
+      platform: 'MacIntel',
+      maxTouchPoints: 5,
+    }),
+    'mobile',
+  );
+  assert.equal(
+    detectDevice({ userAgent: 'Mozilla/5.0 AFTMM Build/123 Android TV' }),
+    'fire-tv',
+  );
+  assert.equal(
+    detectDevice({ userAgent: 'Mozilla/5.0 AppleTV/tvOS 18' }),
+    'apple-tv',
+  );
+  assert.equal(
+    detectDevice({ userAgent: 'Mozilla/5.0 Macintosh', maxTouchPoints: 0 }),
+    'desktop',
+  );
+  assert.equal(preferredControlMode('mobile'), 'touch');
+  assert.equal(preferredControlMode('fire-tv'), 'remote');
+  assert.equal(preferredControlMode('apple-tv'), 'remote');
+  assert.equal(readControlMode('remote', 'keyboard'), 'remote');
+  assert.equal(readRemoteOrientation('right'), 'right');
+  assert.equal(remoteDirection('ArrowUp', 'left'), 'left');
+  assert.equal(remoteDirection('ArrowRight', 'left'), 'up');
+  assert.equal(remoteDirection('ArrowUp', 'right'), 'right');
+  assert.equal(remoteDirection('ArrowLeft', 'right'), 'up');
+  assert.equal(remoteAction('ArrowUp', 'left'), 'left');
+  assert.equal(remoteAction('ArrowRight', 'left'), 'accelerate');
+  assert.equal(remoteAction('PlayPause', 'left'), 'shoot');
+  assert.equal(
+    remoteKey({ key: 'MediaPlayPause', code: '', keyCode: 0 }),
+    'PlayPause',
+  );
+  assert.equal(remoteKey({ key: '', code: '', keyCode: 179 }), 'PlayPause');
+  assert.equal(remoteKeys('left').accelerate, 'Right');
+  assert.match(remoteDiagram('fire-tv', 'left'), /rotate\(-90\)/);
+  assert.match(remoteDiagram('apple-tv', 'right'), /Apple TV/);
+});
+
+test('far road markings remain present beyond the near dash pool', () => {
+  const road = new Road();
+  road.update(100, [], 1, [], 0, [], 1);
+  for (let i = 1; i <= 3; i++) {
+    const dash = road.group.getObjectByName(`far-lane-divider-${i}`);
+    assert.ok(dash instanceof Mesh);
+    assert.ok(dash.material instanceof MeshStandardMaterial);
+    assert.equal(dash.material.fog, false);
+    assert.ok(dash.material.alphaMap);
+  }
+});
+
 test('trees have immediate contact shadows as well as real shadow casting', () => {
   const road = new Road();
   let shadows = 0;
@@ -1672,7 +1987,7 @@ test('jump gaps and ramps follow the road curvature instead of floating straight
   assert.ok(gap instanceof Mesh);
   assert.ok(ramp instanceof Mesh);
   const positions = gap.geometry.getAttribute('position');
-  assert.ok(Math.abs(positions.getY(0) - 0.02) < 0.0001);
+  assert.equal(positions.getY(0), 0);
   assert.ok(Math.abs(positions.getX(0) + roadWidth(jump.at) / 2) < 0.01);
   assert.ok(Math.abs(positions.getX(1) - roadWidth(jump.at) / 2) < 0.01);
   const rampPositions = ramp.geometry.getAttribute('position');
@@ -2112,11 +2427,9 @@ test('camera centers the selected road and only shifts sideways under an overlap
   const center = roadCenter(world, 1, 6);
   assert.equal(cameraTracking(world, 1, 1, 1).x, roadCenter(world, 1, 1));
   assert.equal(cameraTracking(world, 1, 6, 1).x, center);
-  assert.ok(
-    Math.abs(cameraTracking(world, 1, 6, -1).x - (center - 39)) < 0.001,
-  );
+  assert.ok(Math.abs(cameraTracking(world, 1, 6, -1).x - (center - 8)) < 0.001);
   assert.equal(cameraTracking(world, 1, 6, -1).lookX, center);
-  assert.ok(cameraTracking(world + 35, 1, 6, -1).x > center - 39);
+  assert.ok(cameraTracking(world + 35, 1, 6, -1).x > center - 8);
   assert.equal(
     cameraTracking(zone.at + zone.length + 111, 1, 6, -1).obscured,
     false,
@@ -2128,6 +2441,28 @@ test('camera centers the selected road and only shifts sideways under an overlap
     roadCenter(entry, 1, 6) + track.offset,
   );
   assert.equal(cameraTracking(entry, 1, 6, -1).obscured, false);
+});
+
+test('the upper split surface fades only while the selected car is underneath', () => {
+  const road = new Road();
+  const zone = splitSchedule(6)[0]!;
+  const world = zone.at + zone.length / 2;
+  road.update(world + CONFIG.playerZ, [], 1, [], 0, [], 6);
+  road.setOcclusion(world, 6, -1);
+  const lower = road.group.getObjectByName('split-road-1');
+  const upper = road.group.getObjectByName('split-road-2');
+  assert.ok(lower instanceof Group && upper instanceof Group);
+  const lowerRoad = lower.getObjectByName('split-road-surface');
+  const upperRoad = upper.getObjectByName('split-road-surface');
+  assert.ok(lowerRoad instanceof Mesh && upperRoad instanceof Mesh);
+  assert.ok(
+    lowerRoad.material instanceof MeshStandardMaterial &&
+      upperRoad.material instanceof MeshStandardMaterial,
+  );
+  assert.equal(lowerRoad.material.opacity, 1);
+  assert.ok(upperRoad.material.opacity < 0.4);
+  road.setOcclusion(zone.at + zone.length + 111, 6, -1);
+  assert.equal(upperRoad.material.opacity, 1);
 });
 
 test('narrow cameras zoom out enough to retain both shoulders and the driver', () => {

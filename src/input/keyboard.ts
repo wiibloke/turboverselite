@@ -7,9 +7,21 @@ export function keyboardKeys(layout: Layout): readonly string[] {
     : ['KeyO', 'KeyP', 'KeyQ', 'KeyA'];
 }
 
+export function isEscapeKey(
+  event: Pick<KeyboardEvent, 'key' | 'code' | 'keyCode'>,
+): boolean {
+  return (
+    event.key === 'Escape' ||
+    event.key === 'Esc' ||
+    event.code === 'Escape' ||
+    event.keyCode === 27
+  );
+}
+
 export class Keyboard {
   readonly controls = emptyControls();
   layout: Layout = 'arrows';
+  enabled = true;
   private readonly down = new Set<string>();
 
   constructor() {
@@ -32,6 +44,7 @@ export class Keyboard {
   }
 
   private keydown = (event: KeyboardEvent): void => {
+    if (!this.enabled) return;
     if (this.isControl(event.code)) {
       event.preventDefault();
       this.down.add(event.code);
@@ -40,6 +53,7 @@ export class Keyboard {
   };
 
   private keyup = (event: KeyboardEvent): void => {
+    if (!this.enabled) return;
     if (this.isControl(event.code)) event.preventDefault();
     this.down.delete(event.code);
     this.sync();

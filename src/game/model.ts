@@ -17,6 +17,7 @@ import {
   turboSchedule,
   junctionSchedule,
   junctionTransition,
+  junctionRoute,
   playerBoundary,
   roadCurvature,
   roadPoint,
@@ -295,8 +296,8 @@ export class GameModel {
     ].map((patch) => ({
       ...patch,
       at: patch.time * RACE_PACE,
-      duration: 4,
-      length: RACE_PACE * 4,
+      duration: CONFIG.roadPatchDuration,
+      length: RACE_PACE * CONFIG.roadPatchDuration,
     }));
     for (const jump of this.levelJumps) {
       patches.push({
@@ -304,8 +305,9 @@ export class GameModel {
         kind: jump.surface ?? 'gravel',
         time: jump.time ?? 0,
         at: jump.at + jump.length,
-        duration: 1,
+        duration: CONFIG.landingTargetDuration,
         length: this.landingLength(jump.surface ?? 'gravel'),
+        fadeStart: false,
       });
     }
 
@@ -357,7 +359,9 @@ export class GameModel {
     const world = this.distance - CONFIG.playerZ;
     if (splitProfile(world, this.level, 1).active) return false;
     return this.levelConfig.gravel.some(
-      (time) => world >= time * RACE_PACE && world < (time + 4) * RACE_PACE,
+      (time) =>
+        world >= time * RACE_PACE &&
+        world < (time + CONFIG.roadPatchDuration) * RACE_PACE,
     );
   }
 
@@ -365,7 +369,9 @@ export class GameModel {
     const world = this.distance - CONFIG.playerZ;
     if (splitProfile(world, this.level, 1).active) return false;
     return this.levelConfig.snow.some(
-      (time) => world >= time * RACE_PACE && world < (time + 4) * RACE_PACE,
+      (time) =>
+        world >= time * RACE_PACE &&
+        world < (time + CONFIG.roadPatchDuration) * RACE_PACE,
     );
   }
 
@@ -463,7 +469,11 @@ export class GameModel {
       (junction) =>
         junction.at > world &&
         junction.at - world < 90 &&
-        !!junctionTransition(junction, this.environment),
+        !!junctionTransition(
+          junction,
+          this.environment,
+          junctionRoute(junction, this.playerX),
+        ),
     );
   }
 
@@ -670,10 +680,14 @@ export class GameModel {
         );
     this.distancePoints += travel * CONFIG.distanceScore * scoreRate;
     const direction = Number(controls.right) - Number(controls.left);
+    const reversing =
+      this.environment === 'sci-fi' &&
+      direction !== 0 &&
+      this.steering * direction < -0.05;
     this.steering = approach(
       this.steering,
       direction,
-      CONFIG.steerResponse * dt,
+      (reversing ? CONFIG.sciFiSteerReversal : CONFIG.steerResponse) * dt,
     );
     const world = this.distance - CONFIG.playerZ;
     const previousWorld = previousDistance - CONFIG.playerZ;
@@ -728,7 +742,9 @@ export class GameModel {
     if (this.snowActive) {
       this.playerX += Math.sin(this.elapsed * 5) * 4 * dt;
       const patch = this.levelConfig.snow.find(
-        (time) => world >= time * RACE_PACE && world < (time + 4) * RACE_PACE,
+        (time) =>
+          world >= time * RACE_PACE &&
+          world < (time + CONFIG.roadPatchDuration) * RACE_PACE,
       );
       if (patch !== undefined && !this.snowTriggered.has(patch)) {
         this.snowTriggered.add(patch);
@@ -1124,9 +1140,7 @@ export class GameModel {
     );
     if (!junction) return;
     this.passedJunctions.add(junction.at);
-    const branch =
-      Math.sign(this.playerX) === junction.side &&
-      Math.abs(this.playerX) >= roadWidth(world) / 2 - 0.8;
+    const branch = junctionRoute(junction, this.playerX) === 'branch';
     const environment = branch ? junction.branch : junction.main;
     if (environment !== this.environment) {
       this.environment = environment;

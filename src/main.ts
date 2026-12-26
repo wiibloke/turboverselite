@@ -1,5 +1,14 @@
 import { GameModel } from './game/model.ts';
-import { Keyboard, keyboardKeys } from './input/keyboard.ts';
+import { Keyboard, isEscapeKey, keyboardKeys } from './input/keyboard.ts';
+import { detectDevice, preferredControlMode } from './input/device.ts';
+import {
+  REMOTE_ORIENTATION_COOKIE,
+  RemoteControls,
+  readRemoteOrientation,
+  remoteKeys,
+  type RemoteMenuAction,
+  type RemoteOrientation,
+} from './input/remote.ts';
 import {
   CONTROL_COOKIE,
   CONTROL_MODE_COOKIE,
@@ -31,6 +40,7 @@ import { iconUrl } from './ui/icons.ts';
 import { trackNote, trackScene } from './ui/tracks.ts';
 import { PROGRESS_COOKIE, readUnlocked, unlockLevel } from './ui/progress.ts';
 import { renderRaceFlag } from './ui/flag.ts';
+import { remoteDiagram } from './ui/remotes.ts';
 import './style.css';
 
 const viewport = document.querySelector<HTMLDivElement>('#viewport');
@@ -65,9 +75,23 @@ const effectsValue = document.querySelector('#effects-value');
 const modeKeyboard =
   document.querySelector<HTMLButtonElement>('#mode-keyboard');
 const modeTouch = document.querySelector<HTMLButtonElement>('#mode-touch');
+const modeRemote = document.querySelector<HTMLButtonElement>('#mode-remote');
 const keyboardOptions =
   document.querySelector<HTMLElement>('#keyboard-options');
 const touchOptions = document.querySelector<HTMLElement>('#touch-options');
+const remoteOptions = document.querySelector<HTMLElement>('#remote-options');
+const remoteLeft = document.querySelector<HTMLButtonElement>('#remote-left');
+const remoteRight = document.querySelector<HTMLButtonElement>('#remote-right');
+const remoteUpright =
+  document.querySelector<HTMLButtonElement>('#remote-upright');
+const remoteDevice = document.querySelector('#remote-device');
+const remoteMapping = document.querySelector('#remote-mapping');
+const fireRemoteDiagram = document.querySelector<HTMLElement>(
+  '#remote-fire-diagram',
+);
+const appleRemoteDiagram = document.querySelector<HTMLElement>(
+  '#remote-apple-diagram',
+);
 const levelPanel = document.querySelector<HTMLElement>('#level-panel');
 const levelOptions = document.querySelector<HTMLElement>('#level-options');
 const levelClose = document.querySelector<HTMLButtonElement>('#level-close');
@@ -80,6 +104,7 @@ const title = document.querySelector<HTMLElement>('#overlay-title');
 const summary = document.querySelector<HTMLElement>('#overlay-summary');
 const damage = document.querySelector('#damage');
 const damageMeter = document.querySelector<HTMLElement>('#damage-meter');
+const mobileExit = document.querySelector<HTMLButtonElement>('#mobile-exit');
 const score = document.querySelector('#score');
 const speed = document.querySelector('#speed');
 const speedMeter = document.querySelector<HTMLElement>('#speed-meter');
@@ -148,8 +173,17 @@ if (
   !controlMessage ||
   !modeKeyboard ||
   !modeTouch ||
+  !modeRemote ||
   !keyboardOptions ||
   !touchOptions ||
+  !remoteOptions ||
+  !remoteLeft ||
+  !remoteRight ||
+  !remoteUpright ||
+  !remoteDevice ||
+  !remoteMapping ||
+  !fireRemoteDiagram ||
+  !appleRemoteDiagram ||
   !levelPanel ||
   !levelOptions ||
   !levelClose ||
@@ -183,18 +217,30 @@ if (view) {
   const model = new GameModel();
   const keyboard = new Keyboard();
   const touch = new TouchControls(touchPad, touchFire);
+  const remote = new RemoteControls(remoteMenu);
   const controlCookies = browserCookieStore(CONTROL_COOKIE);
   const modeCookies = browserCookieStore(CONTROL_MODE_COOKIE);
-  let controlMode: ControlMode =
-    window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 700
-      ? 'touch'
-      : 'keyboard';
+  const orientationCookies = browserCookieStore(REMOTE_ORIENTATION_COOKIE);
+  const device = detectDevice({
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    maxTouchPoints: navigator.maxTouchPoints,
+    coarse: window.matchMedia?.('(pointer: coarse)').matches ?? false,
+    width: window.innerWidth,
+  });
+  if (game) game.dataset.device = device;
+  let controlMode: ControlMode = preferredControlMode(device);
+  let remoteOrientation: RemoteOrientation = 'left';
   try {
     controlMode = readControlMode(modeCookies.read(), controlMode);
+    remoteOrientation = readRemoteOrientation(orientationCookies.read());
   } catch {
     controlMessage.textContent =
       'Control mode cookies are unavailable; this choice applies for this session.';
   }
+  keyboard.enabled = controlMode === 'keyboard';
+  remote.enabled = controlMode === 'remote';
+  remote.orientation = remoteOrientation;
   const progressCookies = browserCookieStore(PROGRESS_COOKIE);
   let unlockedLevel = 1;
   let allowAllLevels = false;
@@ -248,19 +294,85 @@ if (view) {
       String(controlMode === 'keyboard'),
     );
     modeTouch?.setAttribute('aria-pressed', String(controlMode === 'touch'));
+    modeRemote?.setAttribute('aria-pressed', String(controlMode === 'remote'));
     if (keyboardOptions) keyboardOptions.hidden = controlMode !== 'keyboard';
     if (touchOptions) touchOptions.hidden = controlMode !== 'touch';
+    if (remoteOptions) remoteOptions.hidden = controlMode !== 'remote';
+    remote.enabled = controlMode === 'remote';
+    remote.orientation = remoteOrientation;
+    remoteLeft?.setAttribute(
+      'aria-pressed',
+      String(remoteOrientation === 'left'),
+    );
+    remoteRight?.setAttribute(
+      'aria-pressed',
+      String(remoteOrientation === 'right'),
+    );
+    remoteUpright?.setAttribute(
+      'aria-pressed',
+      String(remoteOrientation === 'upright'),
+    );
+    if (fireRemoteDiagram) {
+      fireRemoteDiagram.innerHTML = remoteDiagram('fire-tv', remoteOrientation);
+      fireRemoteDiagram.dataset.active = String(device === 'fire-tv');
+    }
+    if (appleRemoteDiagram) {
+      appleRemoteDiagram.innerHTML = remoteDiagram(
+        'apple-tv',
+        remoteOrientation,
+      );
+      appleRemoteDiagram.dataset.active = String(device === 'apple-tv');
+    }
+    if (remoteDevice)
+      remoteDevice.textContent =
+        device === 'fire-tv'
+          ? 'Fire TV detected'
+          : device === 'apple-tv'
+            ? 'Apple TV detected'
+            : 'Remote mode';
+    const remoteMap = remoteKeys(remoteOrientation);
+    const glyph = (key: string) =>
+      key === 'Up'
+        ? '↑'
+        : key === 'Down'
+          ? '↓'
+          : key === 'Left'
+            ? '←'
+            : key === 'Right'
+              ? '→'
+              : key;
+    if (remoteMapping)
+      remoteMapping.textContent = `D-PAD ${glyph(remoteMap.accelerate)} GAS • ${glyph(remoteMap.brake)} BRAKE • ${glyph(remoteMap.left)} LEFT • ${glyph(remoteMap.right)} RIGHT • PLAY/PAUSE FIRE`;
     const qaop = keyboardKeys('qaop').map((key) => key.slice(3));
     const keys =
-      controlMode === 'touch' || keyboard.layout === 'arrows'
-        ? ['↑', '↓', '←', '→']
-        : [qaop[2] ?? '', qaop[3] ?? '', qaop[0] ?? '', qaop[1] ?? ''];
+      controlMode === 'remote'
+        ? [
+            glyph(remoteMap.accelerate),
+            glyph(remoteMap.brake),
+            glyph(remoteMap.left),
+            glyph(remoteMap.right),
+          ]
+        : controlMode === 'touch' || keyboard.layout === 'arrows'
+          ? ['↑', '↓', '←', '→']
+          : [qaop[2] ?? '', qaop[3] ?? '', qaop[0] ?? '', qaop[1] ?? ''];
     if (keyUp) keyUp.textContent = keys[0] ?? '';
     if (keyDown) keyDown.textContent = keys[1] ?? '';
     if (keyLeft) keyLeft.textContent = keys[2] ?? '';
     if (keyRight) keyRight.textContent = keys[3] ?? '';
     if (keyFire)
-      keyFire.textContent = controlMode === 'touch' ? 'FIRE' : 'SPACE';
+      keyFire.textContent =
+        controlMode === 'touch'
+          ? 'FIRE'
+          : controlMode === 'remote'
+            ? 'PLAY/PAUSE'
+            : 'SPACE';
+    if (status && model.status === 'ready')
+      status.textContent =
+        controlMode === 'touch'
+          ? 'PRESS RACE • 3 MINUTES • ON-SCREEN CONTROLS'
+          : controlMode === 'remote'
+            ? 'PLAY/PAUSE TO RACE • D-PAD TO STEER • BACK TO PAUSE'
+            : 'PRESS RACE • 3 MINUTES • ARROWS / QAOP • SPACE TO FIRE';
     handLeft?.setAttribute('aria-pressed', String(handedness === 'left'));
     handRight?.setAttribute('aria-pressed', String(handedness === 'right'));
     keyboardArrows?.setAttribute(
@@ -276,6 +388,9 @@ if (view) {
     controlMode = value;
     keyboard.clear();
     touch.clear();
+    remote.clear();
+    keyboard.enabled = value === 'keyboard';
+    remote.enabled = value === 'remote';
     try {
       if (!modeCookies.write(value) && controlMessage)
         controlMessage.textContent =
@@ -284,6 +399,21 @@ if (view) {
       if (controlMessage)
         controlMessage.textContent =
           'Cookie access is unavailable; this choice applies for this session.';
+    }
+    renderControls();
+  }
+  function setRemoteOrientation(value: RemoteOrientation): void {
+    remoteOrientation = value;
+    remote.orientation = value;
+    remote.clear();
+    try {
+      if (!orientationCookies.write(value) && controlMessage)
+        controlMessage.textContent =
+          'Cookies are blocked; remote orientation applies for this session.';
+    } catch {
+      if (controlMessage)
+        controlMessage.textContent =
+          'Remote orientation could not be saved; it applies for this session.';
     }
     renderControls();
   }
@@ -458,6 +588,8 @@ if (view) {
     if (!leaderboardPanel) return;
     keyboard.clear();
     touch.clear();
+    remote.clear();
+    remote.active = false;
     leaderboardPanel.hidden = false;
     renderLeaderboard();
   }
@@ -465,6 +597,7 @@ if (view) {
   leaderboardButton?.addEventListener('click', openLeaderboard);
   leaderboardClose?.addEventListener('click', () => {
     if (leaderboardPanel) leaderboardPanel.hidden = true;
+    remote.active = model.status === 'playing';
   });
   leaderboardAllow?.addEventListener('click', () => {
     leaderboard.allow();
@@ -512,6 +645,8 @@ if (view) {
     notifications.clear();
     keyboard.clear();
     touch.clear();
+    remote.clear();
+    remote.active = model.status === 'playing';
     audio.unlock();
     play?.blur();
     if (overlay) overlay.hidden = true;
@@ -528,6 +663,8 @@ if (view) {
     if (pausePanel) pausePanel.hidden = true;
     keyboard.clear();
     touch.clear();
+    remote.clear();
+    remote.active = model.status === 'playing';
     pauseResume?.blur();
   }
   function exitRace(): void {
@@ -536,6 +673,8 @@ if (view) {
     notifications.clear();
     keyboard.clear();
     touch.clear();
+    remote.clear();
+    remote.active = false;
     if (play) play.innerHTML = raceButtonMarkup;
     if (overlay) overlay.hidden = false;
     if (logo) logo.hidden = false;
@@ -548,14 +687,9 @@ if (view) {
   }
   pauseResume.addEventListener('click', resumeRace);
   pauseExit.addEventListener('click', exitRace);
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Shift' && !levelPanel.hidden) {
-      allowAllLevels = true;
-      renderLevels();
-    }
-    if (event.key !== 'Escape' || event.repeat) return;
-    event.preventDefault();
-    if (!pausePanel.hidden) {
+  mobileExit?.addEventListener('click', handleBack);
+  function handleBack(): void {
+    if (pausePanel && !pausePanel.hidden) {
       resumeRace();
       return;
     }
@@ -563,25 +697,96 @@ if (view) {
       leaderboardPanel.hidden = true;
       return;
     }
-    if (!controlsPanel.hidden) {
+    if (controlsPanel && !controlsPanel.hidden) {
       controlsPanel.hidden = true;
+      remote.active = model.status === 'playing';
       return;
     }
-    if (!levelPanel.hidden) {
+    if (levelPanel && !levelPanel.hidden) {
       levelPanel.hidden = true;
       return;
     }
     if (model.status !== 'playing') return;
     keyboard.clear();
     touch.clear();
-    pausePanel.hidden = false;
-    pauseResume.focus();
+    remote.clear();
+    remote.active = false;
+    if (pausePanel) pausePanel.hidden = false;
+    pauseResume?.focus();
+  }
+  function remoteMenu(action: RemoteMenuAction): void {
+    if (action === 'back') {
+      handleBack();
+      return;
+    }
+    const panel = [
+      pausePanel,
+      leaderboardPanel,
+      controlsPanel,
+      levelPanel,
+    ].find((item) => item && !item.hidden);
+    const focusables = panel
+      ? [
+          ...panel.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), input:not(:disabled), [tabindex="0"]',
+          ),
+        ]
+      : [play, layout, leaderboardButton].filter(
+          (item): item is HTMLButtonElement => !!item,
+        );
+    const visible = focusables.filter(
+      (item) => item.getClientRects().length > 0 && !item.hidden,
+    );
+    if (!visible.length) return;
+    const focused = document.activeElement;
+    const index = visible.findIndex((item) => item === focused);
+    if (action === 'select') {
+      const target = index >= 0 ? visible[index] : visible[0];
+      target?.focus();
+      target?.click();
+      return;
+    }
+    if (focused instanceof HTMLInputElement && focused.type === 'range') {
+      const step = Number(focused.step) || 1;
+      const delta =
+        action === 'left' || action === 'down' ? -step * 5 : step * 5;
+      focused.value = String(
+        Math.min(
+          Number(focused.max),
+          Math.max(Number(focused.min), Number(focused.value) + delta),
+        ),
+      );
+      focused.dispatchEvent(new Event('input', { bubbles: true }));
+      focused.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
+    const next =
+      action === 'left' || action === 'up'
+        ? index < 0
+          ? visible.length - 1
+          : (index - 1 + visible.length) % visible.length
+        : (index + 1) % visible.length;
+    visible[next]?.focus();
+  }
+  window.addEventListener('keydown', (event) => {
+    if (isEscapeKey(event)) {
+      if (event.repeat) return;
+      event.preventDefault();
+      handleBack();
+      return;
+    }
+    if (event.defaultPrevented) return;
+    if (event.key === 'Shift' && !levelPanel.hidden) {
+      allowAllLevels = true;
+      renderLevels();
+    }
   });
   play.addEventListener('click', (event) => {
     if (model.status === 'ready' || event.shiftKey) {
       allowAllLevels = event.shiftKey;
       renderLevels();
       levelPanel.hidden = false;
+      remote.active = false;
       return;
     }
     startRace();
@@ -608,22 +813,32 @@ if (view) {
   renderLevels();
   levelClose.addEventListener('click', () => {
     levelPanel.hidden = true;
+    remote.active = model.status === 'playing';
     play.focus();
   });
   layout.addEventListener('click', () => {
     keyboard.clear();
     touch.clear();
+    remote.clear();
+    remote.active = false;
     controlsPanel.hidden = false;
     renderControls();
   });
   controlsClose.addEventListener('click', () => {
     controlsPanel.hidden = true;
+    remote.active = model.status === 'playing';
     layout.focus();
   });
   handLeft.addEventListener('click', () => setHand('left'));
   handRight.addEventListener('click', () => setHand('right'));
   modeKeyboard.addEventListener('click', () => setMode('keyboard'));
   modeTouch.addEventListener('click', () => setMode('touch'));
+  modeRemote.addEventListener('click', () => setMode('remote'));
+  remoteLeft.addEventListener('click', () => setRemoteOrientation('left'));
+  remoteRight.addEventListener('click', () => setRemoteOrientation('right'));
+  remoteUpright.addEventListener('click', () =>
+    setRemoteOrientation('upright'),
+  );
   keyboardArrows.addEventListener('click', () => {
     keyboard.layout = 'arrows';
     keyboard.clear();
@@ -638,6 +853,13 @@ if (view) {
     const wallDt = (now - previous) / 1000;
     const dt = Math.min(wallDt, 0.05);
     previous = now;
+    if (mobileExit) mobileExit.hidden = model.status !== 'playing';
+    remote.active =
+      model.status === 'playing' &&
+      (!leaderboardPanel || leaderboardPanel.hidden) &&
+      (!controlsPanel || controlsPanel.hidden) &&
+      (!levelPanel || levelPanel.hidden) &&
+      (!pausePanel || pausePanel.hidden);
     if (
       (leaderboardPanel && !leaderboardPanel.hidden) ||
       (controlsPanel && !controlsPanel.hidden) ||
@@ -651,8 +873,18 @@ if (view) {
     }
     model.step(
       dt,
-      controlMode === 'touch' ? touch.controls : keyboard.controls,
+      controlMode === 'touch'
+        ? touch.controls
+        : controlMode === 'remote'
+          ? remote.controls
+          : keyboard.controls,
     );
+    remote.active =
+      model.status === 'playing' &&
+      (!leaderboardPanel || leaderboardPanel.hidden) &&
+      (!controlsPanel || controlsPanel.hidden) &&
+      (!levelPanel || levelPanel.hidden) &&
+      (!pausePanel || pausePanel.hidden);
     const menuVisible =
       model.status === 'ready' ||
       model.status === 'complete' ||
@@ -667,7 +899,8 @@ if (view) {
       renderRaceFlag(play!, reducedMotion?.matches ? 0 : now / 1000);
       lastFlagFrame = now;
     }
-    if (touchPanel) touchPanel.hidden = model.status !== 'playing';
+    if (touchPanel)
+      touchPanel.hidden = model.status !== 'playing' || controlMode !== 'touch';
     if (gameView.environment !== model.environment)
       gameView.setEnvironment(model.environment);
     gameView.update(model, wallDt);
@@ -848,9 +1081,11 @@ if (view) {
       model.status === 'ready'
         ? controlMode === 'touch'
           ? 'PRESS RACE • 3 MINUTES • ON-SCREEN CONTROLS'
-          : 'PRESS RACE • 3 MINUTES • ARROWS / QAOP • SPACE TO FIRE'
+          : controlMode === 'remote'
+            ? 'PLAY/PAUSE TO RACE • D-PAD TO STEER • BACK TO PAUSE'
+            : 'PRESS RACE • 3 MINUTES • ARROWS / QAOP • SPACE TO FIRE'
         : model.status === 'playing'
-          ? `${controlMode === 'touch' ? 'JOYSTICK STEER • ↑ GAS • ↓ BRAKE • HOLD FIRE' : keyboard.layout === 'arrows' ? '← → STEER • ↑ GAS • ↓ BRAKE • SPACE FIRE' : 'O / P STEER • Q GAS • A BRAKE • SPACE FIRE'} • ${Math.floor(Math.ceil(CONFIG.duration - model.elapsed) / 60)}:${String(Math.ceil(CONFIG.duration - model.elapsed) % 60).padStart(2, '0')}`
+          ? `${controlMode === 'touch' ? 'JOYSTICK STEER • ↑ GAS • ↓ BRAKE • HOLD FIRE' : controlMode === 'remote' ? 'D-PAD STEER • PLAY/PAUSE FIRE • BACK PAUSE' : keyboard.layout === 'arrows' ? '← → STEER • ↑ GAS • ↓ BRAKE • SPACE FIRE' : 'O / P STEER • Q GAS • A BRAKE • SPACE FIRE'} • ${Math.floor(Math.ceil(CONFIG.duration - model.elapsed) / 60)}:${String(Math.ceil(CONFIG.duration - model.elapsed) % 60).padStart(2, '0')}`
           : model.status === 'complete' && model.level < LEVELS.length
             ? 'PRESS NEXT LEVEL TO CONTINUE'
             : 'PRESS RESTART TO RACE AGAIN';
@@ -862,6 +1097,7 @@ if (view) {
     () => {
       cancelAnimationFrame(frame);
       keyboard.dispose();
+      remote.dispose();
       gameView.dispose();
       audio.dispose();
     },

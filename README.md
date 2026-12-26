@@ -33,6 +33,8 @@ Click **RACE** to open a level selector and try any of the ten levels.
 Damage, speed and fire boosts
 carry between completed campaign levels.
 Press **Escape** during a race to pause and choose Resume or Exit Race.
+Mobile has an exit icon immediately left of Damage that opens the same pause
+menu.
 Open **CONTROLS** for separate Music and Sound effects volume sliders; values
 are saved in this browser. Racing music is an original four-channel arcade
 soundtrack: lead synth, syncopated bass, arpeggio and drums at 144 BPM.
@@ -78,12 +80,13 @@ the branch and add damage on contact.
   lands the car in the surface instead of ending the run.
   Speed pickups are placed generously before each jump. Roadside and HUD
   warnings appear early, and the approach briefly slows down to give you time
-  to react. Water, sand and gravel fill the gaps and short landing zones;
+  to react. Water, sand and gravel fill the gaps and continue flat into landing zones;
   insufficient speed lands in the surface instead of causing a fatal hole.
   Water slows and slides most, sand drags and drifts, and gravel gives firmer grip.
 - World transitions use overhead signs that show only REAL or SCI-FI in
   large earthy or neon lettering, positioned over the lane that changes worlds.
-  They disappear after the junction. Sci-fi keeps the neon road and hard shoulder but
+  They appear only when the currently driven route changes worlds and disappear
+  after the junction. Sci-fi keeps the neon road and hard shoulder but
   replaces the landscape with an original procedural nebula, floating buildings,
   and floating tree islands lit by vertical neon strips.
 - Wide road sections reward risky outer-lane driving with bonus points; steer
@@ -103,6 +106,8 @@ the branch and add damage on contact.
   road and scenery use original procedural textures, softer lighting and
   immediate contact shadows. Procedural reflections, underglow, headlight halos
   and glowing road edges add detail; mobile uses adaptive resolution and shadows.
+  SCI-FI keeps the same car body but hides the wheels; sharp left/right
+  reversals have a small, quickly recoverable steering inertia.
   A lower rear-view camera shows a longer road and a horizon about 15% down,
   with a fixed sun; shadows disable automatically on slow hardware.
 - Hold accelerate for a rear afterburner that grows with speed and destroys
@@ -176,6 +181,10 @@ movement combines steering with gas or brake. Hold the fire button to shoot.
 The fire button can be placed on either side; the choice is saved in a
 functional cookie, separate from the optional leaderboard cookie. The Controls
 panel lets you choose keyboard or on-screen mode and lists each action.
+Mobile browsers prefer on-screen controls. Fire TV and Apple TV remotes are
+detected automatically and use remote mode; turn the remote left or right in
+Controls to rotate the D-pad mapping. Play/Pause fires, Back pauses, and the
+Controls panel shows original diagrams for both remote styles.
 
 ## GitHub Pages
 

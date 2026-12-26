@@ -31,7 +31,7 @@ import {
 import { GameModel } from '../game/model.ts';
 import { Road } from '../environment/road.ts';
 import { SciFiLandscape } from '../environment/scifi.ts';
-import { createCar } from '../player/car.ts';
+import { createCar, setCarEnvironment } from '../player/car.ts';
 import { VisualEffects } from '../effects/visuals.ts';
 import { renderQuality } from './quality.ts';
 import { cameraFraming, cameraTracking, sunPosition } from './camera.ts';
@@ -183,6 +183,9 @@ export class GameView {
     this.environment = environment;
     const sciFi = this.environment === 'sci-fi';
     this.road.setEnvironment(this.environment);
+    setCarEnvironment(this.player, this.environment);
+    for (const enemy of this.enemies)
+      setCarEnvironment(enemy, this.environment);
     this.scene.background = new Color(sciFi ? 0x09172e : 0x173a51);
     this.scene.fog = new Fog(sciFi ? 0x09172e : 0x173a51, 100, 320);
     this.ambient.color.setHex(sciFi ? 0x8cafff : 0xb9e7ff);
@@ -222,6 +225,12 @@ export class GameView {
       model.realElapsed,
       model.levelObstacles,
       model.level,
+      model.playerX,
+    );
+    this.road.setOcclusion(
+      model.distance - CONFIG.playerZ,
+      model.level,
+      model.splitBranch,
     );
     this.sciFi.update(
       model.distance,

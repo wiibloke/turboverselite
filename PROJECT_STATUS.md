@@ -61,6 +61,8 @@
   when the car is beneath an overlapping track.
 - The supplied TURBO VERSE LITE logo artwork is used at the top; player and
   enemy cars share a more sculpted supercar body, lights, skirts and diffuser.
+  SCI-FI hides the wheel groups on the same player and enemy bodies and adds
+  a small reversal-only steering inertia.
   The logo copy is lightly posterized and optimized for faster mobile loading.
 - Each level has a fixed weather/theme palette, extra instanced trees and hills,
   left-side beaches and river crossings. Rear opponents spawn at the far edge
@@ -82,6 +84,11 @@
   in a separate cookie; Shift bypasses locks for testing.
 - Controls choose keyboard or on-screen mode, then show a key/action list for
   accelerate, brake, steer left/right and fire.
+- Desktop Escape is handled independently of remote controls; mobile has an
+  exit icon immediately left of Damage that opens the pause/exit menu.
+- Mobile defaults to on-screen controls. Fire TV and Apple TV detection selects
+  remote mode, with left/right/upright D-pad mappings, Play/Pause fire, Back
+  pause, menu navigation and original remote diagrams in Controls.
 - The camera centers the selected track rather than the car's lane and shifts
   sideways only when an overlapping upper road could obscure the car.
 - Road geometry, lane markings, split branches and trackside objects are
@@ -114,7 +121,8 @@
   hazard never appears twice.
 - World transitions use overhead gantries and show only the lane that changes
   between REAL and SCI-FI. Banners show only REAL or SCI-FI in large earthy or
-  neon lettering and disappear after the junction. Sci-fi has an original procedural nebula, floating
+  neon lettering and disappear after the junction. Posts appear only when the
+  currently driven route changes worlds. Sci-fi has an original procedural nebula, floating
   futuristic buildings and tree islands with bottom-to-top neon strips.
 - Narrow viewports zoom the camera out responsively so both hard shoulders and
   outer driving lanes stay visible.
@@ -126,11 +134,20 @@
   the track turns.
 - Graphics upgrade: detailed asphalt aggregate/tire wear and bump detail,
   larger layered real scenery, instanced grass, world-anchored terrain and
-  scenery, feathered sand/water/gravel/snow patches, curved bridge ramps, and
+  scenery, in-road sand/water/gravel/snow transitions, curved bridge entry ramps, and
   continuous split entry/exit ribbons and curved barriers without overlap.
+  Alternative surfaces last longer, fade over a short fixed road distance
+  instead of a separate overlay, and continue flat after jump gaps without a
+  second raised ramp. Unchanged road strips use the normal asphalt material;
+  only strips intersecting an alternative surface use the blending shader.
+  Terrain hills use radial mound geometry without flat square edges and fade
+  out before reaching the foreground road.
+  Main-road strips are clipped exactly at split boundaries so no extra surface
+  slivers remain over branch roads.
   Flyover and bridge markings draw farther ahead and fade in earlier at split
-  entries; the camera shifts farther under overlapping roads and returns to
-  normal when the overlap ends.
+  entries, with far dashed ribbons continuing to the horizon; the camera shifts farther under overlapping roads and returns to
+  normal when the overlap ends. The shift is capped and the upper road fades
+  slightly so the car stays visible without a severe pan.
 - Opponent ammo has three distinct levels: straight bullets 2%, guided missiles
   4%, and stationary landmines 8%. Landmines stay fixed to the road and explode
   on contact; dropped ammo and enemy fire share the supplied REAL/SCI-FI

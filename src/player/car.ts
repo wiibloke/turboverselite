@@ -13,10 +13,12 @@ import {
   TorusGeometry,
 } from 'three';
 import { glowTexture } from '../environment/textures.ts';
+import type { Environment } from '../config/game.ts';
 
 export interface Car {
   group: Group;
   body: MeshStandardMaterial;
+  wheels: Group;
 }
 
 type Section = { z: number; width: number; bottom: number; top: number };
@@ -119,6 +121,9 @@ function addMesh(
 
 export function createCar(variant = 0, color = 0x173d60): Car {
   const group = new Group();
+  const wheels = new Group();
+  wheels.name = 'car-wheels';
+  group.add(wheels);
   const body = new MeshPhysicalMaterial({
     color,
     roughness: 0.22,
@@ -248,19 +253,22 @@ export function createCar(variant = 0, color = 0x173d60): Car {
     mirror.scale.set(1.5, 0.65, 1);
     group.add(mirror);
     for (const z of [-1.15, 1.15]) {
+      const wheel = new Group();
+      wheel.name = `car-wheel-${side < 0 ? 'left' : 'right'}-${z < 0 ? 'front' : 'rear'}`;
+      wheels.add(wheel);
       const tire = new Mesh(geometries.wheel, rubber);
       tire.rotation.z = Math.PI / 2;
       tire.position.set(side * 1.06, 0.48, z);
       tire.castShadow = true;
-      group.add(tire);
+      wheel.add(tire);
       const rim = new Mesh(geometries.rim, dark);
       rim.rotation.y = Math.PI / 2;
       rim.position.set(side * 1.25, 0.48, z);
-      group.add(rim);
+      wheel.add(rim);
       const hub = new Mesh(geometries.hub, trim);
       hub.rotation.z = Math.PI / 2;
       hub.position.set(side * 1.28, 0.48, z);
-      group.add(hub);
+      wheel.add(hub);
       for (let i = 0; i < 5; i++) {
         const spoke = new Mesh(geometries.spoke, trim);
         const angle = (i / 5) * Math.PI * 2;
@@ -270,13 +278,13 @@ export function createCar(variant = 0, color = 0x173d60): Car {
           z + Math.sin(angle) * 0.13,
         );
         spoke.rotation.x = -angle;
-        group.add(spoke);
+        wheel.add(spoke);
       }
       const cap = new Mesh(geometries.cap, dark);
       cap.position.set(side * 1.35, 0.48, z);
       cap.scale.x = 0.45;
-      group.add(cap);
-      box(group, rear, side * 1.22, 0.48, z + 0.18, 0.08, 0.18, 0.12);
+      wheel.add(cap);
+      box(wheel, rear, side * 1.22, 0.48, z + 0.18, 0.08, 0.18, 0.12);
     }
   }
   box(group, dark, 0, 0.56, -1.93, 0.65, 0.13, 0.1);
@@ -308,5 +316,9 @@ export function createCar(variant = 0, color = 0x173d60): Car {
     box(group, body, 0, 1.32, 1.66, 2.15, 0.13, 0.38);
     box(group, dark, 0, 1.39, 1.66, 2.2, 0.035, 0.4);
   }
-  return { group, body };
+  return { group, body, wheels };
+}
+
+export function setCarEnvironment(car: Car, environment: Environment): void {
+  car.wheels.visible = environment !== 'sci-fi';
 }

@@ -1,7 +1,7 @@
 import { emptyControls, type Controls } from '../game/model.ts';
 
 export type Handedness = 'left' | 'right';
-export type ControlMode = 'keyboard' | 'touch';
+export type ControlMode = 'keyboard' | 'touch' | 'remote';
 export const CONTROL_COOKIE = 'turboVerseLiteControls';
 export const CONTROL_MODE_COOKIE = 'turboVerseLiteControlMode';
 
@@ -13,7 +13,9 @@ export function readControlMode(
   value: string | undefined,
   fallback: ControlMode,
 ): ControlMode {
-  return value === 'keyboard' || value === 'touch' ? value : fallback;
+  return value === 'keyboard' || value === 'touch' || value === 'remote'
+    ? value
+    : fallback;
 }
 
 export function mergeControls(keyboard: Controls, touch: Controls): Controls {

@@ -27,12 +27,9 @@ export function cameraTracking(
   const heightGap = opposite.height - track.height;
   const obscured =
     track.active && track.blend > 0.5 && heightGap > 0.1 && overlap > 0;
+  const cap = Math.min(10, 8 + Math.max(0, cameraY - 16) * 0.05);
   const shift = obscured
-    ? Math.min(
-        80,
-        ((track.lanes * 2 + 2) * (cameraY - track.height)) /
-          Math.max(0.5, heightGap),
-      ) *
+    ? Math.min(cap, track.lanes * 2 + 2) *
       overlap *
       Math.min(1, heightGap) *
       Math.min(1, (track.blend - 0.5) / 0.2)

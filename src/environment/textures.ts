@@ -112,27 +112,24 @@ export function surfaceTexture(surface: Surface): DataTexture {
   return texture;
 }
 
-export function patchMaskTexture(): DataTexture {
-  const size = 128;
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = x / (size - 1);
-      const v = y / (size - 1);
-      const edge = (value: number, fade: number) =>
-        Math.min(1, value / fade, (1 - value) / fade);
-      const horizontal = edge(u, 0.14);
-      const vertical = edge(v, 0.16);
-      const fade = Math.max(0, Math.min(horizontal, vertical));
-      const alpha = fade * fade * (3 - 2 * fade);
-      const index = (y * size + x) * 4;
-      data[index] = Math.round(alpha * 255);
-      data[index + 1] = Math.round(alpha * 255);
-      data[index + 2] = Math.round(alpha * 255);
+export function dashMaskTexture(): DataTexture {
+  const width = 8;
+  const height = 64;
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const visible = y / height < 0.25 ? 255 : 0;
+    for (let x = 0; x < width; x++) {
+      const index = (y * width + x) * 4;
+      data[index] = visible;
+      data[index + 1] = visible;
+      data[index + 2] = visible;
       data[index + 3] = 255;
     }
   }
-  const texture = new DataTexture(data, size, size, RGBAFormat);
+  const texture = new DataTexture(data, width, height, RGBAFormat);
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.repeat.set(1, 110 / 7);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.generateMipmaps = true;

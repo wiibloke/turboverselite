@@ -11,7 +11,7 @@ export const CONFIG = {
   roadWidthFrequency: 0.014,
   splitDrawDistance: 320,
   splitMarkingFade: 0.2,
-  bridgeDrawDistance: 260,
+  bridgeDrawDistance: 320,
   roadMarkingDrawDistance: 250,
   playerZ: 8,
   playerWidth: 1.75,
@@ -32,6 +32,7 @@ export const CONFIG = {
   coastSpeed: 25,
   steerSpeed: 11,
   steerResponse: 10,
+  sciFiSteerReversal: 6,
   cornerDrift: 6,
   enemySpawn: 1.65,
   enemyMinSpeed: 18,
@@ -63,12 +64,14 @@ export const CONFIG = {
   offRoadDrift: 2.4,
   respawnDuration: 0.8,
   jumpLength: 36,
+  jumpRampLength: 4,
   jumpTakeoffSpeed: 34,
   jumpWarningSeconds: 4,
   jumpSlowSeconds: 2,
   jumpSlowFactor: 0.65,
   jumpAirFactor: 0.75,
   jumpFallDuration: 1.2,
+  roadPatchDuration: 4.25,
   shieldDuration: 10,
   distanceScore: 3,
   accelerationScoreRate: 0.18,
@@ -81,9 +84,9 @@ export const CONFIG = {
   afterburnerWidthStep: 0.18,
   pickupScore: 50,
   bonusPickupScore: 150,
-  landingMinLength: 20,
-  landingMaxLength: 60,
-  landingTargetDuration: 1,
+  landingMinLength: 22,
+  landingMaxLength: 72,
+  landingTargetDuration: 1.2,
 } as const;
 
 export const RACE_PACE = CONFIG.baseSpeed * CONFIG.worldPace;
@@ -283,6 +286,7 @@ export interface RoadPatch {
   time: number;
   duration: number;
   length: number;
+  fadeStart?: boolean;
 }
 
 export interface LevelDefinition {
@@ -424,23 +428,43 @@ const LEVEL_LAYOUTS: LevelDefinition[] = [
   },
 ];
 
-export const LEVELS: LevelDefinition[] = LEVEL_LAYOUTS.map((level) => ({
-  ...level,
-  jumps: level.jumps.map((jump) => ({
+export const LEVELS: LevelDefinition[] = LEVEL_LAYOUTS.map((level) => {
+  const jumps = level.jumps.map((jump) => ({
     ...jump,
     time: outsideSplitTime(
       level.id,
       jump.time * LEVEL_TIME_SCALE,
       jump.length / RACE_PACE + 1,
     ),
-  })),
-  gravel: level.gravel.map((time) =>
-    outsideSplitTime(level.id, time * LEVEL_TIME_SCALE),
-  ),
-  snow: level.snow.map((time) =>
-    outsideSplitTime(level.id, time * LEVEL_TIME_SCALE),
-  ),
-}));
+  }));
+  const occupied: number[] = [];
+  const assigned = new Map<string, number>();
+  const requests = [
+    ...level.gravel.map((time, index) => ({ kind: 'gravel', time, index })),
+    ...level.snow.map((time, index) => ({ kind: 'snow', time, index })),
+  ].sort((a, b) => a.time - b.time);
+  for (const request of requests) {
+    const safe = outsideJumpTime(
+      level.id,
+      request.time * LEVEL_TIME_SCALE,
+      jumps,
+      occupied,
+    );
+    if (safe === undefined) continue;
+    occupied.push(safe * RACE_PACE);
+    assigned.set(`${request.kind}:${request.index}`, safe);
+  }
+  return {
+    ...level,
+    jumps,
+    gravel: level.gravel
+      .map((_, index) => assigned.get(`gravel:${index}`))
+      .filter((time): time is number => time !== undefined),
+    snow: level.snow
+      .map((_, index) => assigned.get(`snow:${index}`))
+      .filter((time): time is number => time !== undefined),
+  };
+});
 
 export const JUNCTIONS = [
   { at: 1300, side: -1, branch: 'sci-fi', main: 'real' },
@@ -507,6 +531,67 @@ function outsideSplitTime(level: number, time: number, margin = 4): number {
   return Math.max(1, Math.min(CONFIG.duration - 4, world / RACE_PACE));
 }
 
+function outsideJumpTime(
+  level: number,
+  time: number,
+  jumps: readonly { time: number; length: number }[],
+  occupied: readonly number[],
+): number | undefined {
+  const desired = outsideSplitTime(level, time) * RACE_PACE;
+  const patchLength = RACE_PACE * CONFIG.roadPatchDuration;
+  const margin = 8;
+  const landingReserve = CONFIG.landingMinLength + margin;
+  const safe = (candidate: number): boolean =>
+    candidate >= 0 &&
+    candidate + patchLength <= RACE_DISTANCE &&
+    !splitSchedule(level).some(
+      (zone) =>
+        candidate < zone.at + zone.length + SPLIT_TRANSITION &&
+        candidate + patchLength > zone.at - SPLIT_TRANSITION,
+    ) &&
+    !jumps.some(
+      (jump) =>
+        candidate < jump.time * RACE_PACE + jump.length + landingReserve &&
+        candidate + patchLength > jump.time * RACE_PACE - margin,
+    ) &&
+    !occupied.some(
+      (other) =>
+        candidate < other + patchLength + 8 &&
+        candidate + patchLength + 8 > other,
+    );
+  if (safe(desired)) return desired / RACE_PACE;
+  const candidates = new Set<number>();
+  for (
+    let candidate = 0;
+    candidate + patchLength <= RACE_DISTANCE;
+    candidate += 4
+  )
+    if (safe(candidate)) candidates.add(candidate);
+  for (const other of occupied) {
+    for (const candidate of [other - patchLength - 8, other + patchLength + 8])
+      if (safe(candidate)) candidates.add(candidate);
+  }
+  for (const jump of jumps) {
+    const start = jump.time * RACE_PACE;
+    for (const candidate of [
+      start - margin - patchLength,
+      start + jump.length + landingReserve,
+    ])
+      if (safe(candidate)) candidates.add(candidate);
+  }
+  for (const zone of splitSchedule(level)) {
+    for (const candidate of [
+      zone.at - SPLIT_TRANSITION - patchLength,
+      zone.at + zone.length + SPLIT_TRANSITION,
+    ])
+      if (safe(candidate)) candidates.add(candidate);
+  }
+  const ordered = [...candidates].sort(
+    (a, b) => Math.abs(a - desired) - Math.abs(b - desired) || a - b,
+  );
+  return ordered[0] === undefined ? undefined : ordered[0] / RACE_PACE;
+}
+
 export function splitProfile(
   world: number,
   level: number,
@@ -568,18 +653,29 @@ export function junctionSchedule(level: number): (typeof JUNCTIONS)[number][] {
   });
 }
 
+export function junctionRoute(
+  junction: { at: number; side: number },
+  playerX: number,
+): 'branch' | 'main' {
+  return Math.sign(playerX) === junction.side &&
+    Math.abs(playerX) >= roadWidth(junction.at) / 2 - 0.8
+    ? 'branch'
+    : 'main';
+}
+
 export function junctionTransition(
   junction: { side: number; branch: Environment; main: Environment },
   environment: Environment,
+  route?: 'branch' | 'main',
 ):
   | { target: Environment; direction: 'straight' | 'left' | 'right' }
   | undefined {
-  if (junction.branch !== environment)
+  if (route !== 'main' && junction.branch !== environment)
     return {
       target: junction.branch,
       direction: junction.side < 0 ? 'left' : 'right',
     };
-  if (junction.main !== environment)
+  if (route !== 'branch' && junction.main !== environment)
     return { target: junction.main, direction: 'straight' };
   return undefined;
 }
@@ -625,6 +721,11 @@ export function splitClearance(world: number, level: number): number {
 
 export function groundHeight(world: number, level: number): number {
   return -0.12 - 6.38 * splitProfile(world, level, 1).blend;
+}
+
+export function mainRoadBlend(blend: number): number {
+  const fade = Math.min(1, Math.max(0, blend / 0.05));
+  return 1 - fade * fade * (3 - 2 * fade);
 }
 
 export function shoreProfile(

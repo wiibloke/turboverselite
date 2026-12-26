@@ -44,6 +44,18 @@
             </button>
           </div>
           <div class="hud-stats">
+            <button
+              id="mobile-exit"
+              class="hud-exit"
+              type="button"
+              aria-label="Pause or exit race"
+              title="Pause or exit race"
+              hidden
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 4H5v16h5m4-12 4 4-4 4m-6-4h10" />
+              </svg>
+            </button>
             <span
               id="damage-meter"
               class="hud-meter damage-meter"
@@ -223,6 +235,14 @@
               >
                 ON SCREEN
               </button>
+              <button
+                id="mode-remote"
+                type="button"
+                aria-pressed="false"
+                aria-controls="remote-options"
+              >
+                TV REMOTE
+              </button>
             </div>
             <div id="keyboard-options">
               <p>Keyboard layout</p>
@@ -246,6 +266,34 @@
                   RIGHT-HANDED
                 </button>
               </div>
+            </div>
+            <div id="remote-options" hidden>
+              <p id="remote-device">Remote mode</p>
+              <p>
+                Turn the remote sideways. Choose the direction it is rotated.
+              </p>
+              <div class="control-options">
+                <button id="remote-left" type="button" aria-pressed="true">
+                  TURN LEFT
+                </button>
+                <button id="remote-right" type="button" aria-pressed="false">
+                  TURN RIGHT
+                </button>
+                <button id="remote-upright" type="button" aria-pressed="false">
+                  UPRIGHT
+                </button>
+              </div>
+              <div class="remote-guides">
+                <figure>
+                  <div id="remote-fire-diagram"></div>
+                  <figcaption>FIRE TV</figcaption>
+                </figure>
+                <figure>
+                  <div id="remote-apple-diagram"></div>
+                  <figcaption>APPLE TV</figcaption>
+                </figure>
+              </div>
+              <p id="remote-mapping"></p>
             </div>
             <ul class="control-actions">
               <li><kbd id="key-up">↑</kbd><span>Accelerate</span></li>

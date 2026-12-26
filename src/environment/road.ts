@@ -34,12 +34,14 @@ import {
   splitRibbonGeometry,
   splitClearance,
   groundHeight,
+  mainRoadBlend,
   shoreProfile,
   sceneryOffset,
   roadsideClear,
   junctionAt,
   junctionSchedule,
   junctionTransition,
+  junctionRoute,
   roadPoint,
   roadWidth,
   type Environment,
@@ -51,7 +53,7 @@ import {
 } from '../config/game.ts';
 import {
   glowTexture,
-  patchMaskTexture,
+  dashMaskTexture,
   shadowTexture,
   surfaceTexture,
 } from './textures.ts';
@@ -61,6 +63,9 @@ interface Strip {
   z: number;
   depth?: number;
 }
+
+const GROUND_SIZE = 500;
+const PATCH_KINDS = ['gravel', 'snow', 'water', 'sand'] as const;
 
 function updateBarrierRibbon(
   mesh: Mesh,
@@ -193,6 +198,7 @@ function updateRoadRibbon(
   const geometry = mesh.geometry;
   const positions = geometry.getAttribute('position');
   const uv = geometry.getAttribute('uv');
+  const roadWorld = geometry.getAttribute('roadWorld');
   const segments = positions.count / 2 - 1;
   for (let i = 0; i <= segments; i++) {
     const world = start + (i / segments) * (end - start);
@@ -215,11 +221,34 @@ function updateRoadRibbon(
     );
     uv.setXY(i * 2, 0, world / 110);
     uv.setXY(i * 2 + 1, 1, world / 110);
+    if (roadWorld) {
+      roadWorld.setX(i * 2, world);
+      roadWorld.setX(i * 2 + 1, world);
+    }
   }
   positions.needsUpdate = true;
   uv.needsUpdate = true;
+  if (roadWorld) roadWorld.needsUpdate = true;
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
+}
+
+function setRoadPatch(mesh: Mesh, patch: RoadPatch): void {
+  const range = mesh.geometry.getAttribute('roadPatch');
+  const kind = mesh.geometry.getAttribute('roadKind');
+  const fade = Math.min(8, patch.length / 4);
+  for (let i = 0; i < range.count; i++) {
+    range.setXYZW(
+      i,
+      patch.at,
+      patch.at + patch.length,
+      patch.fadeStart === false ? 0 : fade,
+      fade,
+    );
+    kind.setX(i, PATCH_KINDS.indexOf(patch.kind));
+  }
+  range.needsUpdate = true;
+  kind.needsUpdate = true;
 }
 
 function updateRibbon(
@@ -274,7 +303,6 @@ function updateRampRibbon(
   level: number,
   reference: number,
   origin: { x: number; z: number },
-  entry: boolean,
 ): void {
   const positions = mesh.geometry.getAttribute('position');
   const uv = mesh.geometry.getAttribute('uv');
@@ -286,7 +314,7 @@ function updateRampRibbon(
     const half = roadWidth(world) / 2;
     const cosine = Math.cos(point.heading);
     const sine = Math.sin(point.heading);
-    const rise = Math.sin(((entry ? progress : 1 - progress) * Math.PI) / 2);
+    const rise = Math.sin((progress * Math.PI) / 2);
     const y = 0.04 + rise * 0.28;
     positions.setXYZ(
       i * 2,
@@ -313,18 +341,8 @@ function visibilityFade(z: number): number {
   return Math.min(1, Math.max(0, (z + 150) / 18), Math.max(0, (28 - z) / 12));
 }
 
-function patchMaterial(
-  material: MeshStandardMaterial,
-  mask: CanvasTexture | import('three').DataTexture,
-): MeshStandardMaterial {
-  const patch = material.clone();
-  patch.alphaMap = mask;
-  patch.transparent = true;
-  patch.depthWrite = false;
-  patch.polygonOffset = true;
-  patch.polygonOffsetFactor = -1;
-  patch.polygonOffsetUnits = -1;
-  return patch;
+export function hillVisibility(z: number): number {
+  return Math.min(1, Math.max(0, (-z - 20) / 25));
 }
 
 function updateSplitRibbon(
@@ -475,19 +493,44 @@ function worldSign(target: Environment): Mesh {
 }
 
 function terrainHill(): BufferGeometry {
-  const geometry = new PlaneGeometry(2, 2, 20, 20);
-  const positions = geometry.getAttribute('position');
-  for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i);
-    const y = positions.getY(i);
-    const radius = Math.hypot(x, y);
-    const mound = Math.max(0, 1 - radius * radius) ** 1.3;
-    const ridge =
-      Math.sin(x * 8 + y * 5) * 0.08 + Math.cos(y * 11 - x * 3) * 0.04;
-    positions.setZ(i, mound * (0.85 + ridge));
+  const rings = 12;
+  const segments = 48;
+  const vertices = [0, 0.85, 0];
+  const uv = [0.5, 0.5];
+  const indices: number[] = [];
+  for (let ring = 1; ring <= rings; ring++) {
+    const radius = ring / rings;
+    for (let segment = 0; segment < segments; segment++) {
+      const angle = (segment / segments) * Math.PI * 2;
+      const x = Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius;
+      const mound = Math.max(0, 1 - radius * radius) ** 1.3;
+      const ridge =
+        Math.sin(x * 8 + z * 5) * 0.08 + Math.cos(z * 11 - x * 3) * 0.04;
+      vertices.push(x, mound * (0.85 + ridge), z);
+      uv.push((x + 1) / 2, (z + 1) / 2);
+    }
   }
-  geometry.rotateX(-Math.PI / 2);
+  for (let segment = 0; segment < segments; segment++) {
+    const current = 1 + segment;
+    const next = 1 + ((segment + 1) % segments);
+    indices.push(0, next, current);
+  }
+  for (let ring = 1; ring < rings; ring++) {
+    for (let segment = 0; segment < segments; segment++) {
+      const inner = 1 + (ring - 1) * segments + segment;
+      const innerNext = 1 + (ring - 1) * segments + ((segment + 1) % segments);
+      const outer = 1 + ring * segments + segment;
+      const outerNext = 1 + ring * segments + ((segment + 1) % segments);
+      indices.push(inner, innerNext, outer, innerNext, outerNext, outer);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
   return geometry;
 }
 
@@ -514,7 +557,31 @@ export function roadSegment(
     if (start < jump.at) end = jump.at - 0.001;
     else start = gapEnd + 0.001;
   }
+
   return end > start
+    ? { center: (start + end) / 2, depth: end - start }
+    : undefined;
+}
+
+export function roadSurfaceSegment(
+  world: number,
+  depth: number,
+  jumps: readonly Jump[],
+  level: number,
+): { center: number; depth: number } | undefined {
+  const segment = roadSegment(world, depth, jumps);
+  if (!segment) return undefined;
+  let start = segment.center - segment.depth / 2;
+  let end = segment.center + segment.depth / 2;
+  for (const zone of splitSchedule(level)) {
+    const entry = zone.at - SPLIT_TRANSITION;
+    const exit = zone.at + zone.length + SPLIT_TRANSITION;
+    if (end <= entry || start >= exit) continue;
+    if (start < entry) end = entry;
+    else if (end > exit) start = exit;
+    else return undefined;
+  }
+  return end - start > 0.05
     ? { center: (start + end) / 2, depth: end - start }
     : undefined;
 }
@@ -525,6 +592,7 @@ export class Road {
   private readonly edges: Strip[] = [];
   private readonly verges: Strip[] = [];
   private readonly dashes: Strip[] = [];
+  private readonly farDashes: Mesh[] = [];
   private readonly scenery: {
     mesh: Group;
     natural: Group;
@@ -581,6 +649,10 @@ export class Road {
     polygonOffset: true,
     polygonOffsetFactor: -1,
   });
+  private readonly roadMaterial = this.asphalt.clone();
+  private readonly roadPatchColors = [
+    0x9b805c, 0xc8e6f5, 0x3b9fc8, 0xe4b777,
+  ].map((color) => new Color().setHex(color));
   private readonly splitAsphalt = new MeshStandardMaterial({
     color: 0x3b4654,
     roughness: 0.9,
@@ -596,10 +668,20 @@ export class Road {
   private readonly white = new MeshStandardMaterial({
     color: 0xb9c2c8,
     roughness: 0.8,
+    fog: false,
   });
   private readonly lane = new MeshStandardMaterial({
     color: 0xc7c7b8,
     roughness: 0.8,
+    fog: false,
+  });
+  private readonly farLaneMaterial = new MeshStandardMaterial({
+    color: 0xc7c7b8,
+    roughness: 0.8,
+    fog: false,
+    transparent: true,
+    depthWrite: false,
+    alphaMap: dashMaskTexture(),
   });
   private readonly box = new BoxGeometry(1, 1, 1);
   private readonly edgeGlows: { mesh: Mesh; side: number }[] = [];
@@ -666,6 +748,7 @@ export class Road {
   private readonly splits: {
     group: Group;
     road: Mesh;
+    material: MeshStandardMaterial;
     edges: Mesh[];
     lanes: Mesh[];
     rails: { wall: Mesh; cap: Mesh; edge: number }[];
@@ -729,26 +812,16 @@ export class Road {
     gap: Mesh;
     rims: Mesh[];
     ramp: Mesh;
-    landing: Mesh;
     glows: Mesh[];
   }[] = [];
   private readonly jumpWarnings: { group: Group; at: number }[] = [];
-  private readonly patches: { group: Group; mesh: Mesh }[] = [];
   private readonly gapMaterial = new MeshStandardMaterial({
-    color: 0x43372e,
+    color: 0x9b805c,
     roughness: 1,
   });
   private readonly rimMaterial = new MeshStandardMaterial({
     color: 0xb48b61,
     roughness: 1,
-  });
-  private readonly gravelPatchMaterial = new MeshStandardMaterial({
-    color: 0x9b805c,
-    roughness: 1,
-  });
-  private readonly snowPatchMaterial = new MeshStandardMaterial({
-    color: 0xc8e6f5,
-    roughness: 0.85,
   });
   private readonly waterMaterial = new MeshStandardMaterial({
     color: 0x3b9fc8,
@@ -760,11 +833,6 @@ export class Road {
     color: 0xe4b777,
     roughness: 1,
   });
-  private readonly patchMask = patchMaskTexture();
-  private readonly patchMaterials: Record<
-    RoadPatch['kind'],
-    MeshStandardMaterial
-  >;
   private readonly waterRimMaterial = new MeshStandardMaterial({
     color: 0x9be9ff,
     roughness: 0.3,
@@ -794,6 +862,60 @@ export class Road {
   });
 
   constructor() {
+    this.roadMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms.roadGravel = { value: this.gravelMap };
+      shader.uniforms.roadSnow = { value: this.terrainMaps.snow.hill };
+      shader.uniforms.roadWater = { value: this.waterMap };
+      shader.uniforms.roadSand = { value: this.sandMap };
+      shader.uniforms.roadGravelColor = { value: this.roadPatchColors[0] };
+      shader.uniforms.roadSnowColor = { value: this.roadPatchColors[1] };
+      shader.uniforms.roadWaterColor = { value: this.roadPatchColors[2] };
+      shader.uniforms.roadSandColor = { value: this.roadPatchColors[3] };
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nattribute float roadWorld;\nattribute vec4 roadPatch;\nattribute float roadKind;\nvarying float vRoadWorld;\nvarying vec2 vRoadUv;\nvarying vec4 vRoadPatch;\nvarying float vRoadKind;',
+        )
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvRoadWorld = roadWorld;\nvRoadUv = uv;\nvRoadPatch = roadPatch;\nvRoadKind = roadKind;',
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform sampler2D roadGravel;
+          uniform sampler2D roadSnow;
+          uniform sampler2D roadWater;
+          uniform sampler2D roadSand;
+          uniform vec3 roadGravelColor;
+          uniform vec3 roadSnowColor;
+          uniform vec3 roadWaterColor;
+          uniform vec3 roadSandColor;
+          varying float vRoadWorld;
+          varying vec2 vRoadUv;
+          varying vec4 vRoadPatch;
+          varying float vRoadKind;
+          vec3 roadSurface() {
+            if (vRoadKind < 0.5) return texture2D(roadGravel, vRoadUv * vec2(2.0, 1.0)).rgb * roadGravelColor;
+            if (vRoadKind < 1.5) return texture2D(roadSnow, vRoadUv * vec2(3.0, 3.0)).rgb * roadSnowColor;
+            if (vRoadKind < 2.5) return texture2D(roadWater, vRoadUv * vec2(2.0, 2.0)).rgb * roadWaterColor;
+            return texture2D(roadSand, vRoadUv * vec2(2.0, 2.0)).rgb * roadSandColor;
+          }`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+          float roadEdge = smoothstep(0.0, 0.04, vRoadUv.x) * smoothstep(0.0, 0.04, 1.0 - vRoadUv.x);
+          if (vRoadWorld >= vRoadPatch.x && vRoadWorld <= vRoadPatch.y) {
+            float entry = vRoadPatch.z > 0.0 ? smoothstep(vRoadPatch.x, vRoadPatch.x + vRoadPatch.z, vRoadWorld) : 1.0;
+            float exit = vRoadPatch.w > 0.0 ? 1.0 - smoothstep(vRoadPatch.y - vRoadPatch.w, vRoadPatch.y, vRoadWorld) : 1.0;
+            float blend = entry * exit * roadEdge;
+            diffuseColor.rgb = mix(diffuseColor.rgb, roadSurface(), blend);
+          }`,
+        );
+    };
+    this.roadMaterial.customProgramCacheKey = () => 'road-surfaces';
     this.river.name = 'real-water';
     this.beach.name = 'real-beach';
     this.extraTrees = new InstancedMesh(this.foliage, this.treeMaterial, 144);
@@ -944,20 +1066,14 @@ export class Road {
     this.verge.bumpMap = this.gravelMap;
     this.gapMaterial.map = this.gravelMap;
     this.rimMaterial.map = this.gravelMap;
-    this.gravelPatchMaterial.map = this.gravelMap;
-    this.snowPatchMaterial.map = this.terrainMaps.snow.hill;
     this.waterMaterial.map = this.waterMap;
     this.sandMaterial.map = this.sandMap;
     this.waterRimMaterial.map = this.waterMap;
     this.sandRimMaterial.map = this.sandMap;
-    this.patchMaterials = {
-      gravel: patchMaterial(this.gravelPatchMaterial, this.patchMask),
-      snow: patchMaterial(this.snowPatchMaterial, this.patchMask),
-      water: patchMaterial(this.waterMaterial, this.patchMask),
-      sand: patchMaterial(this.sandMaterial, this.patchMask),
-    };
+    this.roadMaterial.map = this.asphaltMap;
+    this.roadMaterial.bumpMap = this.asphaltMap;
     this.ground = new Mesh(
-      new PlaneGeometry(320, 320, 32, 32),
+      new PlaneGeometry(GROUND_SIZE, GROUND_SIZE, 40, 40),
       this.groundMaterial,
     );
     this.ground.name = 'real-ground';
@@ -973,6 +1089,7 @@ export class Road {
       this.edgeGlows.push({ mesh, side });
     }
     const stripRanges = [
+      ...Array.from({ length: 6 }, (_, i) => ({ z: -315 + i * 10, depth: 10 })),
       ...Array.from({ length: 10 }, (_, i) => ({
         z: -255 + i * 10,
         depth: 10,
@@ -984,7 +1101,20 @@ export class Road {
     ];
     for (const { z, depth } of stripRanges) {
       const segments = 8;
-      const strip = new Mesh(ribbon(segments), this.asphalt);
+      const geometry = ribbon(segments);
+      geometry.setAttribute(
+        'roadWorld',
+        new Float32BufferAttribute((segments + 1) * 2, 1),
+      );
+      geometry.setAttribute(
+        'roadPatch',
+        new Float32BufferAttribute((segments + 1) * 8, 4),
+      );
+      geometry.setAttribute(
+        'roadKind',
+        new Float32BufferAttribute((segments + 1) * 2, 1),
+      );
+      const strip = new Mesh(geometry, this.asphalt);
       strip.receiveShadow = true;
       strip.frustumCulled = false;
       this.group.add(strip);
@@ -1015,7 +1145,9 @@ export class Road {
     for (let i = 0; i < 6; i++) {
       const group = new Group();
       group.name = `split-road-${i + 1}`;
-      const road = new Mesh(ribbon(100), this.splitAsphalt);
+      const material = this.splitAsphalt.clone();
+      const road = new Mesh(ribbon(100), material);
+      road.name = 'split-road-surface';
       road.frustumCulled = false;
       const edges = [0, 1].map(() => {
         const edge = new Mesh(ribbon(100), this.white);
@@ -1040,7 +1172,7 @@ export class Road {
       group.add(road, ...edges, ...lanes);
       group.visible = false;
       this.group.add(group);
-      this.splits.push({ group, road, edges, lanes, rails });
+      this.splits.push({ group, road, material, edges, lanes, rails });
     }
     for (let i = 0; i < 40; i++) {
       for (const lane of [-1, 0, 1]) {
@@ -1051,6 +1183,13 @@ export class Road {
           z: i * 7 + (lane + 1) * 0.001,
         });
       }
+    }
+    for (let i = 0; i < 3; i++) {
+      const dash = new Mesh(ribbon(100), this.farLaneMaterial);
+      dash.name = `far-lane-divider-${i + 1}`;
+      dash.frustumCulled = false;
+      this.group.add(dash);
+      this.farDashes.push(dash);
     }
     for (let i = 0; i < 20; i++) {
       for (const side of [-1, 1]) {
@@ -1354,10 +1493,6 @@ export class Road {
       ramp.name = 'jump-ramp';
       ramp.frustumCulled = false;
       group.add(ramp);
-      const landing = new Mesh(ribbon(12), this.asphalt);
-      landing.name = 'jump-landing';
-      landing.frustumCulled = false;
-      group.add(landing);
       const glows: Mesh[] = [];
       for (let side = 0; side < 2; side++) {
         const glow = new Mesh(ribbon(), this.dangerGlowMaterial);
@@ -1374,7 +1509,7 @@ export class Road {
       }
       group.visible = false;
       this.group.add(group);
-      this.jumps.push({ group, gap, rims, ramp, landing, glows });
+      this.jumps.push({ group, gap, rims, ramp, glows });
       const warningGroup = new Group();
       warningGroup.name = `jump-warning-${index + 1}`;
       const warningSign = sign('JUMP AHEAD', 0xffd54a);
@@ -1388,16 +1523,6 @@ export class Road {
       warningGroup.visible = false;
       this.group.add(warningGroup);
       this.jumpWarnings.push({ group: warningGroup, at: 0 });
-    }
-    for (let index = 0; index < 14; index++) {
-      const group = new Group();
-      group.name = `road-patch-${index + 1}`;
-      const mesh = new Mesh(ribbon(), this.gravelPatchMaterial);
-      mesh.frustumCulled = false;
-      group.add(mesh);
-      group.visible = false;
-      this.group.add(group);
-      this.patches.push({ group, mesh });
     }
     this.applyTheme();
   }
@@ -1414,6 +1539,13 @@ export class Road {
     this.asphalt.bumpScale = sciFi ? 0.03 : 0.05;
     this.asphalt.needsUpdate = true;
     this.asphalt.roughness = sciFi ? 0.3 : 0.95;
+    this.roadMaterial.color.copy(this.asphalt.color);
+    this.roadMaterial.roughness = this.asphalt.roughness;
+    this.roadMaterial.metalness = this.asphalt.metalness;
+    this.roadMaterial.map = this.asphalt.map;
+    this.roadMaterial.bumpMap = this.asphalt.bumpMap;
+    this.roadMaterial.bumpScale = this.asphalt.bumpScale;
+    this.roadMaterial.needsUpdate = true;
     this.splitAsphalt.color.setHex(sciFi ? 0x1b2b45 : 0x3b4654);
     this.splitAsphalt.map = sciFi ? this.sciFiMap : this.asphaltMap;
     this.splitAsphalt.bumpMap = this.splitAsphalt.map;
@@ -1421,12 +1553,23 @@ export class Road {
     this.splitAsphalt.roughness = sciFi ? 0.35 : 0.9;
     this.splitAsphalt.metalness = sciFi ? 0.25 : 0.08;
     this.splitAsphalt.needsUpdate = true;
+    for (const item of this.splits) {
+      item.material.color.copy(this.splitAsphalt.color);
+      item.material.map = this.splitAsphalt.map;
+      item.material.bumpMap = this.splitAsphalt.bumpMap;
+      item.material.bumpScale = this.splitAsphalt.bumpScale;
+      item.material.roughness = this.splitAsphalt.roughness;
+      item.material.metalness = this.splitAsphalt.metalness;
+      item.material.needsUpdate = true;
+    }
     this.verge.color.setHex(sciFi ? 0x25345f : 0x9b805c);
     this.white.color.setHex(sciFi ? 0x52dfff : 0xffed9c);
     this.lane.color.setHex(sciFi ? 0x9668ff : 0xf2e9c0);
+    this.farLaneMaterial.color.copy(this.lane.color);
     this.white.emissive.setHex(sciFi ? 0x168db8 : 0);
     this.lane.emissive.setHex(sciFi ? 0x5e30bd : 0);
-    this.gapMaterial.color.setHex(0x43372e);
+    this.farLaneMaterial.emissive.copy(this.lane.emissive);
+    this.gapMaterial.color.setHex(0x9b805c);
     this.edgeGlowMaterial.color.setHex(sciFi ? 0x62eaff : 0xffd27d);
     this.edgeGlowMaterial.opacity = sciFi ? 0.5 : 0.3;
     for (const item of this.scenery) {
@@ -1447,6 +1590,37 @@ export class Road {
     this.theme = LEVEL_THEMES[level - 1] ?? LEVEL_THEMES[0];
     this.applyTheme();
     return this.theme;
+  }
+
+  setOcclusion(world: number, level: number, branch: number): void {
+    const track = splitProfile(world, level, branch);
+    const opposite = splitProfile(world, level, -branch);
+    const overlap = Math.max(
+      0,
+      1 - Math.abs(track.offset) / Math.max(1, track.lanes * 2),
+    );
+    const gap = opposite.height - track.height;
+    const strength =
+      track.active && track.blend > 0.5 && gap > 0.1
+        ? overlap *
+          Math.min(1, gap / 2) *
+          Math.min(1, (track.blend - 0.5) / 0.2)
+        : 0;
+    for (const [index, item] of this.splits.entries()) {
+      const zone = splitSchedule(level)[Math.floor(index / 2)];
+      const side = index % 2 === 0 ? -1 : 1;
+      const current =
+        !!zone &&
+        world >= zone.at - SPLIT_TRANSITION &&
+        world <= zone.at + zone.length + SPLIT_TRANSITION;
+      const opacity = current && side === -branch ? 1 - strength * 0.72 : 1;
+      const transparent = opacity < 0.999;
+      if (item.material.transparent !== transparent)
+        item.material.needsUpdate = true;
+      item.material.opacity = opacity;
+      item.material.transparent = transparent;
+      item.material.depthWrite = !transparent;
+    }
   }
 
   private applyTheme(): void {
@@ -1490,6 +1664,7 @@ export class Road {
     time = 0,
     obstacles: readonly RoadObstacle[] = [],
     level = 1,
+    playerX = 0,
   ): void {
     this.asphaltMap.offset.y = 0;
     this.sciFiMap.offset.y = 0;
@@ -1502,9 +1677,15 @@ export class Road {
       roadPoint(world, playerWorld, bend, level, offset);
     const center = (world: number) => point(world).x;
     const depth = (world: number) => point(world).z;
+    const visiblePatches = patches.filter(
+      (patch) =>
+        splitProfile(patch.at, level, 1).blend === 0 &&
+        splitProfile(patch.at + patch.length, level, 1).blend === 0,
+    );
     if (this.groundMaterial.map) {
-      this.groundMaterial.map.offset.x = center(playerWorld) / (320 / 12);
-      this.groundMaterial.map.offset.y = distance / (320 / 12);
+      this.groundMaterial.map.offset.x =
+        center(playerWorld) / (GROUND_SIZE / 12);
+      this.groundMaterial.map.offset.y = distance / (GROUND_SIZE / 12);
     }
     this.ground.position.x = center(playerWorld);
     const groundPositions = this.ground.geometry.getAttribute('position');
@@ -1640,21 +1821,21 @@ export class Road {
         world,
         side *
           (roadWidth(world) / 2 +
-            28 +
-            (index % 3) * 5 +
+            42 +
+            (index % 3) * 6 +
             splitClearance(world, level) +
             shoreProfile(world, level).water * 8),
       );
+      const fade = hillVisibility(z);
       this.gravelDummy.position.set(
         location.x,
         groundHeight(world, level),
         location.z,
       );
       this.gravelDummy.scale.set(
-        (10 + (index % 3) * 2) * visibilityFade(z),
-        (5 + (index % 4) + 4 * splitProfile(world, level, 1).blend) *
-          visibilityFade(z),
-        (12 + (index % 3) * 3) * visibilityFade(z),
+        (10 + (index % 3) * 2) * fade,
+        (5 + (index % 4) + 4 * splitProfile(world, level, 1).blend) * fade,
+        (12 + (index % 3) * 3) * fade,
       );
       this.gravelDummy.rotation.set(0, index, 0);
       this.gravelDummy.updateMatrix();
@@ -1775,7 +1956,7 @@ export class Road {
             level,
             bend,
             side,
-            0.13,
+            0.22,
             ((laneIndex + 1) / zone.lanes - 0.5) * width,
             0.08,
             playerWorld,
@@ -1839,12 +2020,23 @@ export class Road {
       this.pillars.setMatrixAt(i, this.gravelDummy.matrix);
     this.pillars.instanceMatrix.needsUpdate = true;
     for (const strip of this.strips) {
-      const segment = roadSegment(distance - strip.z, strip.depth ?? 5, jumps);
-      const split = splitProfile(distance - strip.z, level, 1);
-      strip.mesh.visible = !!segment && split.blend < 0.999;
+      const segment = roadSurfaceSegment(
+        distance - strip.z,
+        strip.depth ?? 5,
+        jumps,
+        level,
+      );
+      strip.mesh.visible = !!segment;
       if (!segment) continue;
       const world = segment.center;
       const location = point(world);
+      const start = world - segment.depth / 2;
+      const end = world + segment.depth / 2;
+      const patch = visiblePatches.find(
+        (item) => item.at < end && item.at + item.length > start,
+      );
+      strip.mesh.material = patch ? this.roadMaterial : this.asphalt;
+      if (patch) setRoadPatch(strip.mesh, patch);
       strip.mesh.position.set(location.x, 0, 0);
       strip.mesh.rotation.y = 0;
       updateRoadRibbon(
@@ -1856,16 +2048,20 @@ export class Road {
         level,
         location.x,
         () => 0,
-        (at) => roadWidth(at) * (1 - splitProfile(at, level, 1).blend),
+        (at) => roadWidth(at) * mainRoadBlend(splitProfile(at, level, 1).blend),
         0,
       );
     }
     for (const [index, strip] of this.verges.entries()) {
       const side = index % 2 === 0 ? -1 : 1;
       const z = Math.round(strip.z * 10) / 10;
-      const segment = roadSegment(distance - z, strip.depth ?? 5, jumps);
-      const blend = splitProfile(distance - z, level, 1).blend;
-      strip.mesh.visible = !!segment && blend < 0.999;
+      const segment = roadSurfaceSegment(
+        distance - z,
+        strip.depth ?? 5,
+        jumps,
+        level,
+      );
+      strip.mesh.visible = !!segment;
       if (!segment) continue;
       const world = segment.center;
       const location = point(world, side * (roadWidth(world) / 2 + 1.1));
@@ -1882,8 +2078,8 @@ export class Road {
         (at) =>
           side *
           (roadWidth(at) / 2 + 1.1) *
-          (1 - splitProfile(at, level, 1).blend),
-        (at) => 2.2 * (1 - splitProfile(at, level, 1).blend),
+          mainRoadBlend(splitProfile(at, level, 1).blend),
+        (at) => 2.2 * mainRoadBlend(splitProfile(at, level, 1).blend),
         -0.02,
       );
       const junction = junctionAt(world, level);
@@ -1892,9 +2088,13 @@ export class Road {
     for (const [index, strip] of this.edges.entries()) {
       const side = index % 2 === 0 ? -1 : 1;
       const z = Math.round(strip.z * 10) / 10;
-      const segment = roadSegment(distance - z, strip.depth ?? 5, jumps);
-      const blend = splitProfile(distance - z, level, 1).blend;
-      strip.mesh.visible = !!segment && blend < 0.999;
+      const segment = roadSurfaceSegment(
+        distance - z,
+        strip.depth ?? 5,
+        jumps,
+        level,
+      );
+      strip.mesh.visible = !!segment;
       if (!segment) continue;
       const world = segment.center;
       const location = point(world, side * (roadWidth(world) / 2 - 0.17));
@@ -1911,8 +2111,8 @@ export class Road {
         (at) =>
           side *
           (roadWidth(at) / 2 - 0.17) *
-          (1 - splitProfile(at, level, 1).blend),
-        (at) => 0.16 * (1 - splitProfile(at, level, 1).blend),
+          mainRoadBlend(splitProfile(at, level, 1).blend),
+        (at) => 0.16 * mainRoadBlend(splitProfile(at, level, 1).blend),
         0.08,
       );
       const junction = junctionAt(world, level);
@@ -1923,7 +2123,7 @@ export class Road {
       const z =
         ((Math.round(strip.z * 1000) / 1000 + distance) % 280) -
         CONFIG.roadMarkingDrawDistance;
-      const segment = roadSegment(distance - z, 1.7, jumps);
+      const segment = roadSurfaceSegment(distance - z, 1.7, jumps, level);
       const blend = splitProfile(distance - z, level, 1).blend;
       strip.mesh.visible = !!segment && blend < 0.15;
       if (!segment) continue;
@@ -1933,6 +2133,32 @@ export class Road {
       strip.mesh.scale.x = 0.13 * (1 - blend / 0.15);
       strip.mesh.scale.z = segment.depth;
       strip.mesh.rotation.y = location.heading;
+    }
+    for (const [index, dash] of this.farDashes.entries()) {
+      const lane = index - 1;
+      const start = distance + CONFIG.roadMarkingDrawDistance + 5;
+      const end = distance + 320;
+      const origin = point(start);
+      dash.position.set(origin.x, 0, 0);
+      updateRoadRibbon(
+        dash,
+        start,
+        end,
+        playerWorld,
+        bend,
+        level,
+        origin.x,
+        (world) => (lane * roadWidth(world)) / 4,
+        (world) =>
+          0.28 *
+          mainRoadBlend(splitProfile(world, level, 1).blend) *
+          (jumps.some(
+            (jump) => world >= jump.at && world <= jump.at + jump.length,
+          )
+            ? 0
+            : 1),
+        0.085,
+      );
     }
     for (const item of this.scenery) {
       const z = ((item.z + distance) % 180) - 150;
@@ -2021,7 +2247,11 @@ export class Road {
       if (leftPost) leftPost.position.x = -width / 2 - 1;
       if (rightPost) rightPost.position.x = width / 2 + 1;
       if (beam) beam.scale.x = width + 2;
-      const transition = junctionTransition(item, this.environment);
+      const transition = junctionTransition(
+        item,
+        this.environment,
+        junctionRoute(item, playerX),
+      );
       item.gantry.visible = !!transition && z < 0;
       for (const label of item.labels) {
         label.visible =
@@ -2064,7 +2294,7 @@ export class Road {
         bend,
         1,
         0,
-        0.02,
+        0,
         level,
         playerWorld,
       );
@@ -2115,23 +2345,12 @@ export class Road {
       const origin = point(jump.at);
       updateRampRibbon(
         item.ramp,
-        jump.at - 4,
-        4,
+        jump.at - CONFIG.jumpRampLength,
+        CONFIG.jumpRampLength,
         bend,
         level,
         playerWorld,
         origin,
-        true,
-      );
-      updateRampRibbon(
-        item.landing,
-        jump.at + jump.length,
-        4,
-        bend,
-        level,
-        playerWorld,
-        origin,
-        false,
       );
       if (warning) {
         const warningAt = jump.at - 150;
@@ -2152,29 +2371,6 @@ export class Road {
         warning.group.position.set(location.x, groundAt(warningAt), location.z);
         warning.group.rotation.y = location.heading;
       }
-    }
-    for (const [index, item] of this.patches.entries()) {
-      const patch = patches[index];
-      item.group.visible =
-        !!patch &&
-        distance - patch.at > -160 &&
-        distance - patch.at - patch.length < 35 &&
-        !splitProfile(patch.at, level, 1).active &&
-        !splitProfile(patch.at + patch.length, level, 1).active;
-      if (!patch) continue;
-      item.group.position.set(center(patch.at), 0, depth(patch.at));
-      item.mesh.material = this.patchMaterials[patch.kind];
-      updateRibbon(
-        item.mesh,
-        patch.at,
-        patch.length,
-        bend,
-        1,
-        0,
-        0.045,
-        level,
-        playerWorld,
-      );
     }
   }
 

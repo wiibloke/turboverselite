@@ -1,5 +1,11 @@
 import { GameModel } from './game/model.ts';
 import { Keyboard, isEscapeKey, keyboardKeys } from './input/keyboard.ts';
+import {
+  QUALITY_COOKIE,
+  isLowPower,
+  readQuality,
+  type QualitySetting,
+} from './core/quality.ts';
 import { detectDevice, preferredControlMode } from './input/device.ts';
 import {
   REMOTE_ORIENTATION_COOKIE,
@@ -69,6 +75,8 @@ const keyDown = document.querySelector('#key-down');
 const keyLeft = document.querySelector('#key-left');
 const keyRight = document.querySelector('#key-right');
 const keyFire = document.querySelector('#key-fire');
+const qualitySelect =
+  document.querySelector<HTMLSelectElement>('#quality-select');
 const musicVolume = document.querySelector<HTMLInputElement>('#music-volume');
 const effectsVolume =
   document.querySelector<HTMLInputElement>('#effects-volume');
@@ -483,6 +491,31 @@ if (view) {
   musicVolume?.addEventListener('change', () => saveAudio('music'));
   effectsVolume?.addEventListener('change', () => saveAudio('effects'));
   renderAudio();
+  const qualityCookies = browserCookieStore(QUALITY_COOKIE);
+  const lowPower = isLowPower({
+    fireTv: device === 'fire-tv',
+    cores: navigator.hardwareConcurrency,
+    memory: (navigator as { deviceMemory?: number }).deviceMemory,
+  });
+  let quality: QualitySetting = 'auto';
+  try {
+    quality = readQuality(qualityCookies.read());
+  } catch {
+    // Defaults to automatic detection for this session.
+  }
+  if (qualitySelect) qualitySelect.value = quality;
+  gameView.setQuality(quality, lowPower);
+  qualitySelect?.addEventListener('change', () => {
+    quality = readQuality(qualitySelect.value);
+    gameView.setQuality(quality, lowPower);
+    try {
+      qualityCookies.write(quality);
+    } catch {
+      if (controlMessage)
+        controlMessage.textContent =
+          'Graphics setting could not be saved; it applies for this session.';
+    }
+  });
   const leaderboard = new Leaderboard(browserCookieStore());
   const notifications = new Notifications(hazard!);
   renderRaceFlag(play, 0);

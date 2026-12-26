@@ -105,6 +105,9 @@
   split branches, and background geometry uses smoother silhouettes.
 - Duplicate HUD warnings are deduplicated while active so the same split or
   hazard never appears twice.
+- World transitions use overhead gantries and show only the lane that changes
+  between REAL and SCI-FI. Sci-fi has an original procedural nebula, floating
+  futuristic buildings and tree islands with bottom-to-top neon strips.
 - Opponent ammo has three distinct levels: bullets 3%, missiles 5%, mines 8%.
   Dropped ammo shows matching cartridges, missiles or mines and a type label.
 - Enemies can approach from behind and fire from ahead or behind; enemy shots
@@ -156,7 +159,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 73 tests pass.
+  validation and recoverable landing surfaces. All 75 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset

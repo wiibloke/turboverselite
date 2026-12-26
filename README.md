@@ -67,6 +67,10 @@ the branch and add damage on contact.
   to react. Water, sand and gravel fill the gaps and short landing zones;
   insufficient speed lands in the surface instead of causing a fatal hole.
   Water slows and slides most, sand drags and drifts, and gravel gives firmer grip.
+- World transitions use overhead signs that label only the lane changing
+  between REAL and SCI-FI. Sci-fi keeps the neon road and hard shoulder but
+  replaces the landscape with an original procedural nebula, floating buildings,
+  and floating tree islands lit by vertical neon strips.
 - Wide road sections reward risky outer-lane driving with bonus points; steer
   back toward the center before the road narrows. Width changes are visual only;
   there are no widening or narrowing warning signs. The only scheduled powerups

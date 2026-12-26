@@ -46,6 +46,7 @@ import { cameraTracking } from '../src/core/camera.ts';
 import { keyboardKeys } from '../src/input/keyboard.ts';
 import { pickupArtwork } from '../src/effects/visuals.ts';
 import { flagArtwork } from '../src/ui/flag.ts';
+import { SciFiLandscape } from '../src/environment/scifi.ts';
 import { trackNote, trackPath } from '../src/ui/tracks.ts';
 import { trackCenter, trackFrame } from '../src/config/tracks.ts';
 import { readUnlocked, unlockLevel } from '../src/ui/progress.ts';
@@ -227,6 +228,49 @@ test('junction signs and obstacles do not appear on overlapping split roads', ()
   assert.equal(road.group.getObjectByName('split-sign-1')?.visible, true);
   road.update(100, [], 1, [], 0, [], 1);
   assert.equal(road.group.getObjectByName('split-sign-1')?.visible, false);
+});
+
+test('world transition signs are overhead and only label the changing route', () => {
+  const road = new Road();
+  const junction = JUNCTIONS[0]!;
+  road.update(junction.at + CONFIG.playerZ);
+  const group = road.group.getObjectByName(`road-junction-${junction.at}`);
+  assert.ok(group);
+  const gantry = group.getObjectByName('junction-gantry');
+  assert.ok(gantry);
+  assert.equal(gantry.visible, true);
+  assert.equal(group.getObjectByName('transition-sci-fi-left')?.visible, true);
+  assert.equal(
+    group.getObjectByName('transition-real-straight')?.visible,
+    false,
+  );
+  road.setEnvironment('sci-fi');
+  road.update(junction.at + CONFIG.playerZ);
+  assert.equal(group.getObjectByName('transition-sci-fi-left')?.visible, false);
+  assert.equal(
+    group.getObjectByName('transition-real-straight')?.visible,
+    true,
+  );
+});
+
+test('sci-fi scenery uses original floating islands, neon strips and futuristic buildings', () => {
+  const landscape = new SciFiLandscape();
+  assert.equal(landscape.nebula.image.width, 512);
+  assert.equal(landscape.nebula.image.height, 256);
+  const pixels = landscape.nebula.image.data;
+  assert.ok(pixels);
+  assert.ok(pixels.some((value, index) => index % 4 === 2 && value > 70));
+  assert.ok(landscape.group.getObjectByName('sci-fi-island-1'));
+  assert.ok(landscape.group.getObjectByName('sci-fi-building-1'));
+  const island = landscape.group.getObjectByName('sci-fi-island-1');
+  assert.equal(
+    island?.children.filter((child) => child.name === 'island-neon-strip')
+      .length,
+    4,
+  );
+  landscape.group.visible = true;
+  landscape.update(100, 1, 1, 1);
+  assert.ok(Number.isFinite(island?.position.x));
 });
 
 test('split ribbons meet without overlapping and scenery clears roadside objects', () => {

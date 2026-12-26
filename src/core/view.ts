@@ -30,6 +30,7 @@ import {
 } from '../config/game.ts';
 import { GameModel } from '../game/model.ts';
 import { Road } from '../environment/road.ts';
+import { SciFiLandscape } from '../environment/scifi.ts';
 import { createCar } from '../player/car.ts';
 import { VisualEffects } from '../effects/visuals.ts';
 import { renderQuality } from './quality.ts';
@@ -45,6 +46,7 @@ export class GameView {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(55, 1, 0.1, 230);
   readonly road = new Road();
+  readonly sciFi = new SciFiLandscape();
   readonly player = createCar();
   readonly enemies = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((index) => {
     const colors = [0x577dff, 0xba60f5, 0xffcf43];
@@ -123,6 +125,7 @@ export class GameView {
       this.sun,
       this.fill,
       this.road.group,
+      this.sciFi.group,
       this.player.group,
       this.effects.group,
       this.sunGlow,
@@ -212,6 +215,12 @@ export class GameView {
       model.levelObstacles,
       model.level,
     );
+    this.sciFi.update(
+      model.distance,
+      model.realElapsed,
+      model.levelConfig.bend,
+      model.level,
+    );
     const center = roadCenter(
       model.distance - CONFIG.playerZ,
       model.levelConfig.bend,
@@ -245,7 +254,7 @@ export class GameView {
           : this.theme.weather === 'snow'
             ? 4
             : 3;
-      cloud.visible = index < count;
+      cloud.visible = this.environment === 'real' && index < count;
       const base = (index - 2) * 42;
       const drift = ((model.distance * 0.12 + index * 31) % 180) - 90;
       cloud.position.set(
@@ -374,6 +383,7 @@ export class GameView {
     this.reflectionGenerator.dispose();
     this.room.dispose();
     this.skyTexture.dispose();
+    this.sciFi.nebula.dispose();
     this.sunGlow.material.map?.dispose();
     this.sunGlow.material.dispose();
     this.sunCore.material.map?.dispose();
@@ -409,6 +419,21 @@ export class GameView {
   };
 
   private applyTheme(): void {
+    if (this.environment === 'sci-fi') {
+      this.scene.background = this.sciFi.nebula;
+      this.scene.fog = new Fog(0x090d24, 75, 180);
+      this.ambient.color.setHex(0x8cafff);
+      this.ambient.groundColor.setHex(0x192644);
+      this.sun.color.setHex(0x72e5ff);
+      this.fill.color.setHex(0x9e78ff);
+      this.sunGlow.visible = false;
+      this.sunCore.visible = false;
+      this.sciFi.group.visible = true;
+      return;
+    }
+    this.sciFi.group.visible = false;
+    this.sunGlow.visible = true;
+    this.sunCore.visible = true;
     const context = this.skyCanvas.getContext('2d');
     if (context) {
       const gradient = context.createLinearGradient(

@@ -347,6 +347,7 @@ export class Road {
     depthWrite: false,
   });
   private theme: LevelTheme = LEVEL_THEMES[0];
+  private environment: Environment = 'real';
   private readonly extraTrees: InstancedMesh;
   private readonly extraTrunks: InstancedMesh;
   private readonly extraBranches: InstancedMesh;
@@ -419,7 +420,15 @@ export class Road {
   private readonly tower = new CylinderGeometry(0.72, 0.95, 4.5, 8);
   private readonly crystal = new OctahedronGeometry(1, 0);
   private readonly ring = new TorusGeometry(0.8, 0.06, 6, 20);
-  private readonly junctions: { group: Group; at: number; side: number }[] = [];
+  private readonly junctions: {
+    group: Group;
+    gantry: Group;
+    labels: Mesh[];
+    at: number;
+    side: number;
+    branch: Environment;
+    main: Environment;
+  }[] = [];
   private readonly jumps: {
     group: Group;
     gap: Mesh;
@@ -837,7 +846,6 @@ export class Road {
       group.name = `road-junction-${junction.at}`;
       const branchWorld = junction.branch === 'sci-fi';
       const branchColor = branchWorld ? 0x59dfff : 0xffd54a;
-      const mainColor = junction.main === 'sci-fi' ? 0x59dfff : 0xffd54a;
       const branchMaterial = new MeshStandardMaterial({
         color: branchWorld ? 0x142441 : 0x303c53,
         emissive: branchWorld ? 0x0b274b : 0,
@@ -861,29 +869,38 @@ export class Road {
         edge.position.set(junction.side * 3, 0.1, side * 10.5);
         group.add(edge);
       }
-      const junctionMaterial = new MeshStandardMaterial({
-        color: branchColor,
-        emissive: branchColor,
-        emissiveIntensity: 0.35,
-      });
-      const marker = new Mesh(this.box, junctionMaterial);
-      marker.scale.set(0.35, 2, 0.35);
-      marker.position.set(junction.side * 5, 1, -7);
-      group.add(marker);
-      const arrow = new Mesh(this.cone, junctionMaterial);
-      arrow.rotation.z = (-junction.side * Math.PI) / 2;
-      arrow.scale.set(0.8, 1.2, 0.3);
-      arrow.position.set(junction.side * 5, 2.4, -7);
-      group.add(arrow);
-      const branchLabel = sign(junction.branch.toUpperCase(), branchColor);
-      branchLabel.name = 'junction-branch-label';
-      branchLabel.position.set(junction.side * 4.5, 2.8, -8);
-      const mainLabel = sign(junction.main.toUpperCase(), mainColor);
-      mainLabel.name = 'junction-main-label';
-      mainLabel.position.set(-junction.side * 2, 2.8, -8);
-      group.add(branchLabel, mainLabel);
+      const gantry = new Group();
+      gantry.name = 'junction-gantry';
+      const beam = new Mesh(this.box, this.pillarMaterial);
+      beam.name = 'gantry-beam';
+      beam.position.set(0, 5.8, -8);
+      beam.scale.set(18, 0.25, 0.35);
+      gantry.add(beam);
+      for (const side of [-1, 1]) {
+        const post = new Mesh(this.box, this.pillarMaterial);
+        post.name = side < 0 ? 'gantry-left-post' : 'gantry-right-post';
+        post.position.set(side * 9, 2.9, -8);
+        post.scale.set(0.3, 5.8, 0.3);
+        gantry.add(post);
+      }
+      const labels: Mesh[] = [];
+      for (const target of ['real', 'sci-fi'] as const) {
+        for (const direction of ['straight', 'left', 'right'] as const) {
+          const label = sign(
+            `${direction.toUpperCase()} ${target.toUpperCase()}`,
+            target === 'sci-fi' ? 0x59dfff : 0xffd54a,
+          );
+          label.name = `transition-${target}-${direction}`;
+          label.position.set(0, 6.2, -8);
+          label.scale.set(1.7, 1.2, 1);
+          label.visible = false;
+          labels.push(label);
+          gantry.add(label);
+        }
+      }
+      group.add(gantry);
       this.group.add(group);
-      this.junctions.push({ group, ...junction });
+      this.junctions.push({ group, gantry, labels, ...junction });
     }
     for (let index = 0; index < 5; index++) {
       const group = new Group();
@@ -952,6 +969,7 @@ export class Road {
   }
 
   setEnvironment(environment: Environment): void {
+    this.environment = environment;
     const sciFi = environment === 'sci-fi';
     this.groundMaterial.color.setHex(sciFi ? 0x172e50 : 0x263f2b);
     this.asphalt.color.setHex(sciFi ? 0x1b2b45 : 0x3b4654);
@@ -960,6 +978,11 @@ export class Road {
     this.asphalt.map = sciFi ? this.sciFiMap : this.asphaltMap;
     this.asphalt.needsUpdate = true;
     this.asphalt.roughness = sciFi ? 0.3 : 0.95;
+    this.splitAsphalt.color.setHex(sciFi ? 0x1b2b45 : 0x3b4654);
+    this.splitAsphalt.map = sciFi ? this.sciFiMap : this.asphaltMap;
+    this.splitAsphalt.roughness = sciFi ? 0.35 : 0.9;
+    this.splitAsphalt.metalness = sciFi ? 0.25 : 0.08;
+    this.splitAsphalt.needsUpdate = true;
     this.verge.color.setHex(sciFi ? 0x25345f : 0x9b805c);
     this.white.color.setHex(sciFi ? 0x52dfff : 0xffed9c);
     this.lane.color.setHex(sciFi ? 0x9668ff : 0xf2e9c0);
@@ -973,6 +996,11 @@ export class Road {
       item.neon.visible = sciFi;
     }
     this.gravelMesh.visible = !sciFi;
+    this.ground.visible = !sciFi;
+    this.extraTrees.visible = !sciFi;
+    this.extraTrunks.visible = !sciFi;
+    this.extraBranches.visible = !sciFi;
+    this.hills.visible = !sciFi;
     this.applyTheme();
   }
 
@@ -988,9 +1016,10 @@ export class Road {
     this.treeMaterial.color.setHex(this.theme.tree).multiplyScalar(0.75);
     this.riverMaterial.color.setHex(this.theme.water).multiplyScalar(0.75);
     this.beachMaterial.color.setHex(this.theme.sand).multiplyScalar(0.85);
-    this.river.visible = this.theme.river;
-    this.beach.visible = this.theme.beach;
-    this.weather.visible = this.theme.weather !== 'clear';
+    this.river.visible = this.environment === 'real' && this.theme.river;
+    this.beach.visible = this.environment === 'real' && this.theme.beach;
+    this.weather.visible =
+      this.environment === 'real' && this.theme.weather !== 'clear';
     this.weatherMaterial.color.setHex(
       this.theme.weather === 'heat' ? 0xffd27d : 0xe3f7ff,
     );
@@ -1058,7 +1087,10 @@ export class Road {
     for (const [index, crossing] of this.crossings.entries()) {
       const at = RACE_DISTANCE * [0.28, 0.62, 0.84][index]!;
       crossing.visible =
-        this.theme.river && distance - at > -160 && distance - at < 35;
+        this.environment === 'real' &&
+        this.theme.river &&
+        distance - at > -160 &&
+        distance - at < 35;
       crossing.position.set(center(at), -0.08 + groundOffset, depth(at));
       crossing.rotation.z = -heading(at);
     }
@@ -1439,13 +1471,9 @@ export class Road {
             (item.variant % 2) * 2 +
             splitClearance(world, level)),
       );
-      item.mesh.visible = roadsideClear(
-        world,
-        item.side,
-        level,
-        obstacles,
-        jumps,
-      );
+      item.mesh.visible =
+        this.environment === 'real' &&
+        roadsideClear(world, item.side, level, obstacles, jumps);
       item.mesh.position.set(location.x, groundOffset, location.z);
     }
     for (const [index, item] of this.gravel.entries()) {
@@ -1478,6 +1506,29 @@ export class Road {
       const location = point(item.at, item.side * (roadWidth(item.at) / 2));
       item.group.position.set(location.x, 0.02 + groundOffset, location.z);
       item.group.rotation.y = location.heading;
+      const width = roadWidth(item.at);
+      item.gantry.position.x = (-item.side * width) / 2;
+      const leftPost = item.gantry.getObjectByName('gantry-left-post');
+      const rightPost = item.gantry.getObjectByName('gantry-right-post');
+      const beam = item.gantry.getObjectByName('gantry-beam');
+      if (leftPost) leftPost.position.x = -width / 2 - 1;
+      if (rightPost) rightPost.position.x = width / 2 + 1;
+      if (beam) beam.scale.x = width + 2;
+      const branchChanges = item.branch !== this.environment;
+      const mainChanges = item.main !== this.environment;
+      const direction = branchChanges
+        ? item.side < 0
+          ? 'left'
+          : 'right'
+        : 'straight';
+      const target = branchChanges ? item.branch : item.main;
+      item.gantry.visible = branchChanges || mainChanges;
+      for (const label of item.labels) {
+        label.visible =
+          (branchChanges || mainChanges) &&
+          label.name === `transition-${target}-${direction}`;
+        label.position.x = branchChanges ? (item.side * width) / 4 : 0;
+      }
     }
     for (const [index, item] of this.jumps.entries()) {
       const jump = jumps[index];

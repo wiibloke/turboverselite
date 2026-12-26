@@ -121,13 +121,23 @@ export function getHazard(model: GameModel): Hazard | undefined {
       icon: icons.split,
     };
   const junction = model.upcomingJunction;
-  if (junction)
+  if (junction) {
+    const branchChanges = junction.branch !== model.environment;
+    const mainChanges = junction.main !== model.environment;
+    if (!branchChanges && !mainChanges) return undefined;
+    const direction = branchChanges
+      ? junction.side < 0
+        ? 'LEFT'
+        : 'RIGHT'
+      : 'STRAIGHT';
+    const target = branchChanges ? junction.branch : junction.main;
     return {
       kind: 'junction',
-      title: 'JUNCTION',
-      detail: `${junction.side < 0 ? 'LEFT' : 'RIGHT'} ${junction.branch.toUpperCase()} / STRAIGHT ${junction.main.toUpperCase()}`,
+      title: `${target.toUpperCase()} AHEAD`,
+      detail: `${direction} LANE`,
       icon: icons.junction,
     };
+  }
   if (model.bonusTimer > 0)
     return {
       kind: 'bonus',

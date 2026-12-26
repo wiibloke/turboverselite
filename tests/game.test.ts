@@ -74,7 +74,7 @@ import {
   readControlMode,
   readHandedness,
 } from '../src/input/touch.ts';
-import { renderQuality } from '../src/core/quality.ts';
+import { isLowPower, readQuality, renderQuality } from '../src/core/quality.ts';
 import { levelLighting } from '../src/core/lighting.ts';
 import {
   cameraFraming,
@@ -2571,14 +2571,27 @@ test('graphics quality caps mobile resolution and shadows while retaining deskto
   assert.deepEqual(renderQuality(390, 3, true), {
     pixelRatio: 1.5,
     shadowSize: 1024,
+    shadows: true,
     reflectionIntensity: 0.35,
   });
   assert.deepEqual(renderQuality(1280, 3, false), {
     pixelRatio: 2,
     shadowSize: 2048,
+    shadows: true,
     reflectionIntensity: 0.5,
   });
   assert.equal(renderQuality(1280, 1, false).pixelRatio, 1.25);
+  const low = renderQuality(1920, 2, false, 'auto', true);
+  assert.equal(low.pixelRatio, 1);
+  assert.equal(low.shadows, false);
+  assert.equal(
+    renderQuality(1920, 2, false, 'auto', true, 0.6).pixelRatio,
+    0.6,
+  );
+  assert.equal(renderQuality(1920, 2, false, 'high', true).pixelRatio, 2);
+  assert.equal(readQuality('bogus'), 'auto');
+  assert.equal(isLowPower({ fireTv: true }), true);
+  assert.equal(isLowPower({ fireTv: false, cores: 8, memory: 8 }), false);
 });
 
 test('roadside obstacles damage the player and 100 percent triggers a dramatic explosion', () => {

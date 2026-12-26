@@ -37,7 +37,7 @@ import { SciFiLandscape } from '../environment/scifi.ts';
 import { createCar, setCarEnvironment, setCarLighting } from '../player/car.ts';
 import { VisualEffects } from '../effects/visuals.ts';
 import { WorldRipple } from '../effects/world-ripple.ts';
-import { renderQuality } from './quality.ts';
+import { renderQuality, type QualitySetting } from './quality.ts';
 import { cameraFraming, cameraTracking, sunPosition } from './camera.ts';
 import { levelLighting } from './lighting.ts';
 import {
@@ -128,6 +128,9 @@ export class GameView {
   );
   private slowFrames = 0;
   private shadowsDisabled = false;
+  private qualitySetting: QualitySetting = 'auto';
+  private lowPower = false;
+  private resolutionScale = 1;
 
   constructor(private readonly viewport: HTMLElement) {
     this.skyCanvas.width = 512;
@@ -233,10 +236,16 @@ export class GameView {
       this.resize();
     if (dt > 0.035 && dt < 0.15) this.slowFrames++;
     else if (dt < 0.025) this.slowFrames = Math.max(0, this.slowFrames - 1);
-    if (this.slowFrames > 45 && !this.shadowsDisabled) {
-      this.shadowsDisabled = true;
-      this.renderer.shadowMap.enabled = false;
-      this.sun.castShadow = false;
+    if (this.slowFrames > 45) {
+      if (!this.shadowsDisabled) {
+        this.shadowsDisabled = true;
+        this.renderer.shadowMap.enabled = false;
+        this.sun.castShadow = false;
+      } else if (this.qualitySetting === 'auto' && this.resolutionScale > 0.6) {
+        this.resolutionScale = Math.max(0.6, this.resolutionScale * 0.85);
+        this.slowFrames = 20;
+        this.resize();
+      }
     }
     if (this.level !== model.level) {
       this.level = model.level;
@@ -452,6 +461,15 @@ export class GameView {
     this.renderer.dispose();
   }
 
+  setQuality(setting: QualitySetting, lowPower: boolean): void {
+    this.qualitySetting = setting;
+    this.lowPower = lowPower;
+    this.resolutionScale = 1;
+    this.slowFrames = 0;
+    if (setting !== 'auto') this.shadowsDisabled = false;
+    this.resize();
+  }
+
   private resize = (): void => {
     const { width, height } = this.viewport.getBoundingClientRect();
     if (!width || !height) return;
@@ -459,6 +477,9 @@ export class GameView {
       width,
       window.devicePixelRatio || 1,
       window.matchMedia?.('(pointer: coarse)').matches ?? false,
+      this.qualitySetting,
+      this.lowPower,
+      this.resolutionScale,
     );
     this.renderer.setPixelRatio(quality.pixelRatio);
     if (this.sun.shadow.mapSize.x !== quality.shadowSize) {
@@ -469,9 +490,15 @@ export class GameView {
     this.reflectionBase = quality.reflectionIntensity;
     this.scene.environmentIntensity =
       this.reflectionBase * this.lighting.reflection;
-    if (this.shadowsDisabled) {
-      this.renderer.shadowMap.enabled = false;
-      this.sun.castShadow = false;
+    const shadows = quality.shadows && !this.shadowsDisabled;
+    if (this.renderer.shadowMap.enabled !== shadows) {
+      this.renderer.shadowMap.enabled = shadows;
+      this.sun.castShadow = shadows;
+      this.scene.traverse((object) => {
+        const material = (object as { material?: { needsUpdate: boolean } })
+          .material;
+        if (material && !Array.isArray(material)) material.needsUpdate = true;
+      });
     }
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;

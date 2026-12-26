@@ -672,13 +672,9 @@ if (view) {
       const warning = getHazard(model);
       if (warning && (model.status === 'playing' || model.fallTimer > 0)) {
         const key = `${warning.kind}:${warning.title}`;
-        if (
-          key !== previousHazard &&
-          warning.title !== 'ROAD NARROWS' &&
-          warning.kind !== 'rear'
-        )
+        if (key !== previousHazard && warning.kind !== 'rear')
           notifications.push({
-            key: `${key}:${now}`,
+            key,
             kind: warning.kind,
             icon: warning.icon,
             label: `${warning.title} • ${warning.detail}`,

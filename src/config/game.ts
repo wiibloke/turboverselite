@@ -528,14 +528,94 @@ export function splitHeading(
   return delta === 0 ? 0 : -Math.atan(delta);
 }
 
+export function junctionSchedule(level: number): (typeof JUNCTIONS)[number][] {
+  return JUNCTIONS.filter((junction) => {
+    if (splitProfile(junction.at, level, 1).active) return false;
+    return !(LEVELS[level - 1]?.jumps ?? []).some(
+      (jump) =>
+        junction.at >= jump.time * RACE_PACE - 45 &&
+        junction.at <= jump.time * RACE_PACE + jump.length + 45,
+    );
+  });
+}
+
 export function obstacleSchedule(level: number): RoadObstacle[] {
   const kinds: ObstacleKind[] = ['hay', 'signal', 'sign'];
-  return [0.18, 0.38, 0.62, 0.82].map((fraction, index) => ({
-    id: index + 1,
-    at: RACE_DISTANCE * (fraction + ((level - 1) % 3) * 0.015),
-    side: (index + level) % 2 === 0 ? -1 : 1,
-    kind: kinds[(index + level) % kinds.length] ?? 'hay',
-  }));
+  return [0.18, 0.38, 0.62, 0.82]
+    .map((fraction, index) => ({
+      id: index + 1,
+      at: RACE_DISTANCE * (fraction + ((level - 1) % 3) * 0.015),
+      side: (index + level) % 2 === 0 ? -1 : 1,
+      kind: kinds[(index + level) % kinds.length] ?? 'hay',
+    }))
+    .filter(
+      (obstacle) =>
+        !splitProfile(obstacle.at, level, 1).active &&
+        !junctionSchedule(level).some(
+          (junction) => Math.abs(junction.at - obstacle.at) < 35,
+        ) &&
+        !(
+          obstacle.side === 1 &&
+          splitSchedule(level).some(
+            (zone) => Math.abs(zone.at - 120 - obstacle.at) < 12,
+          )
+        ) &&
+        !(LEVELS[level - 1]?.jumps ?? []).some(
+          (jump) =>
+            (obstacle.at >= jump.time * RACE_PACE - 30 &&
+              obstacle.at <= jump.time * RACE_PACE + jump.length + 30) ||
+            (obstacle.side === 1 &&
+              Math.abs(jump.time * RACE_PACE - 150 - obstacle.at) < 12),
+        ),
+    );
+}
+
+export function splitClearance(world: number, level: number): number {
+  const track = splitProfile(world, level, 1);
+  if (!track.active) return 0;
+  return (
+    Math.max(0, track.lanes * 4 + 2 - roadWidth(world) / 2 + 4) * track.blend
+  );
+}
+
+export function splitRibbonGeometry(
+  world: number,
+  level: number,
+  side: number,
+  fullWidth: number,
+): { width: number; offset: number } {
+  const track = splitProfile(world, level, side);
+  const base = roadWidth(world) / 2;
+  const width = base * (1 - track.blend) + fullWidth * track.blend;
+  return {
+    width,
+    offset: track.offset + side * (base - width / 2) * (1 - track.blend),
+  };
+}
+
+export function roadsideClear(
+  world: number,
+  side: number,
+  level: number,
+  obstacles: readonly RoadObstacle[],
+  jumps: readonly Jump[],
+): boolean {
+  if (
+    obstacles.some(
+      (obstacle) => obstacle.side === side && Math.abs(obstacle.at - world) < 8,
+    )
+  )
+    return false;
+  if (side === 1 && jumps.some((jump) => Math.abs(jump.at - 150 - world) < 8))
+    return false;
+  if (
+    side === 1 &&
+    splitSchedule(level).some((zone) => Math.abs(zone.at - 120 - world) < 8)
+  )
+    return false;
+  return !junctionSchedule(level).some(
+    (junction) => junction.side === side && Math.abs(junction.at - world) < 18,
+  );
 }
 
 export function pickupSchedule(
@@ -642,8 +722,11 @@ export function roadEdge(distance: number): number {
 
 export function junctionAt(
   distance: number,
+  level = 1,
 ): (typeof JUNCTIONS)[number] | undefined {
-  return JUNCTIONS.find((junction) => Math.abs(distance - junction.at) <= 18);
+  return junctionSchedule(level).find(
+    (junction) => Math.abs(distance - junction.at) <= 18,
+  );
 }
 
 export function jumpAt(
@@ -661,8 +744,8 @@ export function wideZoneAt(
   return WIDE_ZONES.find((zone) => Math.abs(distance - zone.at) <= 42);
 }
 
-export function playerBoundary(distance: number, x: number): number {
-  const junction = junctionAt(distance);
+export function playerBoundary(distance: number, x: number, level = 1): number {
+  const junction = junctionAt(distance, level);
   const extra = junction && Math.sign(x) === junction.side ? 4.5 : 0;
   return roadWidth(distance) / 2 + extra;
 }

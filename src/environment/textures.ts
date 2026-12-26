@@ -79,7 +79,8 @@ export function shadowTexture(): DataTexture {
   }
   const texture = new DataTexture(data, size, size, RGBAFormat);
   texture.magFilter = LinearFilter;
-  texture.minFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;
 }
@@ -103,7 +104,8 @@ export function glowTexture(): DataTexture {
   }
   const texture = new DataTexture(data, size, size, RGBAFormat);
   texture.magFilter = LinearFilter;
-  texture.minFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;
 }
@@ -128,7 +130,8 @@ export function sunTexture(): DataTexture {
   }
   const texture = new DataTexture(data, size, size, RGBAFormat);
   texture.magFilter = LinearFilter;
-  texture.minFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;
 }
@@ -160,7 +163,8 @@ export function cloudTexture(): DataTexture {
   }
   const texture = new DataTexture(data, width, height, RGBAFormat);
   texture.magFilter = LinearFilter;
-  texture.minFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;
 }

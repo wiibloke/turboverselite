@@ -68,7 +68,8 @@ the branch and add damage on contact.
   insufficient speed lands in the surface instead of causing a fatal hole.
   Water slows and slides most, sand drags and drifts, and gravel gives firmer grip.
 - Wide road sections reward risky outer-lane driving with bonus points; steer
-  back toward the center before the road narrows. The only scheduled powerups
+  back toward the center before the road narrows. Width changes are visual only;
+  there are no widening or narrowing warning signs. The only scheduled powerups
   are speed (a single lightning bolt) and fire (a semicircle of bullets).
 - The default road has four lanes. Enemies can fire from ahead or behind;
   their red rounds have amber glows and can be dodged or blocked by a shield.

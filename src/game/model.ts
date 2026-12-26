@@ -9,17 +9,18 @@ import {
   enemyAmmoKind,
   splitSchedule,
   splitProfile,
+  splitRibbonGeometry,
   SPLIT_TRANSITION,
   WIDE_ZONES,
   landingSurface,
   pickupSchedule,
   junctionAt,
+  junctionSchedule,
   playerBoundary,
   roadCurvature,
   roadPoint,
   roadEdge,
   roadWidth,
-  wideZoneAt,
   type Environment,
   type Jump,
   type LandingSurface,
@@ -436,21 +437,11 @@ export class GameModel {
   get upcomingJunction(): (typeof JUNCTIONS)[number] | undefined {
     const world = this.distance - CONFIG.playerZ;
     return (
-      junctionAt(world) ??
-      JUNCTIONS.find(
+      junctionAt(world, this.level) ??
+      junctionSchedule(this.level).find(
         (junction) => junction.at > world && junction.at - world < 90,
       )
     );
-  }
-
-  get roadHint(): string {
-    const world = this.distance - CONFIG.playerZ;
-    const wide = wideZoneAt(world);
-    if (wide) return `WIDE ROAD • OUTER BONUS +${CONFIG.bonusPickupScore}`;
-    const narrow = WIDE_ZONES.find(
-      (zone) => world > zone.at + 42 && world < zone.at + 100,
-    );
-    return narrow ? 'ROAD NARROWS • MOVE IN!' : '';
   }
 
   start(): void {
@@ -668,9 +659,17 @@ export class GameModel {
     const track = splitProfile(world, this.level, this.splitBranch);
     if (track.active && this.landing) this.landing = undefined;
     const boundary = track.active
-      ? playerBoundary(world, this.playerX) * (1 - track.blend) +
-        (track.lanes * 2 - 0.8) * track.blend
-      : playerBoundary(world, this.playerX);
+      ? playerBoundary(world, this.playerX, this.level) * (1 - track.blend) +
+        (splitRibbonGeometry(
+          world,
+          this.level,
+          this.splitBranch,
+          track.lanes * 4,
+        ).width /
+          2 -
+          0.8) *
+          track.blend
+      : playerBoundary(world, this.playerX, this.level);
     this.offRoad = Math.abs(this.playerX) > boundary - CONFIG.offRoadMargin;
     const steering = this.offRoad
       ? CONFIG.offRoadSteering
@@ -708,7 +707,15 @@ export class GameModel {
       this.playerX += Math.sign(this.playerX) * CONFIG.offRoadDrift * dt;
     }
     if (track.active && track.blend > 0.5) {
-      const limit = track.lanes * 2 - 1.1;
+      const limit =
+        splitRibbonGeometry(
+          world,
+          this.level,
+          this.splitBranch,
+          track.lanes * 4,
+        ).width /
+          2 -
+        1.1;
       if (Math.abs(this.playerX) > limit) {
         this.playerX = Math.sign(this.playerX) * limit;
         this.offRoad = false;
@@ -1023,7 +1030,7 @@ export class GameModel {
   }
 
   private checkJunction(previousWorld: number, world: number): void {
-    const junction = JUNCTIONS.find(
+    const junction = junctionSchedule(this.level).find(
       (item) =>
         previousWorld < item.at &&
         world >= item.at &&

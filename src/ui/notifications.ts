@@ -18,6 +18,15 @@ export class Notifications {
   }
 
   push(notice: Notice): void {
+    const existing = this.items.find((item) => item.notice.key === notice.key);
+    if (existing) {
+      existing.notice = notice;
+      existing.element.title = notice.label;
+      existing.element.setAttribute('aria-label', notice.label);
+      window.clearTimeout(existing.timer);
+      existing.timer = window.setTimeout(() => this.remove(existing), 5000);
+      return;
+    }
     const element = document.createElement('div');
     element.className = 'notice';
     element.dataset.kind = notice.kind;

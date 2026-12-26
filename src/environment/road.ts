@@ -33,7 +33,11 @@ import {
   splitSchedule,
   splitProfile,
   splitHeading,
+  splitRibbonGeometry,
+  splitClearance,
+  roadsideClear,
   junctionAt,
+  junctionSchedule,
   roadPoint,
   roadWidth,
   type Environment,
@@ -165,6 +169,8 @@ function updateSplitRibbon(
   offset = 0,
   y = 0,
   reference = at,
+  branchWidth = width,
+  lane = false,
 ): void {
   const positions = mesh.geometry.getAttribute('position');
   const uv = mesh.geometry.getAttribute('uv');
@@ -174,20 +180,25 @@ function updateSplitRibbon(
     const world = at + (i / segments) * length;
     const track = splitProfile(world, level, side);
     const point = roadPoint(world, reference, bend, level);
-    const center = track.offset + offset;
+    const branch = splitRibbonGeometry(world, level, side, branchWidth);
+    const center = branch.offset + offset * (branch.width / branchWidth);
+    const ribbonWidth =
+      width === branchWidth
+        ? branch.width
+        : width * (lane ? Math.min(1, track.blend / 0.4) : 1);
     const cosine = Math.cos(point.heading);
     const sine = Math.sin(point.heading);
     positions.setXYZ(
       i * 2,
-      point.x - origin.x + (center - width / 2) * cosine,
+      point.x - origin.x + (center - ribbonWidth / 2) * cosine,
       track.height + y,
-      point.z - (center - width / 2) * sine,
+      point.z - (center - ribbonWidth / 2) * sine,
     );
     positions.setXYZ(
       i * 2 + 1,
-      point.x - origin.x + (center + width / 2) * cosine,
+      point.x - origin.x + (center + ribbonWidth / 2) * cosine,
       track.height + y,
-      point.z - (center + width / 2) * sine,
+      point.z - (center + ribbonWidth / 2) * sine,
     );
     uv.setXY(i * 2, 0, world / 110);
     uv.setXY(i * 2 + 1, 1, world / 110);
@@ -402,9 +413,9 @@ export class Road {
     this.weatherMaterial,
   );
   private readonly cone = new ConeGeometry(1, 1, 5);
-  private readonly foliage = new ConeGeometry(1, 1.5, 9, 2);
-  private readonly rock = new IcosahedronGeometry(1, 0);
-  private readonly trunk = new CylinderGeometry(0.18, 0.3, 2, 8);
+  private readonly foliage = new ConeGeometry(1, 1.5, 16, 3);
+  private readonly rock = new IcosahedronGeometry(1, 1);
+  private readonly trunk = new CylinderGeometry(0.18, 0.3, 2, 12);
   private readonly tower = new CylinderGeometry(0.72, 0.95, 4.5, 8);
   private readonly crystal = new OctahedronGeometry(1, 0);
   private readonly ring = new TorusGeometry(0.8, 0.06, 6, 20);
@@ -507,6 +518,7 @@ export class Road {
       );
     for (let index = 0; index < 3; index++) {
       const group = new Group();
+      group.name = `split-sign-${index + 1}`;
       const post = new Mesh(this.box, this.pillarMaterial);
       post.scale.set(0.2, 3.5, 0.2);
       post.position.y = 1.75;
@@ -671,6 +683,7 @@ export class Road {
     }
     for (let i = 0; i < 6; i++) {
       const group = new Group();
+      group.name = `split-road-${i + 1}`;
       const road = new Mesh(ribbon(100), this.splitAsphalt);
       road.frustumCulled = false;
       const edges = [0, 1].map(() => {
@@ -1009,8 +1022,17 @@ export class Road {
     const groundBlend = splitProfile(playerWorld, level, 1).blend;
     this.ground.position.y = -0.12 - 6.38 * groundBlend;
     this.ground.position.x = center(playerWorld);
-    this.river.position.set(center(sceneryStart), -0.06, depth(sceneryStart));
-    this.beach.position.set(center(sceneryStart), -0.04, depth(sceneryStart));
+    const groundOffset = this.ground.position.y + 0.12;
+    this.river.position.set(
+      center(sceneryStart),
+      -0.06 + groundOffset,
+      depth(sceneryStart),
+    );
+    this.beach.position.set(
+      center(sceneryStart),
+      -0.04 + groundOffset,
+      depth(sceneryStart),
+    );
     updateRibbon(
       this.river,
       sceneryStart,
@@ -1037,7 +1059,7 @@ export class Road {
       const at = RACE_DISTANCE * [0.28, 0.62, 0.84][index]!;
       crossing.visible =
         this.theme.river && distance - at > -160 && distance - at < 35;
-      crossing.position.set(center(at), -0.08, depth(at));
+      crossing.position.set(center(at), -0.08 + groundOffset, depth(at));
       crossing.rotation.z = -heading(at);
     }
     for (const [index, item] of this.obstacles.entries()) {
@@ -1045,8 +1067,10 @@ export class Road {
       item.group.visible =
         !!obstacle &&
         distance - obstacle.at > -160 &&
-        distance - obstacle.at < 35;
+        distance - obstacle.at < 35 &&
+        !splitProfile(obstacle.at, level, 1).active;
       if (!obstacle) continue;
+      item.group.name = `road-obstacle-${obstacle.id}`;
       item.hay.visible = obstacle.kind === 'hay';
       item.signal.visible = obstacle.kind === 'signal';
       item.sign.visible = obstacle.kind === 'sign';
@@ -1056,7 +1080,7 @@ export class Road {
         obstacle.at,
         obstacle.side * (roadWidth(obstacle.at) / 2 + offset),
       );
-      item.group.position.set(location.x, 0, location.z);
+      item.group.position.set(location.x, groundOffset, location.z);
       item.group.rotation.y = location.heading;
     }
     for (let index = 0; index < 48; index++) {
@@ -1067,10 +1091,14 @@ export class Road {
         side < 0 && this.theme.river
           ? 20 + (index % 5) * 1.2
           : 3 + (index % 5) * 1.2;
-      const location = point(world, side * (roadWidth(world) / 2 + offset));
+      const clear = roadsideClear(world, side, level, obstacles, jumps);
+      const location = point(
+        world,
+        side * (roadWidth(world) / 2 + offset + splitClearance(world, level)),
+      );
       const x = location.x;
-      const scale = 0.8 + (index % 4) * 0.15;
-      this.gravelDummy.position.set(x, 0.9, location.z);
+      const scale = clear ? 0.8 + (index % 4) * 0.15 : 0;
+      this.gravelDummy.position.set(x, 0.9 + groundOffset, location.z);
       this.gravelDummy.scale.set(scale, scale, scale);
       this.gravelDummy.rotation.set(0, index * 0.7, 0);
       this.gravelDummy.updateMatrix();
@@ -1078,7 +1106,7 @@ export class Road {
       for (let crown = 0; crown < 3; crown++) {
         this.gravelDummy.position.set(
           x,
-          (1.8 + crown * 0.65) * scale,
+          (1.8 + crown * 0.65) * scale + groundOffset,
           location.z,
         );
         this.gravelDummy.scale.set(
@@ -1093,7 +1121,7 @@ export class Road {
         const sideBranch = branch === 0 ? -1 : 1;
         this.gravelDummy.position.set(
           x + sideBranch * 0.4,
-          (branch === 0 ? 1.5 : 2.1) * scale,
+          (branch === 0 ? 1.5 : 2.1) * scale + groundOffset,
           location.z,
         );
         this.gravelDummy.scale.setScalar(scale);
@@ -1114,11 +1142,15 @@ export class Road {
       const world = distance - z;
       const location = point(
         world,
-        side * (roadWidth(world) / 2 + 20 + (index % 3) * 5),
+        side *
+          (roadWidth(world) / 2 +
+            20 +
+            (index % 3) * 5 +
+            splitClearance(world, level)),
       );
       this.gravelDummy.position.set(
         location.x,
-        -0.12 - 6.28 * splitProfile(world, level, 1).blend,
+        this.ground.position.y,
         location.z,
       );
       this.gravelDummy.scale.set(
@@ -1143,7 +1175,8 @@ export class Road {
             : 0.6;
       positions.setXYZ(
         index,
-        x +
+        center(playerWorld) +
+          x +
           (this.theme.weather === 'heat'
             ? Math.sin(time + index) * 0.5
             : Math.sin(time * 0.5 + index) * 0.7),
@@ -1178,13 +1211,19 @@ export class Road {
       group.visible =
         !!zone &&
         distance - (zone.at - 120) > -160 &&
-        distance - (zone.at - 120) < 35;
+        distance - (zone.at - 120) < 35 &&
+        !obstacles.some(
+          (obstacle) =>
+            obstacle.side === 1 && Math.abs(obstacle.at - (zone.at - 120)) < 12,
+        ) &&
+        !jumps.some((jump) => Math.abs(jump.at - 150 - (zone.at - 120)) < 12);
       if (zone) {
         const location = point(
           zone.at - 120,
           roadWidth(zone.at - 120) / 2 + 2.5,
         );
         group.position.set(location.x, 0, location.z);
+        group.position.y = groundOffset;
         group.rotation.y = location.heading;
       }
     }
@@ -1224,6 +1263,7 @@ export class Road {
           (edgeIndex === 0 ? -1 : 1) * (width / 2 - 0.1),
           0.08,
           playerWorld,
+          width,
         );
       for (const [laneIndex, lane] of item.lanes.entries()) {
         lane.visible = laneIndex < zone.lanes - 1;
@@ -1239,6 +1279,8 @@ export class Road {
             ((laneIndex + 1) / zone.lanes - 0.5) * width,
             0.08,
             playerWorld,
+            width,
+            true,
           );
       }
       for (let i = 0; i < 12; i++) {
@@ -1246,11 +1288,12 @@ export class Road {
         const track = splitProfile(world, level, side);
         if (track.blend < 0.1) continue;
         for (const support of [-1, 1]) {
-          const ground = -0.12 - 6.38 * track.blend;
+          const ground = this.ground.position.y;
           const height = Math.max(0.15, track.height - ground);
+          const branch = splitRibbonGeometry(world, level, side, width);
           const location = point(
             world,
-            track.offset + support * (width / 2 - 0.6),
+            branch.offset + support * (branch.width / 2 - 0.6),
           );
           this.gravelDummy.position.set(
             location.x,
@@ -1268,9 +1311,10 @@ export class Road {
         const track = splitProfile(world, level, side);
         if (track.blend < 0.1) continue;
         for (const edge of [-1, 1]) {
+          const branch = splitRibbonGeometry(world, level, side, width);
           const location = point(
             world,
-            track.offset + edge * (width / 2 - 0.1),
+            branch.offset + edge * (branch.width / 2 - 0.1),
           );
           this.gravelDummy.position.set(
             location.x,
@@ -1299,7 +1343,7 @@ export class Road {
     for (const strip of this.strips) {
       const segment = roadSegment(distance - strip.z, 4.4, jumps);
       const split = splitProfile(distance - strip.z, level, 1);
-      strip.mesh.visible = !!segment && split.blend < 0.45;
+      strip.mesh.visible = !!segment && split.blend < 0.8;
       if (!segment) continue;
       const world = segment.center;
       const location = point(world);
@@ -1323,7 +1367,7 @@ export class Road {
       const z = Math.round(strip.z * 10) / 10;
       const segment = roadSegment(distance - z, 4.4, jumps);
       strip.mesh.visible =
-        !!segment && splitProfile(distance - z, level, 1).blend < 0.45;
+        !!segment && splitProfile(distance - z, level, 1).blend < 0.8;
       if (!segment) continue;
       const world = segment.center;
       const location = point(world, side * (roadWidth(world) / 2 + 1.1));
@@ -1341,7 +1385,7 @@ export class Road {
         () => 2.2,
         -0.02,
       );
-      const junction = junctionAt(world);
+      const junction = junctionAt(world, level);
       strip.mesh.visible = strip.mesh.visible && junction?.side !== side;
     }
     for (const [index, strip] of this.edges.entries()) {
@@ -1349,7 +1393,7 @@ export class Road {
       const z = Math.round(strip.z * 10) / 10;
       const segment = roadSegment(distance - z, 4.4, jumps);
       strip.mesh.visible =
-        !!segment && splitProfile(distance - z, level, 1).blend < 0.45;
+        !!segment && splitProfile(distance - z, level, 1).blend < 0.8;
       if (!segment) continue;
       const world = segment.center;
       const location = point(world, side * (roadWidth(world) / 2 - 0.17));
@@ -1367,7 +1411,7 @@ export class Road {
         () => 0.16,
         0.08,
       );
-      const junction = junctionAt(world);
+      const junction = junctionAt(world, level);
       strip.mesh.visible = strip.mesh.visible && junction?.side !== side;
     }
     for (const [index, strip] of this.dashes.entries()) {
@@ -1375,7 +1419,7 @@ export class Road {
       const z = ((Math.round(strip.z * 1000) / 1000 + distance) % 182) - 160;
       const segment = roadSegment(distance - z, 1.7, jumps);
       strip.mesh.visible =
-        !!segment && splitProfile(distance - z, level, 1).blend < 0.45;
+        !!segment && splitProfile(distance - z, level, 1).blend < 0.15;
       if (!segment) continue;
       const world = segment.center;
       const location = point(world, (lane * roadWidth(world)) / 4);
@@ -1392,9 +1436,17 @@ export class Road {
         item.side *
           (roadWidth(world) / 2 +
             (item.side < 0 && this.theme.river ? 18 : 3) +
-            (item.variant % 2) * 2),
+            (item.variant % 2) * 2 +
+            splitClearance(world, level)),
       );
-      item.mesh.position.set(location.x, 0, location.z);
+      item.mesh.visible = roadsideClear(
+        world,
+        item.side,
+        level,
+        obstacles,
+        jumps,
+      );
+      item.mesh.position.set(location.x, groundOffset, location.z);
     }
     for (const [index, item] of this.gravel.entries()) {
       const z = ((item.z + distance) % 180) - 150;
@@ -1405,10 +1457,13 @@ export class Road {
       );
       this.gravelDummy.position.set(location.x, 0.07, location.z);
       this.gravelDummy.rotation.set(index * 0.4, index * 1.7, index * 0.2);
+      const clear =
+        !splitProfile(world, level, 1).active &&
+        roadsideClear(world, item.side, level, obstacles, jumps);
       this.gravelDummy.scale.set(
-        0.12 + (index % 3) * 0.06,
-        0.08,
-        0.12 + (index % 4) * 0.05,
+        clear ? 0.12 + (index % 3) * 0.06 : 0,
+        clear ? 0.08 : 0,
+        clear ? 0.12 + (index % 4) * 0.05 : 0,
       );
       this.gravelDummy.updateMatrix();
       this.gravelMesh.setMatrixAt(index, this.gravelDummy.matrix);
@@ -1416,9 +1471,12 @@ export class Road {
     this.gravelMesh.instanceMatrix.needsUpdate = true;
     for (const item of this.junctions) {
       const z = distance - item.at;
-      item.group.visible = z > -160 && z < 35;
+      item.group.visible =
+        junctionSchedule(level).some((junction) => junction.at === item.at) &&
+        z > -160 &&
+        z < 35;
       const location = point(item.at, item.side * (roadWidth(item.at) / 2));
-      item.group.position.set(location.x, 0.02, location.z);
+      item.group.position.set(location.x, 0.02 + groundOffset, location.z);
       item.group.rotation.y = location.heading;
     }
     for (const [index, item] of this.jumps.entries()) {
@@ -1515,10 +1573,20 @@ export class Road {
       if (warning) {
         const warningAt = jump.at - 150;
         const z = distance - warningAt;
-        warning.group.visible = z > -160 && z < 35;
+        warning.group.visible =
+          z > -160 &&
+          z < 35 &&
+          !splitProfile(warningAt, level, 1).active &&
+          !obstacles.some(
+            (obstacle) =>
+              obstacle.side === 1 && Math.abs(obstacle.at - warningAt) < 12,
+          ) &&
+          !splitSchedule(level).some(
+            (zone) => Math.abs(zone.at - 120 - warningAt) < 12,
+          );
         warning.group.name = `jump-warning-${jump.id}`;
         const location = point(warningAt, roadWidth(warningAt) / 2 + 2.5);
-        warning.group.position.set(location.x, 0, location.z);
+        warning.group.position.set(location.x, groundOffset, location.z);
         warning.group.rotation.y = location.heading;
       }
     }

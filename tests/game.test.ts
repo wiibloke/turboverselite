@@ -11,6 +11,11 @@ import {
   splitSchedule,
   splitProfile,
   splitHeading,
+  splitRibbonGeometry,
+  splitClearance,
+  roadsideClear,
+  junctionSchedule,
+  obstacleSchedule,
   WIDE_ZONES,
   pickupSchedule,
   junctionAt,
@@ -194,6 +199,60 @@ test('split branch orientation follows its own tangent', () => {
   assert.equal(splitHeading(world, 1, 1), 0);
   assert.ok(splitHeading(world, 6, 1) > 0);
   assert.ok(splitHeading(world, 6, -1) < 0);
+});
+
+test('junction signs and obstacles do not appear on overlapping split roads', () => {
+  assert.equal(junctionSchedule(1).length, 4);
+  assert.ok(!junctionSchedule(3).some((junction) => junction.at === 1700));
+  assert.ok(
+    obstacleSchedule(3).every(
+      (obstacle) => !splitProfile(obstacle.at, 3, 1).active,
+    ),
+  );
+  const road = new Road();
+  road.update(1700 + CONFIG.playerZ, [], 1, [], 0, [], 3);
+  assert.equal(
+    road.group.getObjectByName('road-junction-1700')?.visible,
+    false,
+  );
+  road.update(
+    splitSchedule(3)[0]!.at - 120 + CONFIG.playerZ,
+    [],
+    1,
+    [],
+    0,
+    [],
+    3,
+  );
+  assert.equal(road.group.getObjectByName('split-sign-1')?.visible, true);
+  road.update(100, [], 1, [], 0, [], 1);
+  assert.equal(road.group.getObjectByName('split-sign-1')?.visible, false);
+});
+
+test('split ribbons meet without overlapping and scenery clears roadside objects', () => {
+  const zone = splitSchedule(3)[0]!;
+  const start = zone.at - 110;
+  const left = splitRibbonGeometry(start, 3, -1, 16);
+  const right = splitRibbonGeometry(start, 3, 1, 16);
+  assert.ok(
+    Math.abs(left.offset + left.width / 2 - (right.offset - right.width / 2)) <
+      0.001,
+  );
+  assert.ok(splitClearance(zone.at, 3) > 0);
+  assert.equal(
+    roadsideClear(100, 1, 1, [{ id: 1, at: 100, side: 1, kind: 'sign' }], []),
+    false,
+  );
+  assert.equal(
+    roadsideClear(100, -1, 1, [{ id: 1, at: 100, side: 1, kind: 'sign' }], []),
+    true,
+  );
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  game.distance = WIDE_ZONES[0]!.at + CONFIG.playerZ;
+  assert.equal(getHazard(game), undefined);
 });
 
 test('roadside obstacles stay at their fixed road-relative position', () => {

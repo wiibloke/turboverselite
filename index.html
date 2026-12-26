@@ -22,7 +22,7 @@
               id="layout"
               type="button"
               aria-label="Controls"
-              title="Controls"
+              title="Controls and audio settings"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
@@ -67,7 +67,10 @@
               aria-valuemax="5"
               aria-valuenow="1"
               ><i class="meter-fill"></i
-              ><span class="meter-label">SPEED <b id="speed">×1</b></span></span
+              ><span class="meter-label"
+                ><img id="speed-icon" class="hud-icon" alt="" />SPEED
+                <b id="speed">×1</b></span
+              ></span
             >
             <span
               id="fire-meter"
@@ -78,8 +81,29 @@
               aria-valuemax="8"
               aria-valuenow="1"
               ><i class="meter-fill"></i
-              ><span class="meter-label">FIRE <b id="fire">×1</b></span></span
+              ><span class="meter-label"
+                ><img id="fire-icon" class="hud-icon" alt="" />FIRE
+                <b id="fire">×1</b></span
+              ></span
             >
+            <span
+              id="turbo-meter"
+              class="hud-meter turbo-meter"
+              role="meter"
+              aria-label="Turbo remaining"
+              aria-valuemin="0"
+              aria-valuemax="0.7"
+              aria-valuenow="0"
+              hidden
+              ><i class="meter-fill"></i
+              ><span class="meter-label"
+                ><img id="turbo-icon" class="hud-icon" alt="" />TURBO
+                <b>×16</b></span
+              ></span
+            >
+            <span id="pickup-badge" class="pickup-badge" hidden
+              ><img id="pickup-icon" alt="" /><b id="pickup-label"></b
+            ></span>
             <span id="shield" class="hud-score" hidden
               >SHIELD <b id="shield-time">10s</b></span
             >
@@ -230,6 +254,35 @@
               <li><kbd id="key-right">→</kbd><span>Steer right</span></li>
               <li><kbd id="key-fire">SPACE</kbd><span>Fire</span></li>
             </ul>
+            <fieldset class="audio-settings">
+              <legend>AUDIO</legend>
+              <label for="music-volume"
+                >Music
+                <output id="music-value" for="music-volume">45%</output></label
+              >
+              <input
+                id="music-volume"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="45"
+              />
+              <label for="effects-volume"
+                >Sound effects
+                <output id="effects-value" for="effects-volume"
+                  >70%</output
+                ></label
+              >
+              <input
+                id="effects-volume"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="70"
+              />
+            </fieldset>
             <p id="control-message" role="status"></p>
             <button id="controls-close" type="button">CLOSE</button>
           </div>

@@ -1,5 +1,5 @@
 import type { GameModel } from '../game/model.ts';
-import { CONFIG } from '../config/game.ts';
+import { CONFIG, junctionTransition } from '../config/game.ts';
 
 export interface Hazard {
   kind:
@@ -122,19 +122,12 @@ export function getHazard(model: GameModel): Hazard | undefined {
     };
   const junction = model.upcomingJunction;
   if (junction) {
-    const branchChanges = junction.branch !== model.environment;
-    const mainChanges = junction.main !== model.environment;
-    if (!branchChanges && !mainChanges) return undefined;
-    const direction = branchChanges
-      ? junction.side < 0
-        ? 'LEFT'
-        : 'RIGHT'
-      : 'STRAIGHT';
-    const target = branchChanges ? junction.branch : junction.main;
+    const transition = junctionTransition(junction, model.environment);
+    if (!transition) return undefined;
     return {
       kind: 'junction',
-      title: `${target.toUpperCase()} AHEAD`,
-      detail: `${direction} LANE`,
+      title: `${transition.target.toUpperCase()} AHEAD`,
+      detail: `${transition.direction.toUpperCase()} LANE`,
       icon: icons.junction,
     };
   }

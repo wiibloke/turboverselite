@@ -3,6 +3,7 @@ export interface Notice {
   icon: string;
   kind: string;
   label: string;
+  image?: string | undefined;
 }
 
 export class Notifications {
@@ -23,6 +24,7 @@ export class Notifications {
       existing.notice = notice;
       existing.element.title = notice.label;
       existing.element.setAttribute('aria-label', notice.label);
+      this.artwork(existing.element, notice);
       window.clearTimeout(existing.timer);
       existing.timer = window.setTimeout(() => this.remove(existing), 5000);
       return;
@@ -32,7 +34,7 @@ export class Notifications {
     element.dataset.kind = notice.kind;
     element.title = notice.label;
     element.setAttribute('aria-label', notice.label);
-    element.innerHTML = `<svg viewBox="0 0 26 26" aria-hidden="true"><path d="${notice.icon}"></path></svg>`;
+    this.artwork(element, notice);
     this.container.append(element);
     const item = { notice, element, timer: 0 };
     item.timer = window.setTimeout(() => this.remove(item), 5000);
@@ -53,6 +55,28 @@ export class Notifications {
     this.items.length = 0;
     this.container.replaceChildren();
     this.position();
+  }
+
+  refresh(kind: string, image: string | undefined): void {
+    for (const item of this.items) {
+      if (item.notice.kind !== kind) continue;
+      item.notice = { ...item.notice, image };
+      this.artwork(item.element, item.notice);
+    }
+  }
+
+  private artwork(element: HTMLDivElement, notice: Notice): void {
+    if (notice.image) {
+      let image = element.querySelector('img');
+      if (!image) {
+        image = document.createElement('img');
+        image.alt = '';
+        element.replaceChildren(image);
+      }
+      image.src = notice.image;
+    } else {
+      element.innerHTML = `<svg viewBox="0 0 26 26" aria-hidden="true"><path d="${notice.icon}"></path></svg>`;
+    }
   }
 
   private remove(item: {

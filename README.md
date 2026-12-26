@@ -1,8 +1,7 @@
 # TURBO VERSE LITE
 
 An original top-down 3D arcade combat racer. This is a first playable
-prototype: ten 90-second levels, with no VR, mobile-specific
-controls, external services, or paid assets.
+prototype: ten 180-second levels, with no VR, external services, or paid assets.
 
 ## Play locally
 
@@ -34,6 +33,12 @@ Click **RACE** to open a level selector and try any of the ten levels.
 Damage, speed and fire boosts
 carry between completed campaign levels.
 Press **Escape** during a race to pause and choose Resume or Exit Race.
+Open **CONTROLS** for separate Music and Sound effects volume sliders; values
+are saved in this browser. Racing music is an original four-channel arcade
+soundtrack: lead synth, syncopated bass, arpeggio and drums at 144 BPM.
+Player shots, enemy bullets, guided missiles and landmines have distinct sounds.
+Level completion and Game Over play a short ascending jingle; winning the final
+level adds a longer, livelier jingle and large staggered fireworks.
 The selector shows circular track previews with short track/weather notes.
 Gameplay projects each preview's route into the visible road, including bends,
 split branches and roadside objects.
@@ -44,8 +49,8 @@ the branch and add damage on contact.
 - Destroy enemy cars: 10 points. Collect a pickup: 50 points. Distance also
   earns points; sustained acceleration increases the scoring rate and braking
   reduces it.
-- The blue bullet fan doubles firepower to 2×, 4× and 8×. The green lightning
-  bolt increases speed by 0.5× each pickup, up to 5× in eight upgrades. **+** (cyan) grants a 10-second collision shield.
+- The supplied bullet-fan artwork doubles firepower to 2×, 4× and 8×. The
+  lightning bolt increases speed by 0.5× each pickup, up to 5× in eight upgrades. **+** (cyan) grants a 10-second collision shield.
   **B** (gold) appears on the outer lane at wide points and awards 150 points.
   Fire boosts last 10 seconds each and drop one tier as they expire. Collect at
   least 80% of encountered fire pickups to lock ×8 while you maintain that rate.
@@ -55,6 +60,15 @@ the branch and add damage on contact.
   fire fills over its three doubling upgrades. Pickup freshness fades slowly
   in the speed meter; held speed is unchanged. Fire drains as boosts expire
   and stays full when locked.
+- The TURBO pickup appears twice per track, only on long straights. It gives a fixed
+  0.7-second, 16× burst with a large rear afterburner, then restores your
+  normal speed upgrades. The pickup and top HUD share the supplied REAL/SCI-FI
+  artwork, and the HUD meter drains until the burst ends before the next corner.
+  Speed, fire and turbo artwork floats above the road ahead of the car and
+  faces the camera; the turbo road icon is twice the size of speed and fire.
+  The bullet, missile and landmine artwork is reserved for enemy fire. Every
+  supplied road pickup and enemy-fire graphic switches to its matching REAL or
+  SCI-FI version when the active world changes.
 - Road bends pull the car sideways. Going off-road reduces grip; a full crash
   adds 20% damage, briefly recovers at the same road position, halves speed and firepower
   (minimum ×1), and keeps the score and race time.
@@ -67,18 +81,20 @@ the branch and add damage on contact.
   to react. Water, sand and gravel fill the gaps and short landing zones;
   insufficient speed lands in the surface instead of causing a fatal hole.
   Water slows and slides most, sand drags and drifts, and gravel gives firmer grip.
-- World transitions use overhead signs that label only the lane changing
-  between REAL and SCI-FI. Sci-fi keeps the neon road and hard shoulder but
+- World transitions use overhead signs that show only REAL or SCI-FI in
+  large earthy or neon lettering, positioned over the lane that changes worlds.
+  They disappear after the junction. Sci-fi keeps the neon road and hard shoulder but
   replaces the landscape with an original procedural nebula, floating buildings,
   and floating tree islands lit by vertical neon strips.
 - Wide road sections reward risky outer-lane driving with bonus points; steer
   back toward the center before the road narrows. Width changes are visual only;
   there are no widening or narrowing warning signs. The only scheduled powerups
-  are speed (a single lightning bolt) and fire (a semicircle of bullets).
+  are speed (a single lightning bolt), fire (a semicircle of bullets), and
+  turbo on qualifying straights.
 - The default road has four lanes. Enemies can fire from ahead or behind;
-  their red rounds have amber glows and can be dodged or blocked by a shield.
+  their supplied bullet/missile artwork has amber glows and can be dodged or blocked by a shield.
   Shots travel straight from their launch point instead of bending with the road.
-  Shots and dropped ammo show larger glowing red warning icons.
+  Enemy bullets, guided missiles and landmines use their supplied REAL/SCI-FI artwork.
 - Levels progress from plain road (1), small ×1 jumps (2), ×2 jumps (3),
   ×4 jumps and gravel (4), longer jumps and sharper bends (5), snow and
   possible 360-degree spins (6), then increasingly difficult combinations
@@ -97,18 +113,36 @@ the branch and add damage on contact.
   browser cookie. Codes may use letters and numbers. It asks for consent first; no name, email, tracking, or
   other personal details are stored. Removing cookies or denying consent
   removes access to the leaderboard.
-- Destroyed enemies drop bright AMMO crates with a beacon and full-word
-  labels; collecting one grants a temporary fire boost and points.
+- Destroyed enemies drop supplied bullet, missile and landmine artwork;
+  collecting one grants a temporary fire boost and points. The same
+  REAL/SCI-FI artwork is used for enemy fire, with guided missiles appearing
+  early enough to see and dodge.
 - Each level has a fixed scenery and weather theme, from frost to tropical
   heat, with extra trees, hills, rivers and left-side beaches. Rear opponents
   appear at the far edge to give more reaction time.
+- REAL mode has intermittent left-side lakes and beaches rather than constant
+  water, plus bushes, waterside fences and grazing animals. Roadside scenery
+  stays clear of the track and split branches.
+- REAL terrain uses grass, sand, gravel or snow textures to match each level.
+  The sun stays fixed in world space and moves into or out of view as the road
+  turns.
+- The road uses detailed aggregate and tire-wear textures with subtle bump
+  detail. Real scenery has larger layered trees, rocks, bushes, grass tufts and
+  world-anchored terrain; surface patches feather into asphalt and curved bridge
+  ramps join the road without flat overlaps. Split roads remain visible through
+  their full entry and exit transitions, with continuous curved barriers and
+  farther-ahead flyover and bridge markings. The camera shifts farther sideways
+  beneath overlapping roads and returns smoothly to center on normal road.
 - Roadside hay bales, traffic lights and overhead sign posts can be hit for
   extra damage. Off-road crashes and 100% damage use the same large explosion;
   at 100% damage Game Over appears afterward.
-- Opponent bullets deal 3% damage, missiles 5%, and mines 8%. Mines travel
-  slowly in their lane; missiles are faster and visually distinct.
-- The game uses original procedural geometry and synthesized Web Audio
-  effects; no external artwork, soundtrack, AI, cloud, or paid API is used.
+- Opponent bullets deal 2% damage and fire straight from ahead or behind with
+  direction-aware relative speed. Guided missiles deal 4% and turn gradually
+  toward the player, slowly enough to dodge. Landmines deal 8%, stay fixed to
+  the road, and explode when hit.
+- The game uses original procedural geometry, supplied pickup/projectile icons
+  and synthesized Web Audio effects; no external artwork service, soundtrack,
+  AI, cloud, or paid API is used.
 
 ## Development
 
@@ -149,11 +183,11 @@ This is a static game and can be hosted on GitHub Pages without a backend.
 The Vite base is relative, so assets work under a repository URL such as
 `https://<username>.github.io/<repository>/`.
 
-The existing repository is `wiibloke/turboverselite`. The workflow runs
-formatting, TypeScript, ESLint and tests for pull requests and `main`, builds
-`dist/`, then deploys `main` to GitHub Pages. It can also be started manually
-from the **Actions** tab. After deployment it verifies the live HTML and its
-built assets.
+The existing repository is `wiibloke/turboverselite`. Every push to `main`
+runs formatting, TypeScript, ESLint and tests, builds `dist/`, and publishes
+to GitHub Pages. Pull requests targeting `main` run the same checks and build
+without publishing. The workflow can also be started manually from **Actions**.
+After deployment it verifies the live HTML and its built assets.
 
 GitHub Pages is enabled for the public repository with **GitHub Actions** as
 the source. The game is published at
@@ -169,5 +203,7 @@ PAGE_URL=https://wiibloke.github.io/turboverselite/ npm run verify:pages
 Chrome, Edge, Firefox and Safari with WebGL 2 are the browser targets. The
 canvas resizes responsively; hardware acceleration is recommended. A
 WebGL-unavailable message is shown if rendering cannot start.
+Narrow viewports zoom the camera out so both hard shoulders and outer lanes
+remain visible.
 
 See [PROJECT_STATUS.md](PROJECT_STATUS.md) for milestones and verification.

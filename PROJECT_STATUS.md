@@ -95,7 +95,14 @@
   road-relative lanes; opponents and split barriers align to branch tangents.
 - Opponents keep their own speed; player acceleration/braking changes passing.
 - Scheduled powerups are a single speed lightning bolt and a semicircle of
-  fire bullets; enemy ammo remains separate loot.
+  fire bullets; supplied REAL/SCI-FI PNGs replace their road and HUD artwork.
+  Turbo is a separate fixed 0.7-second 16× pickup scheduled twice per track
+  on long straights, with a large rear afterburner and a draining top HUD meter.
+  Speed, fire and turbo artwork floats above the road ahead of the car and
+  faces the camera; the turbo road icon is twice the size of speed and fire.
+  Bullet, missile and landmine artwork is reserved for enemy fire; all supplied
+  road and enemy-fire graphics switch to the active REAL/SCI-FI variant.
+  Enemy bullets, guided missiles and landmines use supplied REAL/SCI-FI artwork.
 - The RACE button is a larger responsive checkered flag with traveling cloth
   folds and shading; the pole stays steady and reduced motion is respected.
 - Player and opponent projectiles travel straight from their launch point
@@ -106,10 +113,28 @@
 - Duplicate HUD warnings are deduplicated while active so the same split or
   hazard never appears twice.
 - World transitions use overhead gantries and show only the lane that changes
-  between REAL and SCI-FI. Sci-fi has an original procedural nebula, floating
+  between REAL and SCI-FI. Banners show only REAL or SCI-FI in large earthy or
+  neon lettering and disappear after the junction. Sci-fi has an original procedural nebula, floating
   futuristic buildings and tree islands with bottom-to-top neon strips.
-- Opponent ammo has three distinct levels: bullets 3%, missiles 5%, mines 8%.
-  Dropped ammo shows matching cartridges, missiles or mines and a type label.
+- Narrow viewports zoom the camera out responsively so both hard shoulders and
+  outer driving lanes stay visible.
+- REAL mode uses intermittent lakes and beaches, with bushes, waterside fences
+  and grazing animals. Scenery clearance is enforced around the track and split
+  branches, including level 10's first turn.
+- REAL ground and hills use environment-specific grass, sand, gravel or snow
+  textures. The sun is fixed in world space and changes position naturally as
+  the track turns.
+- Graphics upgrade: detailed asphalt aggregate/tire wear and bump detail,
+  larger layered real scenery, instanced grass, world-anchored terrain and
+  scenery, feathered sand/water/gravel/snow patches, curved bridge ramps, and
+  continuous split entry/exit ribbons and curved barriers without overlap.
+  Flyover and bridge markings draw farther ahead and fade in earlier at split
+  entries; the camera shifts farther under overlapping roads and returns to
+  normal when the overlap ends.
+- Opponent ammo has three distinct levels: straight bullets 2%, guided missiles
+  4%, and stationary landmines 8%. Landmines stay fixed to the road and explode
+  on contact; dropped ammo and enemy fire share the supplied REAL/SCI-FI
+  artwork. Missile enemies fire early enough to be visible and dodgeable.
 - Enemies can approach from behind and fire from ahead or behind; enemy shots
   are distinct, dodgeable, and blocked by shield.
 - Accelerating activates a speed-scaled afterburner that destroys trailing
@@ -119,6 +144,12 @@
 - The optional TOP 10 leaderboard stores only three initials and scores in a
   cookie after explicit consent; denial/removal clears access, and no other
   personal details are stored.
+- Original four-channel synthesized racing music (lead, bass, arpeggio and
+  drums) plays during gameplay, with separate saved
+  Music and Sound effects sliders in Controls. Player fire, enemy fire, pickups
+  and collisions have distinct effects. Level completion and Game Over play an
+  ascending jingle; final campaign victory doubles the jingle and adds staggered
+  multicolor fireworks.
 - The leaderboard includes date/time, asks for initials only for qualifying
   scores, and has a button below Race plus a deletion confirmation.
 - Normal pickups follow sparse per-level schedules; enemy ammo drops are
@@ -159,7 +190,7 @@
   held acceleration for jumps, early warning/slow motion and recoverable landings,
   plus fire boost expiry and the 80% lock, campaign progression, road-aligned
   jump ramps, icon warnings, afterburner collisions, cookie leaderboard
-  validation and recoverable landing surfaces. All 75 tests pass.
+  validation and recoverable landing surfaces. All 78 tests pass.
 - The dev game was opened in integrated Chromium; Play, QAOP, held firing,
   world switching, HUD score updates and WebGL rendering were exercised. A
   full race previously reached LEVEL COMPLETE at 60 seconds and Restart reset
@@ -185,8 +216,9 @@
 - The existing `origin` is `https://github.com/wiibloke/turboverselite.git`;
   `main` tracks `origin/main`. The repository is public and GitHub Pages is
   enabled with GitHub Actions as the source.
-- The Pages workflow validates formatting, types, lint and tests for PRs and
-  `main`, deploys only `main`, and verifies the live page and built assets at
+- The Pages workflow validates formatting, types, lint and tests on every push
+  to `main` and pull request targeting `main`. It builds and deploys `main`
+  pushes, and verifies the live page and built assets at
   <https://wiibloke.github.io/turboverselite/>.
 
 ## Smallest next development task

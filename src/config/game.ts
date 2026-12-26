@@ -1,4 +1,4 @@
-import { trackCenter, trackFrame } from './tracks.ts';
+import { straightSections, trackCenter, trackFrame } from './tracks.ts';
 
 export const CONFIG = {
   duration: 180,
@@ -9,6 +9,10 @@ export const CONFIG = {
   roadSecondaryBend: 0.9,
   roadSecondaryFrequency: 0.029,
   roadWidthFrequency: 0.014,
+  splitDrawDistance: 320,
+  splitMarkingFade: 0.2,
+  bridgeDrawDistance: 260,
+  roadMarkingDrawDistance: 250,
   playerZ: 8,
   playerWidth: 1.75,
   playerLength: 3.5,
@@ -17,6 +21,11 @@ export const CONFIG = {
   worldPace: 0.65,
   speedStep: 0.5,
   maxSpeedMultiplier: 5,
+  turboMultiplier: 16,
+  turboDuration: 0.7,
+  turboMargin: 1,
+  turboAfterburnerLength: 14,
+  turboAfterburnerWidth: 2.4,
   brakingSpeed: 13,
   acceleration: 16,
   deceleration: 26,
@@ -30,7 +39,12 @@ export const CONFIG = {
   enemyLateralSpeed: 2.8,
   enemyFireCooldown: 3,
   enemyProjectileSpeed: 34,
-  enemyAmmoDamage: { bullet: 3, missile: 5, mine: 8 },
+  enemyMissileSpeed: 12,
+  enemyMissileTurnRate: 3.5,
+  enemyMissileLateralSpeed: 5,
+  enemyMissileLifetime: 12,
+  enemyFrontFireRange: 80,
+  enemyAmmoDamage: { bullet: 2, missile: 4, mine: 8 },
   enemyRearSpeed: 10,
   enemyWidth: 1.7,
   enemyLength: 3.4,
@@ -41,6 +55,8 @@ export const CONFIG = {
   fireLockRate: 0.8,
   projectileSpeed: 72,
   pickupDistance: 60,
+  pickupSpawnLead: 48,
+  pickupCollectionWindow: 2.3,
   offRoadMargin: 0.8,
   crashMargin: 1,
   offRoadSteering: 0.42,
@@ -75,10 +91,13 @@ export const RACE_DISTANCE = RACE_PACE * CONFIG.duration;
 const LEVEL_TIME_SCALE = CONFIG.duration / 90;
 export const SPLIT_TRANSITION = 110;
 
+export type Terrain = 'grass' | 'sand' | 'gravel' | 'snow';
+
 export const LEVEL_THEMES = [
   {
     name: 'FROST FOREST',
     weather: 'snow',
+    terrain: 'snow',
     sky: 0x294b68,
     fog: 0x294b68,
     ground: 0x6a8390,
@@ -93,6 +112,7 @@ export const LEVEL_THEMES = [
   {
     name: 'MISTY PINES',
     weather: 'mist',
+    terrain: 'grass',
     sky: 0x31575f,
     fog: 0x31575f,
     ground: 0x3e6557,
@@ -107,6 +127,7 @@ export const LEVEL_THEMES = [
   {
     name: 'RIVER VALLEY',
     weather: 'rain',
+    terrain: 'grass',
     sky: 0x23475e,
     fog: 0x23475e,
     ground: 0x426b43,
@@ -121,6 +142,7 @@ export const LEVEL_THEMES = [
   {
     name: 'COASTAL RUN',
     weather: 'clear',
+    terrain: 'gravel',
     sky: 0x276e87,
     fog: 0x276e87,
     ground: 0x527e53,
@@ -135,6 +157,7 @@ export const LEVEL_THEMES = [
   {
     name: 'GOLDEN WOODS',
     weather: 'clear',
+    terrain: 'grass',
     sky: 0x6a6a64,
     fog: 0x6a6a64,
     ground: 0x6b7342,
@@ -149,6 +172,7 @@ export const LEVEL_THEMES = [
   {
     name: 'WHITEOUT',
     weather: 'snow',
+    terrain: 'snow',
     sky: 0x4c6e87,
     fog: 0x4c6e87,
     ground: 0x8aa0a8,
@@ -163,6 +187,7 @@ export const LEVEL_THEMES = [
   {
     name: 'SUNSET BEACH',
     weather: 'clear',
+    terrain: 'sand',
     sky: 0x805a73,
     fog: 0x805a73,
     ground: 0x876c55,
@@ -177,6 +202,7 @@ export const LEVEL_THEMES = [
   {
     name: 'DESERT OASIS',
     weather: 'heat',
+    terrain: 'sand',
     sky: 0x9b674d,
     fog: 0x9b674d,
     ground: 0xb88a55,
@@ -191,6 +217,7 @@ export const LEVEL_THEMES = [
   {
     name: 'VOLCANIC COAST',
     weather: 'heat',
+    terrain: 'gravel',
     sky: 0x633c53,
     fog: 0x633c53,
     ground: 0x5f4c52,
@@ -205,6 +232,7 @@ export const LEVEL_THEMES = [
   {
     name: 'TROPICAL HEAT',
     weather: 'heat',
+    terrain: 'grass',
     sky: 0x3e7d8c,
     fog: 0x3e7d8c,
     ground: 0x547b47,
@@ -431,7 +459,8 @@ export const WIDE_ZONES = [
 export type Environment = 'real' | 'sci-fi';
 export type Layout = 'arrows' | 'qaop';
 export type GameStatus = 'ready' | 'playing' | 'over' | 'complete';
-export type PickupKind = 'speed' | 'fire' | 'shield' | 'bonus' | 'ammo';
+export type PickupKind =
+  'speed' | 'fire' | 'shield' | 'bonus' | 'ammo' | 'turbo';
 export type EnemyAmmoKind = 'bullet' | 'missile' | 'mine';
 export function enemyAmmoKind(variant: number): EnemyAmmoKind {
   return (['bullet', 'missile', 'mine'] as const)[variant % 3] ?? 'bullet';
@@ -539,6 +568,22 @@ export function junctionSchedule(level: number): (typeof JUNCTIONS)[number][] {
   });
 }
 
+export function junctionTransition(
+  junction: { side: number; branch: Environment; main: Environment },
+  environment: Environment,
+):
+  | { target: Environment; direction: 'straight' | 'left' | 'right' }
+  | undefined {
+  if (junction.branch !== environment)
+    return {
+      target: junction.branch,
+      direction: junction.side < 0 ? 'left' : 'right',
+    };
+  if (junction.main !== environment)
+    return { target: junction.main, direction: 'straight' };
+  return undefined;
+}
+
 export function obstacleSchedule(level: number): RoadObstacle[] {
   const kinds: ObstacleKind[] = ['hay', 'signal', 'sign'];
   return [0.18, 0.38, 0.62, 0.82]
@@ -578,6 +623,47 @@ export function splitClearance(world: number, level: number): number {
   );
 }
 
+export function groundHeight(world: number, level: number): number {
+  return -0.12 - 6.38 * splitProfile(world, level, 1).blend;
+}
+
+export function shoreProfile(
+  world: number,
+  level: number,
+): { water: number; beach: number } {
+  const period = 420 + (level % 3) * 60;
+  const cycle = Math.floor((world + level * 31) / period);
+  const phase = (((world + level * 31) % period) + period) % period;
+  const start = 80 + ((((cycle * 37 + level * 11) % 45) + 45) % 45);
+  const length = 90 + ((((cycle * 23 + level * 7) % 55) + 55) % 55);
+  const fade = 24;
+  const water = Math.min(
+    1,
+    Math.max(0, (phase - start) / fade),
+    Math.max(0, (start + length - phase) / fade),
+  );
+  return {
+    water: water * water * (3 - 2 * water),
+    beach: water * water * (3 - 2 * water),
+  };
+}
+
+export function sceneryOffset(
+  world: number,
+  level: number,
+  side: number,
+  variant: number,
+): number {
+  const base =
+    roadWidth(world) / 2 + 7 + (variant === 1 ? 4 : variant === 0 ? 2 : 0);
+  const shore = side < 0 ? shoreProfile(world, level).water : 0;
+  return (
+    base * (1 - shore) +
+    (roadWidth(world) / 2 + 4 + variant) * shore +
+    splitClearance(world, level)
+  );
+}
+
 export function splitRibbonGeometry(
   world: number,
   level: number,
@@ -587,9 +673,15 @@ export function splitRibbonGeometry(
   const track = splitProfile(world, level, side);
   const base = roadWidth(world) / 2;
   const width = base * (1 - track.blend) + fullWidth * track.blend;
+  const direction = track.offset === 0 ? side : Math.sign(track.offset);
+  const offset =
+    track.offset + direction * (base - width / 2) * (1 - track.blend);
   return {
     width,
-    offset: track.offset + side * (base - width / 2) * (1 - track.blend),
+    offset:
+      track.blend < 1
+        ? direction * Math.max(Math.abs(offset), width / 2)
+        : track.offset,
   };
 }
 
@@ -656,6 +748,72 @@ export function pickupSchedule(
     schedule.push({ time: slot, kind });
   }
   return schedule.sort((a, b) => a.time - b.time);
+}
+
+export function turboSchedule(
+  level: number,
+): { at: number; end: number; time: number }[] {
+  const travel =
+    CONFIG.baseSpeed *
+    CONFIG.turboMultiplier *
+    CONFIG.worldPace *
+    CONFIG.turboDuration;
+  const clear = (at: number, end: number): boolean =>
+    !junctionSchedule(level).some(
+      (junction) => junction.at >= at - 10 && junction.at <= end + 10,
+    ) &&
+    !(LEVELS[level - 1]?.jumps ?? []).some(
+      (jump) =>
+        jump.time * RACE_PACE + jump.length >= at - 10 &&
+        jump.time * RACE_PACE <= end + 10,
+    );
+  const splitPenalty = (at: number, end: number): number =>
+    splitSchedule(level).reduce((penalty, zone) => {
+      const before = Math.max(
+        0,
+        Math.min(end, zone.at) - Math.max(at, zone.at - SPLIT_TRANSITION),
+      );
+      const after = Math.max(
+        0,
+        Math.min(end, zone.at + zone.length + SPLIT_TRANSITION) -
+          Math.max(at, zone.at + zone.length),
+      );
+      return penalty + before + after;
+    }, 0);
+  const sections = straightSections(level, RACE_DISTANCE)
+    .flatMap((section) => {
+      const candidates: {
+        at: number;
+        end: number;
+        time: number;
+        penalty: number;
+      }[] = [];
+      const latest = section.end - travel - CONFIG.turboMargin;
+      for (let at = section.start + CONFIG.turboMargin; at <= latest; at += 8) {
+        const end = at + travel;
+        if (clear(at, end))
+          candidates.push({
+            at,
+            end: section.end,
+            time: (at - CONFIG.pickupSpawnLead) / RACE_PACE,
+            penalty: splitPenalty(at, end),
+          });
+      }
+      return candidates
+        .sort((a, b) => a.penalty - b.penalty || a.at - b.at)
+        .slice(0, 1);
+    })
+    .sort((a, b) => a.at - b.at);
+  const first = sections[0];
+  if (!first) return [];
+  const second = sections
+    .filter((section) => section.at - first.at >= 300)
+    .sort((a, b) => a.penalty - b.penalty || b.at - a.at)[0];
+  return [first, ...(second ? [second] : [])].map(({ at, end, time }) => ({
+    at,
+    end,
+    time,
+  }));
 }
 export type GameEvent =
   | 'shoot'

@@ -191,12 +191,12 @@ function trackSamples(level: number): {
     const next = points[(i + 1) % points.length]!;
     const entry = pointAt(current, previous, 0.18);
     const exit = pointAt(current, next, 0.18);
-    for (let step = i === 0 ? 0 : 1; step <= 24; step++)
-      sampled.push(quadratic(entry, current, exit, step / 24));
+    for (let step = i === 0 ? 0 : 1; step <= 36; step++)
+      sampled.push(quadratic(entry, current, exit, step / 36));
     const nextPoint = points[(i + 1) % points.length]!;
     const nextEntry = pointAt(nextPoint, current, 0.18);
-    for (let step = 1; step <= 8; step++)
-      sampled.push(pointAt(exit, nextEntry, step / 8));
+    for (let step = 1; step <= 12; step++)
+      sampled.push(pointAt(exit, nextEntry, step / 12));
   }
   const first = sampled[0]!;
   const last = sampled[sampled.length - 1]!;
@@ -249,8 +249,8 @@ function trackSample(
   totalDistance: number,
 ): { point: Point; tangent: Point; scale: number } {
   const point = trackPosition(distance, level, totalDistance);
-  const before = trackPosition(distance - 2, level, totalDistance);
-  const after = trackPosition(distance + 2, level, totalDistance);
+  const before = trackPosition(distance - 4, level, totalDistance);
+  const after = trackPosition(distance + 4, level, totalDistance);
   const dx = after[0] - before[0];
   const dy = after[1] - before[1];
   const length = Math.hypot(dx, dy) || 1;
@@ -271,6 +271,42 @@ export function trackCenter(
       trackSamples(level).points[0]![0]) *
     2.2
   );
+}
+
+export function trackDirection(
+  distance: number,
+  level: number,
+  totalDistance: number,
+): Point {
+  return trackSample(distance, level, totalDistance).tangent;
+}
+
+export function straightSections(
+  level: number,
+  totalDistance: number,
+): { start: number; end: number; length: number }[] {
+  const step = 8;
+  const sections: { start: number; end: number; length: number }[] = [];
+  let start: number | undefined;
+  for (let world = 0; world <= totalDistance; world += step) {
+    const before = trackSample(world - 6, level, totalDistance).tangent;
+    const after = trackSample(world + 6, level, totalDistance).tangent;
+    const angle = Math.abs(
+      Math.atan2(
+        before[0] * after[1] - before[1] * after[0],
+        before[0] * after[0] + before[1] * after[1],
+      ),
+    );
+    const straight = angle / 12 < 0.0015;
+    if (straight && start === undefined) start = world;
+    if (!straight && start !== undefined) {
+      sections.push({ start, end: world, length: world - start });
+      start = undefined;
+    }
+  }
+  if (start !== undefined)
+    sections.push({ start, end: totalDistance, length: totalDistance - start });
+  return sections.filter((section) => section.length >= 120);
 }
 
 export function trackFrame(

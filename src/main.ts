@@ -11,6 +11,13 @@ import {
 } from './input/touch.ts';
 import { GameView } from './core/view.ts';
 import { ArcadeAudio } from './audio/arcade.ts';
+import {
+  AUDIO_COOKIE,
+  DEFAULT_AUDIO_VOLUMES,
+  readAudioVolumes,
+  serializeAudioVolumes,
+  volumeLevel,
+} from './audio/settings.ts';
 import { CONFIG, LEVELS, LEVEL_THEMES } from './config/game.ts';
 import { getHazard } from './ui/hazard.ts';
 import {
@@ -19,7 +26,8 @@ import {
   qualifies,
 } from './ui/leaderboard.ts';
 import { Notifications } from './ui/notifications.ts';
-import { fireProgress, speedProgress } from './ui/meters.ts';
+import { fireProgress, speedProgress, turboProgress } from './ui/meters.ts';
+import { iconUrl } from './ui/icons.ts';
 import { trackNote, trackScene } from './ui/tracks.ts';
 import { PROGRESS_COOKIE, readUnlocked, unlockLevel } from './ui/progress.ts';
 import { renderRaceFlag } from './ui/flag.ts';
@@ -49,6 +57,11 @@ const keyDown = document.querySelector('#key-down');
 const keyLeft = document.querySelector('#key-left');
 const keyRight = document.querySelector('#key-right');
 const keyFire = document.querySelector('#key-fire');
+const musicVolume = document.querySelector<HTMLInputElement>('#music-volume');
+const effectsVolume =
+  document.querySelector<HTMLInputElement>('#effects-volume');
+const musicValue = document.querySelector('#music-value');
+const effectsValue = document.querySelector('#effects-value');
 const modeKeyboard =
   document.querySelector<HTMLButtonElement>('#mode-keyboard');
 const modeTouch = document.querySelector<HTMLButtonElement>('#mode-touch');
@@ -72,6 +85,13 @@ const speed = document.querySelector('#speed');
 const speedMeter = document.querySelector<HTMLElement>('#speed-meter');
 const fire = document.querySelector('#fire');
 const fireMeter = document.querySelector<HTMLElement>('#fire-meter');
+const speedIcon = document.querySelector<HTMLImageElement>('#speed-icon');
+const fireIcon = document.querySelector<HTMLImageElement>('#fire-icon');
+const turboIcon = document.querySelector<HTMLImageElement>('#turbo-icon');
+const turboMeter = document.querySelector<HTMLElement>('#turbo-meter');
+const pickupBadge = document.querySelector<HTMLElement>('#pickup-badge');
+const pickupIcon = document.querySelector<HTMLImageElement>('#pickup-icon');
+const pickupLabel = document.querySelector('#pickup-label');
 const shield = document.querySelector<HTMLElement>('#shield');
 const shieldTime = document.querySelector('#shield-time');
 const hazard = document.querySelector<HTMLElement>('#hazard');
@@ -283,6 +303,51 @@ if (view) {
   }
   renderControls();
   const audio = new ArcadeAudio();
+  const audioCookies = browserCookieStore(AUDIO_COOKIE);
+  let audioVolumes = { ...DEFAULT_AUDIO_VOLUMES };
+  try {
+    audioVolumes = readAudioVolumes(audioCookies.read());
+  } catch {
+    if (controlMessage)
+      controlMessage.textContent =
+        'Audio settings could not be read; defaults apply for this session.';
+  }
+  function renderAudio(): void {
+    if (musicVolume) musicVolume.value = String(audioVolumes.music);
+    if (effectsVolume) effectsVolume.value = String(audioVolumes.effects);
+    if (musicValue) musicValue.textContent = `${audioVolumes.music}%`;
+    if (effectsValue) effectsValue.textContent = `${audioVolumes.effects}%`;
+    audio.setVolumes(audioVolumes);
+  }
+  function changeAudio(channel: 'music' | 'effects', value: string): void {
+    audioVolumes = { ...audioVolumes, [channel]: volumeLevel(Number(value)) };
+    audio.unlock();
+    renderAudio();
+  }
+  function saveAudio(channel: 'music' | 'effects'): void {
+    try {
+      if (
+        !audioCookies.write(serializeAudioVolumes(audioVolumes)) &&
+        controlMessage
+      )
+        controlMessage.textContent =
+          'Cookies are blocked; audio settings apply for this session.';
+    } catch {
+      if (controlMessage)
+        controlMessage.textContent =
+          'Audio settings could not be saved; they apply for this session.';
+    }
+    audio.preview(channel);
+  }
+  musicVolume?.addEventListener('input', () =>
+    changeAudio('music', musicVolume.value),
+  );
+  effectsVolume?.addEventListener('input', () =>
+    changeAudio('effects', effectsVolume.value),
+  );
+  musicVolume?.addEventListener('change', () => saveAudio('music'));
+  effectsVolume?.addEventListener('change', () => saveAudio('effects'));
+  renderAudio();
   const leaderboard = new Leaderboard(browserCookieStore());
   const notifications = new Notifications(hazard!);
   renderRaceFlag(play, 0);
@@ -301,6 +366,8 @@ if (view) {
   let offered = false;
   let submittedScore: number | undefined;
   let previousMenu = false;
+  let hudEnvironment: 'real' | 'sci-fi' | undefined;
+  let playedEndJingle = false;
 
   function positionMenu(): void {
     if (
@@ -441,6 +508,7 @@ if (view) {
     else if (model.status === 'over') model.retryLevel();
     else model.start();
     offered = false;
+    playedEndJingle = false;
     notifications.clear();
     keyboard.clear();
     touch.clear();
@@ -577,7 +645,7 @@ if (view) {
       (pausePanel && !pausePanel.hidden)
     ) {
       gameView.update(model, 0);
-      audio.update(model.speed * model.speedMultiplier, false);
+      audio.update(model.speed * model.effectiveSpeedMultiplier, false);
       frame = requestAnimationFrame(tick);
       return;
     }
@@ -609,11 +677,33 @@ if (view) {
         if (game) game.dataset.worldTransition = 'false';
       }, 700);
     }
+    if (model.events.includes('shoot')) audio.playerFire();
+    if (model.events.includes('enemy-shoot'))
+      audio.enemyFire(model.lastEnemyFire ?? 'bullet');
+    if (model.events.includes('pickup')) audio.pickup();
+    if (model.events.includes('collision')) audio.collision();
+    if (
+      !playedEndJingle &&
+      (model.events.includes('complete') || model.events.includes('over'))
+    ) {
+      playedEndJingle = true;
+      audio.jingle(
+        model.status === 'complete' && model.level === LEVELS.length,
+        model.status === 'over' ? 0.6 : 0,
+      );
+    }
     model.events = [];
     audio.update(
-      model.speed * model.speedMultiplier,
+      model.speed * model.effectiveSpeedMultiplier,
       model.status === 'playing',
     );
+    if (hudEnvironment !== model.environment) {
+      hudEnvironment = model.environment;
+      if (speedIcon) speedIcon.src = iconUrl('speed', hudEnvironment) ?? '';
+      if (fireIcon) fireIcon.src = iconUrl('fire', hudEnvironment) ?? '';
+      if (turboIcon) turboIcon.src = iconUrl('turbo', hudEnvironment) ?? '';
+      notifications.refresh('fire', iconUrl('fire', hudEnvironment));
+    }
     if (damage) damage.textContent = `${model.damage}%`;
     if (damageMeter) {
       damageMeter.style.setProperty('--meter', `${model.damage}%`);
@@ -645,6 +735,34 @@ if (view) {
       );
       fireMeter.setAttribute('aria-valuenow', String(model.fireMultiplier));
     }
+    if (turboMeter) {
+      turboMeter.hidden = !model.turboActive;
+      turboMeter.style.setProperty(
+        '--meter',
+        `${turboProgress(model.turboRemaining)}%`,
+      );
+      turboMeter.setAttribute('aria-valuenow', model.turboRemaining.toFixed(2));
+    }
+    if (pickupBadge)
+      pickupBadge.hidden =
+        !model.lastPickup ||
+        (!['speed', 'fire', 'turbo'].includes(model.lastPickup.kind) &&
+          model.lastPickup.kind !== 'ammo') ||
+        model.pickupNotice <= 0;
+    if (model.lastPickup && pickupIcon && pickupLabel) {
+      const kind = model.lastPickup.kind;
+      const url = iconUrl(kind, model.environment, model.lastPickup.ammoKind);
+      if (url) pickupIcon.src = url;
+      pickupIcon.hidden = !url;
+      pickupLabel.textContent =
+        kind === 'ammo'
+          ? model.lastPickup.ammoKind === 'mine'
+            ? 'LANDMINE'
+            : model.lastPickup.ammoKind === 'missile'
+              ? 'MISSILE'
+              : 'BULLET'
+          : kind.toUpperCase();
+    }
     const changed = model.fireMultiplier !== previousFire;
     const collected = model.fireCollected !== previousCollected;
     const locked = model.firePowerLocked && !previousLocked;
@@ -660,6 +778,7 @@ if (view) {
         key: `fire:${model.fireCollected}:${model.fireMultiplier}`,
         kind: 'fire',
         icon: 'M13 2 4 14h7l-1 8 10-12h-7l1-8Z',
+        image: iconUrl('fire', model.environment),
         label: locked ? `${label} • LOCKED` : label,
       });
     }
@@ -711,7 +830,12 @@ if (view) {
         qualifies(leaderboard.entries, model.score)
       ) {
         offered = true;
-        openLeaderboard();
+        if (model.status === 'complete' && model.level === LEVELS.length)
+          window.setTimeout(() => {
+            if (model.status === 'complete' && model.level === LEVELS.length)
+              openLeaderboard();
+          }, 4500);
+        else openLeaderboard();
       }
     } else if (model.status === 'ready') {
       title!.hidden = true;

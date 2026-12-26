@@ -34,7 +34,7 @@ import { SciFiLandscape } from '../environment/scifi.ts';
 import { createCar } from '../player/car.ts';
 import { VisualEffects } from '../effects/visuals.ts';
 import { renderQuality } from './quality.ts';
-import { cameraTracking } from './camera.ts';
+import { cameraFraming, cameraTracking, sunPosition } from './camera.ts';
 import {
   cloudTexture,
   glowTexture,
@@ -44,7 +44,7 @@ import {
 export class GameView {
   readonly renderer = new WebGLRenderer({ antialias: true });
   readonly scene = new Scene();
-  readonly camera = new PerspectiveCamera(55, 1, 0.1, 230);
+  readonly camera = new PerspectiveCamera(55, 1, 0.1, 360);
   readonly road = new Road();
   readonly sciFi = new SciFiLandscape();
   readonly player = createCar();
@@ -117,7 +117,7 @@ export class GameView {
     this.skyCanvas.height = 256;
     this.player.group.visible = false;
     this.scene.background = new Color(0x173a51);
-    this.scene.fog = new Fog(0x173a51, 65, 130);
+    this.scene.fog = new Fog(0x173a51, 100, 320);
     this.scene.environment = this.reflections.texture;
     this.scene.environmentIntensity = 0.8;
     this.scene.add(
@@ -184,7 +184,7 @@ export class GameView {
     const sciFi = this.environment === 'sci-fi';
     this.road.setEnvironment(this.environment);
     this.scene.background = new Color(sciFi ? 0x09172e : 0x173a51);
-    this.scene.fog = new Fog(sciFi ? 0x09172e : 0x173a51, 100, 200);
+    this.scene.fog = new Fog(sciFi ? 0x09172e : 0x173a51, 100, 320);
     this.ambient.color.setHex(sciFi ? 0x8cafff : 0xb9e7ff);
     this.ambient.groundColor.setHex(sciFi ? 0x192644 : 0x42513f);
     this.sun.color.setHex(sciFi ? 0x72e5ff : 0xfff0c8);
@@ -194,6 +194,14 @@ export class GameView {
   }
 
   update(model: GameModel, dt: number): void {
+    const width = this.viewport.clientWidth;
+    const height = this.viewport.clientHeight;
+    if (
+      width &&
+      height &&
+      Math.abs(this.camera.aspect - width / height) > 0.001
+    )
+      this.resize();
     if (dt > 0.035 && dt < 0.15) this.slowFrames++;
     else if (dt < 0.025) this.slowFrames = Math.max(0, this.slowFrames - 1);
     if (this.slowFrames > 45 && !this.shadowsDisabled) {
@@ -232,21 +240,21 @@ export class GameView {
       model.levelConfig.bend,
       model.level,
       model.splitBranch,
+      this.camera.position.y,
     );
     this.camera.position.x = camera.x;
     this.camera.lookAt(camera.lookX, 1, -8);
-    const sunX =
-      this.camera.position.x +
-      30 * this.camera.aspect -
-      (roadCenter(model.distance + 80, model.levelConfig.bend, model.level) -
-        roadCenter(model.distance, model.levelConfig.bend, model.level)) *
-        1.2;
-    this.sunGlow.position.set(
-      sunX,
-      this.camera.position.y - 8,
-      this.camera.position.z - 180,
+    const sun = sunPosition(
+      model.distance - CONFIG.playerZ,
+      model.level,
+      this.camera.position.x,
+      this.camera.position.y,
+      this.camera.position.z,
     );
+    this.sunGlow.position.set(sun.x, sun.y, sun.z);
     this.sunCore.position.copy(this.sunGlow.position);
+    this.sunGlow.visible = this.environment === 'real' && sun.visible;
+    this.sunCore.visible = this.sunGlow.visible;
     for (const [index, cloud] of this.clouds.entries()) {
       const count =
         this.theme.weather === 'mist' || this.theme.weather === 'rain'
@@ -415,13 +423,16 @@ export class GameView {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.fov = 55;
+    const framing = cameraFraming(width, height);
+    this.camera.position.y = framing.y;
+    this.camera.position.z = framing.z;
     this.camera.updateProjectionMatrix();
   };
 
   private applyTheme(): void {
     if (this.environment === 'sci-fi') {
       this.scene.background = this.sciFi.nebula;
-      this.scene.fog = new Fog(0x090d24, 75, 180);
+      this.scene.fog = new Fog(0x090d24, 90, 320);
       this.ambient.color.setHex(0x8cafff);
       this.ambient.groundColor.setHex(0x192644);
       this.sun.color.setHex(0x72e5ff);
@@ -460,7 +471,7 @@ export class GameView {
         ? 0x7fa6bd
         : 0x9bc8df,
       this.theme.weather === 'mist' ? 75 : 100,
-      this.theme.weather === 'mist' ? 160 : 200,
+      this.theme.weather === 'mist' ? 260 : 320,
     );
     this.ambient.color.setHex(this.theme.light);
     this.sun.color.setHex(this.theme.light);

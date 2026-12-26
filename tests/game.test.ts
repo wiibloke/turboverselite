@@ -13,11 +13,16 @@ import {
   splitHeading,
   splitRibbonGeometry,
   splitClearance,
+  groundHeight,
   roadsideClear,
+  shoreProfile,
+  sceneryOffset,
   junctionSchedule,
+  junctionTransition,
   obstacleSchedule,
   WIDE_ZONES,
   pickupSchedule,
+  turboSchedule,
   junctionAt,
   playerBoundary,
   roadWidth,
@@ -33,18 +38,45 @@ import {
 import { Road, roadSegment } from '../src/environment/road.ts';
 import { createCar } from '../src/player/car.ts';
 import { surfaceTexture } from '../src/environment/textures.ts';
-import { Mesh } from 'three';
+import { Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three';
 import { getHazard, WARNING_ICON } from '../src/ui/hazard.ts';
-import { fireProgress, speedProgress } from '../src/ui/meters.ts';
+import {
+  fireProgress,
+  speedProgress,
+  turboProgress,
+} from '../src/ui/meters.ts';
+import { iconUrl } from '../src/ui/icons.ts';
 import {
   mergeControls,
   readControlMode,
   readHandedness,
 } from '../src/input/touch.ts';
 import { renderQuality } from '../src/core/quality.ts';
-import { cameraTracking } from '../src/core/camera.ts';
+import {
+  cameraFraming,
+  cameraTracking,
+  sunPosition,
+} from '../src/core/camera.ts';
 import { keyboardKeys } from '../src/input/keyboard.ts';
-import { pickupArtwork } from '../src/effects/visuals.ts';
+import {
+  pickupArtwork,
+  pickupFloatHeight,
+  pickupIconScale,
+  celebrationDuration,
+  fireworkBurst,
+} from '../src/effects/visuals.ts';
+import {
+  jingleNotes,
+  musicNote,
+  musicChannels,
+  MUSIC_CHANNELS,
+} from '../src/audio/arcade.ts';
+import {
+  DEFAULT_AUDIO_VOLUMES,
+  readAudioVolumes,
+  serializeAudioVolumes,
+  volumeLevel,
+} from '../src/audio/settings.ts';
 import { flagArtwork } from '../src/ui/flag.ts';
 import { SciFiLandscape } from '../src/environment/scifi.ts';
 import { trackNote, trackPath } from '../src/ui/tracks.ts';
@@ -157,8 +189,194 @@ test('speed and fire pickups show only their distinct road icons', () => {
     label: false,
     ammo: false,
   });
-  assert.equal(pickupArtwork('ammo').label, true);
+  assert.equal(pickupArtwork('ammo').label, false);
+  assert.equal(pickupArtwork('ammo').ammo, false);
   assert.equal(pickupArtwork('shield').ring, true);
+});
+
+test('supplied pickup and enemy fire icons have real and sci-fi variants', () => {
+  assert.match(iconUrl('speed', 'real') ?? '', /Speed_Real\.png$/);
+  assert.match(iconUrl('speed', 'sci-fi') ?? '', /Speed_SciFi\.png$/);
+  assert.match(iconUrl('fire', 'real') ?? '', /Fire_Real\.png$/);
+  assert.match(iconUrl('fire', 'sci-fi') ?? '', /Fire_SciFi\.png$/);
+  assert.match(iconUrl('turbo', 'real') ?? '', /Turbo_Real\.png$/);
+  assert.match(iconUrl('turbo', 'sci-fi') ?? '', /Turbo_SciFi\.png$/);
+  assert.match(iconUrl('bullet', 'real') ?? '', /Bullet_Real\.png$/);
+  assert.match(iconUrl('bullet', 'sci-fi') ?? '', /Bullet_SciFi\.png$/);
+  assert.match(iconUrl('ammo', 'real', 'bullet') ?? '', /Bullet_Real\.png$/);
+  assert.match(iconUrl('ammo', 'sci-fi', 'bullet') ?? '', /Bullet_SciFi\.png$/);
+  assert.match(iconUrl('ammo', 'real', 'missile') ?? '', /Missile_Real\.png$/);
+  assert.match(
+    iconUrl('ammo', 'sci-fi', 'missile') ?? '',
+    /Missile_SciFi\.png$/,
+  );
+  assert.match(iconUrl('ammo', 'real') ?? '', /Bullet_Real\.png$/);
+  assert.match(iconUrl('ammo', 'real', 'mine') ?? '', /Landmine_Real\.png$/);
+  assert.match(iconUrl('ammo', 'sci-fi', 'mine') ?? '', /Landmine_SciFi\.png$/);
+  assert.match(iconUrl('missile', 'real') ?? '', /Missile_Real\.png$/);
+  assert.match(iconUrl('missile', 'sci-fi') ?? '', /Missile_SciFi\.png$/);
+  assert.match(iconUrl('mine', 'real') ?? '', /Landmine_Real\.png$/);
+  assert.match(iconUrl('mine', 'sci-fi') ?? '', /Landmine_SciFi\.png$/);
+  for (const kind of [
+    'speed',
+    'fire',
+    'turbo',
+    'bullet',
+    'missile',
+    'mine',
+  ] as const)
+    assert.notEqual(iconUrl(kind, 'real'), iconUrl(kind, 'sci-fi'));
+  for (const kind of ['speed', 'fire', 'turbo'] as const)
+    assert.ok(pickupFloatHeight(kind, 0, 0) >= 1.1);
+  assert.ok(pickupFloatHeight('ammo', 0, 0) >= 1.1);
+  assert.ok(pickupFloatHeight('ammo', 0, 0, 'real', 'mine') >= 1.1);
+  assert.equal(pickupIconScale('turbo'), pickupIconScale('speed') * 2);
+});
+
+test('audio settings are independent, bounded and persist safely', () => {
+  assert.deepEqual(readAudioVolumes(undefined), DEFAULT_AUDIO_VOLUMES);
+  assert.deepEqual(readAudioVolumes('0,100'), { music: 0, effects: 100 });
+  assert.deepEqual(readAudioVolumes('101,50'), DEFAULT_AUDIO_VOLUMES);
+  assert.deepEqual(readAudioVolumes('bad'), DEFAULT_AUDIO_VOLUMES);
+  assert.equal(serializeAudioVolumes({ music: 42, effects: 73 }), '42,73');
+  assert.equal(volumeLevel(-5), 0);
+  assert.equal(volumeLevel(120), 100);
+  assert.equal(volumeLevel(Number.NaN), 0);
+});
+
+test('racing music loops and the campaign jingle is twice as long and lively', () => {
+  assert.equal(musicNote(0), musicNote(32));
+  assert.equal(musicNote(1), undefined);
+  assert.deepEqual(MUSIC_CHANNELS, ['lead', 'bass', 'arp', 'drums']);
+  assert.ok(musicChannels(0).lead);
+  assert.ok(musicChannels(0).bass);
+  assert.ok(musicChannels(0).arp);
+  assert.ok(musicChannels(0).drums.includes('kick'));
+  assert.ok(musicChannels(4).drums.includes('snare'));
+  const level = jingleNotes(false);
+  const campaign = jingleNotes(true);
+  assert.ok(
+    level.every(
+      (note, index) => index === 0 || note.note > level[index - 1]!.note,
+    ),
+  );
+  assert.ok(
+    campaign.every(
+      (note, index) => index === 0 || note.note > campaign[index - 1]!.note,
+    ),
+  );
+  assert.equal(campaign.length, level.length * 2);
+  const duration = (notes: typeof level) =>
+    notes.at(-1)!.at + notes.at(-1)!.length;
+  assert.ok(duration(campaign) >= duration(level) * 1.9);
+});
+
+test('campaign wins use staggered large fireworks instead of only confetti', () => {
+  assert.equal(celebrationDuration(false), 2);
+  assert.equal(celebrationDuration(true), 5);
+  assert.ok(fireworkBurst(0, 0));
+  assert.equal(fireworkBurst(1, 0), undefined);
+  assert.ok(fireworkBurst(1, 0.5));
+  assert.ok(fireworkBurst(7, 3.2));
+  assert.equal(fireworkBurst(0, 2), undefined);
+});
+
+test('each track has two turbo pickups on long straights and each expires before the corner', () => {
+  const travel =
+    CONFIG.baseSpeed *
+    CONFIG.turboMultiplier *
+    CONFIG.worldPace *
+    CONFIG.turboDuration;
+  for (const level of LEVELS) {
+    const turbos = turboSchedule(level.id);
+    assert.equal(turbos.length, 2, `level ${level.id}`);
+    assert.ok(turbos[1]!.at - turbos[0]!.at >= 300);
+    for (const turbo of turbos) {
+      assert.ok(turbo.at - CONFIG.pickupSpawnLead >= 0);
+      assert.ok(turbo.at + travel + CONFIG.turboMargin <= turbo.end);
+      assert.ok(
+        level.jumps.every(
+          (jump) =>
+            turbo.at + travel < jump.time * RACE_PACE - 10 ||
+            turbo.at > jump.time * RACE_PACE + jump.length + 10,
+        ),
+      );
+    }
+  }
+});
+
+test('turbo scheduling spawns exactly twice and stops after the second pickup', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  const schedule = turboSchedule(game.level);
+  for (const [index, turbo] of schedule.entries()) {
+    setRaceTime(game, turbo.time);
+    game.step(0.01, emptyControls());
+    assert.equal(
+      game.pickups.filter((pickup) => pickup.active && pickup.kind === 'turbo')
+        .length,
+      1,
+    );
+    game.pickups.forEach((pickup) => {
+      if (pickup.kind === 'turbo') pickup.active = false;
+    });
+    assert.equal(game.turboNext, schedule[index + 1]?.time ?? Infinity);
+  }
+  setRaceTime(game, CONFIG.duration - 1);
+  game.step(0.01, emptyControls());
+  assert.equal(
+    game.pickups.filter((pickup) => pickup.active && pickup.kind === 'turbo')
+      .length,
+    0,
+  );
+});
+
+test('turbo gives a fixed 16x burst and large afterburner without replacing speed upgrades', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  game.speedMultiplier = 3;
+  const pickup = game.pickups[0]!;
+  pickup.active = true;
+  pickup.kind = 'turbo';
+  pickup.x = 0;
+  pickup.z = CONFIG.playerZ;
+  game.step(0.01, emptyControls());
+  assert.equal(game.turboActive, true);
+  assert.equal(game.turboRemaining, CONFIG.turboDuration);
+  assert.equal(game.effectiveSpeedMultiplier, 16);
+  assert.equal(game.raceSpeed, CONFIG.baseSpeed * 16 * CONFIG.worldPace);
+  assert.equal(game.afterburnerLength, CONFIG.turboAfterburnerLength);
+  assert.equal(game.afterburnerWidth, CONFIG.turboAfterburnerWidth);
+  assert.equal(game.lastPickup?.kind, 'turbo');
+  assert.equal(game.speedMultiplier, 3);
+  assert.equal(turboProgress(game.turboRemaining), 100);
+  const start = game.distance;
+  for (let i = 0; i < 41; i++) game.step(1 / 60, emptyControls());
+  assert.equal(game.turboActive, true);
+  assert.ok(turboProgress(game.turboRemaining) > 0);
+  assert.ok(game.distance - start > 150);
+  game.step(1 / 60, emptyControls());
+  assert.equal(game.turboActive, false);
+  assert.equal(game.turboRemaining, 0);
+  assert.equal(game.effectiveSpeedMultiplier, 3);
+  assert.equal(turboProgress(game.turboRemaining), 0);
+  assert.ok(game.afterburnerLength < CONFIG.turboAfterburnerLength);
+});
+
+test('turbo is reset between levels and does not consume normal pickup scheduling', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.turboRemaining = 0.5;
+  game.status = 'complete';
+  game.nextLevel();
+  assert.equal(game.turboRemaining, 0);
+  assert.equal(game.lastPickup, undefined);
+  assert.equal(game.pickupIndex, 0);
+  assert.equal(game.pickupNext, pickupSchedule(game.levelConfig)[0]?.time);
 });
 
 test('the race flag ripples in local folds while its pole attachment stays fixed', () => {
@@ -233,24 +451,28 @@ test('junction signs and obstacles do not appear on overlapping split roads', ()
 test('world transition signs are overhead and only label the changing route', () => {
   const road = new Road();
   const junction = JUNCTIONS[0]!;
-  road.update(junction.at + CONFIG.playerZ);
+  road.update(junction.at - 50 + CONFIG.playerZ);
   const group = road.group.getObjectByName(`road-junction-${junction.at}`);
   assert.ok(group);
   const gantry = group.getObjectByName('junction-gantry');
   assert.ok(gantry);
   assert.equal(gantry.visible, true);
-  assert.equal(group.getObjectByName('transition-sci-fi-left')?.visible, true);
-  assert.equal(
-    group.getObjectByName('transition-real-straight')?.visible,
-    false,
-  );
+  assert.equal(group.getObjectByName('transition-sci-fi')?.visible, true);
+  assert.equal(group.getObjectByName('transition-real')?.visible, false);
   road.setEnvironment('sci-fi');
-  road.update(junction.at + CONFIG.playerZ);
-  assert.equal(group.getObjectByName('transition-sci-fi-left')?.visible, false);
+  road.update(junction.at - 50 + CONFIG.playerZ);
+  assert.equal(group.getObjectByName('transition-sci-fi')?.visible, false);
+  assert.equal(group.getObjectByName('transition-real')?.visible, true);
+  road.update(junction.at + CONFIG.playerZ + 1);
+  assert.equal(gantry.visible, false);
   assert.equal(
-    group.getObjectByName('transition-real-straight')?.visible,
-    true,
+    junctionTransition({ side: -1, branch: 'real', main: 'real' }, 'real'),
+    undefined,
   );
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.distance = junction.at + CONFIG.playerZ + 1;
+  assert.equal(game.upcomingJunction, undefined);
 });
 
 test('sci-fi scenery uses original floating islands, neon strips and futuristic buildings', () => {
@@ -297,6 +519,166 @@ test('split ribbons meet without overlapping and scenery clears roadside objects
   game.pickupNext = Infinity;
   game.distance = WIDE_ZONES[0]!.at + CONFIG.playerZ;
   assert.equal(getHazard(game), undefined);
+});
+
+test('split transitions stay continuous and terrain is anchored to each world position', () => {
+  const zone = splitSchedule(6)[0]!;
+  for (const world of [
+    zone.at - 110,
+    zone.at - 80,
+    zone.at - 20,
+    zone.at + zone.length + 20,
+    zone.at + zone.length + 80,
+    zone.at + zone.length + 110,
+  ]) {
+    const left = splitRibbonGeometry(world, 6, -1, 12);
+    const right = splitRibbonGeometry(world, 6, 1, 12);
+    assert.ok(
+      Math.abs(left.offset - right.offset) >=
+        (left.width + right.width) / 2 - 0.001,
+    );
+  }
+  assert.equal(groundHeight(zone.at - 111, 6), -0.12);
+  assert.ok(groundHeight(zone.at, 6) < -6);
+  assert.equal(groundHeight(zone.at + zone.length + 111, 6), -0.12);
+  const road = new Road();
+  road.update(zone.at + zone.length + 70, [], 1, [], 0, [], 6);
+  assert.equal(road.group.getObjectByName('split-road-1')?.visible, true);
+  assert.ok(road.group.getObjectByName('roadside-grass'));
+});
+
+test('split barriers are continuous curved rails instead of segmented boxes', () => {
+  const road = new Road();
+  const zone = splitSchedule(6)[1]!;
+  const world = zone.at + zone.length * 0.25;
+  road.update(world + CONFIG.playerZ, [], 1, [], 0, [], 6);
+  const rail = road.group.getObjectByName('split-barrier-4-right');
+  assert.ok(rail instanceof Mesh);
+  const positions = rail.geometry.getAttribute('position');
+  const segments = positions.count / 2 - 1;
+  const start = zone.at - 110;
+  const length = zone.length + 220;
+  const index = Math.round(((world - start) / length) * segments);
+  const sample = start + (index / segments) * length;
+  const branch = splitRibbonGeometry(sample, 6, 1, zone.lanes * 4);
+  const expected = roadPoint(
+    sample,
+    world,
+    1,
+    6,
+    branch.offset + branch.width / 2 - 0.1,
+  );
+  const origin = roadPoint(start, world, 1, 6);
+  assert.ok(
+    Math.abs(positions.getX(index * 2) - (expected.x - origin.x)) < 0.001,
+  );
+  assert.ok(Math.abs(positions.getZ(index * 2) - expected.z) < 0.001);
+  assert.ok(
+    Math.abs(positions.getY(index * 2 + 1) - positions.getY(index * 2) - 0.7) <
+      0.001,
+  );
+  const a = (index - 8) * 2;
+  const b = index * 2;
+  const c = (index + 8) * 2;
+  const cross =
+    (positions.getX(b) - positions.getX(a)) *
+      (positions.getZ(c) - positions.getZ(a)) -
+    (positions.getZ(b) - positions.getZ(a)) *
+      (positions.getX(c) - positions.getX(a));
+  assert.ok(Math.abs(cross) > 1);
+});
+
+test('flyover road markings draw farther ahead and fade in earlier', () => {
+  const road = new Road();
+  const zone = splitSchedule(3)[0]!;
+  road.update(zone.at - 300, [], 1, [], 0, [], 3);
+  assert.equal(road.group.getObjectByName('split-road-1')?.visible, true);
+  road.update(zone.at - 340, [], 1, [], 0, [], 3);
+  assert.equal(road.group.getObjectByName('split-road-1')?.visible, false);
+  assert.equal(CONFIG.splitDrawDistance, 320);
+  assert.ok(CONFIG.splitMarkingFade < 0.4);
+  assert.ok(CONFIG.bridgeDrawDistance > 220);
+  assert.ok(CONFIG.roadMarkingDrawDistance >= 250);
+});
+
+test('real scenery has intermittent shores and safe clearance on level ten', () => {
+  assert.equal(shoreProfile(0, 10).water, 0);
+  assert.ok(
+    Array.from({ length: 100 }, (_, i) => shoreProfile(i * 30, 10).water).some(
+      (water) => water > 0.5,
+    ),
+  );
+  assert.ok(sceneryOffset(0, 10, -1, 0) - roadWidth(0) / 2 >= 7);
+  const road = new Road();
+  assert.ok(road.group.getObjectByName('roadside-bush-1'));
+  assert.ok(road.group.getObjectByName('roadside-fence-1'));
+  assert.ok(road.group.getObjectByName('roadside-animal-1'));
+  const water = road.group.getObjectByName('real-water');
+  assert.ok(water instanceof Mesh);
+  const width = () => {
+    const positions = water.geometry.getAttribute('position');
+    let max = 0;
+    for (let i = 0; i < positions.count; i += 2)
+      max = Math.max(
+        max,
+        Math.hypot(
+          positions.getX(i + 1) - positions.getX(i),
+          positions.getZ(i + 1) - positions.getZ(i),
+        ),
+      );
+    return max;
+  };
+  road.update(CONFIG.playerZ, [], 1, [], 0, [], 10);
+  assert.equal(width(), 0);
+  road.update(300 + CONFIG.playerZ, [], 1, [], 0, [], 10);
+  assert.ok(width() > 5);
+});
+
+test('surface patches feather their edges and keep lane markings above them', () => {
+  const road = new Road();
+  const patch = {
+    id: 1,
+    kind: 'sand' as const,
+    at: 100,
+    time: 0,
+    duration: 4,
+    length: 65,
+  };
+  road.update(110, [], 1, [patch], 0, [], 1);
+  const group = road.group.getObjectByName('road-patch-1');
+  const mesh = group?.children[0];
+  assert.ok(mesh instanceof Mesh);
+  assert.ok(mesh.material instanceof MeshStandardMaterial);
+  assert.equal(mesh.material.transparent, true);
+  assert.equal(mesh.material.depthWrite, false);
+  assert.ok(mesh.material.alphaMap);
+  const uv = mesh.geometry.getAttribute('uv');
+  assert.equal(uv.getY(0), 0);
+  assert.equal(uv.getY(uv.count - 2), 1);
+  assert.ok(mesh.geometry.getAttribute('position').getY(0) < 0.08);
+});
+
+test('real terrain textures follow the level environment and the sun stays fixed in world space', () => {
+  const road = new Road();
+  const ground = road.group.getObjectByName('real-ground');
+  assert.ok(ground instanceof Mesh);
+  assert.ok(ground.material instanceof MeshStandardMaterial);
+  const snow = ground.material.map;
+  road.setTheme(7);
+  const sand = ground.material.map;
+  road.setTheme(9);
+  const gravel = ground.material.map;
+  assert.notEqual(snow, sand);
+  assert.notEqual(sand, gravel);
+  assert.equal(LEVEL_THEMES[0].terrain, 'snow');
+  assert.equal(LEVEL_THEMES[6].terrain, 'sand');
+  assert.equal(LEVEL_THEMES[8].terrain, 'gravel');
+  const samples = [0, 0.15, 0.3, 0.45, 0.6, 0.75].map((fraction) =>
+    sunPosition(RACE_DISTANCE * fraction, 1, 0, 16, 28),
+  );
+  assert.ok(samples.some((sample) => sample.visible));
+  assert.ok(samples.some((sample) => !sample.visible));
+  assert.ok(new Set(samples.map((sample) => Math.round(sample.x))).size > 2);
 });
 
 test('roadside obstacles stay at their fixed road-relative position', () => {
@@ -350,6 +732,7 @@ test('held fire uses a cooldown and destroys an enemy for 10 bonus points', () =
   game.start();
   game.enemyTimer = 1000;
   game.pickupNext = Infinity;
+  game.turboNext = Infinity;
   game.step(1 / 60, { ...emptyControls(), shoot: true });
   assert.equal(game.bullets.filter((bullet) => bullet.active).length, 1);
   game.step(1 / 60, { ...emptyControls(), shoot: true });
@@ -477,6 +860,7 @@ test('finishes at 180 seconds, shows a physical line and awards distance points'
   game.start();
   game.enemyTimer = 1000;
   game.pickupNext = Infinity;
+  game.turboNext = Infinity;
   for (let i = 0; i < (CONFIG.duration - 2) * 60; i++) {
     game.playerX = 0;
     game.step(1 / 60, emptyControls());
@@ -501,6 +885,7 @@ test('fixed level maps take 180 seconds at normal speed and finish faster with a
     game.start();
     game.enemyTimer = Infinity;
     game.pickupNext = Infinity;
+    game.turboNext = Infinity;
   }
   for (let i = 0; i < 110 * 60; i++) {
     normal.playerX = 0;
@@ -893,7 +1278,7 @@ test('the default road has four lanes and procedural surfaces are textured', () 
   const road = new Road();
   assert.equal(
     road.group.children.filter((child) => child.name === 'lane-divider').length,
-    78,
+    120,
   );
   const texture = surfaceTexture('asphalt');
   assert.equal(texture.image.width, 512);
@@ -979,6 +1364,118 @@ test('enemy bullets damage the player but can be dodged or blocked by shield', (
   assert.equal(game.damage, CONFIG.enemyAmmoDamage.bullet);
 });
 
+test('enemy bullets keep a fixed launch heading and account for front and rear speed', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  game.turboNext = Infinity;
+  const front = game.enemies[0]!;
+  front.active = true;
+  front.variant = 0;
+  front.fromBehind = false;
+  front.x = 2;
+  front.z = -20;
+  front.speed = 25;
+  front.fireTimer = 0;
+  game.step(0.01, emptyControls());
+  const bullet = game.enemyBullets[0]!;
+  assert.equal(bullet.kind, 'bullet');
+  assert.ok(bullet.vz > 0);
+  assert.ok(bullet.vx < 0);
+  const heading = bullet.vx / bullet.vz;
+  assert.ok(bullet.launch?.center !== undefined);
+  game.playerX = 5;
+  game.step(0.05, emptyControls());
+  assert.equal(bullet.vx / bullet.vz, heading);
+  const rear = game.enemies[1]!;
+  rear.active = true;
+  rear.variant = 0;
+  rear.fromBehind = true;
+  rear.x = 0;
+  rear.z = 20;
+  rear.speed = 35;
+  rear.fireTimer = 0;
+  game.step(0.01, emptyControls());
+  const rearShot = game.enemyBullets.find(
+    (shot) => shot.active && shot !== bullet,
+  )!;
+  assert.ok(rearShot.vz < 0);
+  assert.ok(Math.abs(rearShot.vz) > Math.abs(bullet.vz));
+});
+
+test('guided missiles turn gradually toward the player and stay slower than bullets', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  game.turboNext = Infinity;
+  const missile = game.enemyBullets[0]!;
+  missile.active = true;
+  missile.kind = 'missile';
+  missile.x = 0;
+  missile.z = -20;
+  missile.vx = 0;
+  missile.vz = CONFIG.enemyMissileSpeed * CONFIG.worldPace;
+  game.playerX = 4;
+  game.step(0.05, emptyControls());
+  assert.ok(missile.vx > 0);
+  assert.ok(missile.vx <= CONFIG.enemyMissileTurnRate * 0.05);
+  assert.ok(missile.vz < CONFIG.enemyProjectileSpeed * CONFIG.worldPace);
+  game.playerX = -4;
+  game.step(0.05, emptyControls());
+  assert.ok(missile.vx < CONFIG.enemyMissileTurnRate * 0.05);
+});
+
+test('missile enemies fire early enough to be seen and reach the player', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  game.turboNext = Infinity;
+  const enemy = game.enemies[0]!;
+  enemy.active = true;
+  enemy.variant = 1;
+  enemy.fromBehind = false;
+  enemy.x = -2;
+  enemy.z = -70;
+  enemy.speed = 24;
+  enemy.fireTimer = 0;
+  game.step(0.01, emptyControls());
+  const missile = game.enemyBullets.find((shot) => shot.active);
+  assert.ok(missile);
+  assert.equal(missile.kind, 'missile');
+  assert.equal(game.lastEnemyFire, 'missile');
+  assert.ok(
+    CONFIG.enemyMissileLifetime * CONFIG.enemyMissileSpeed * CONFIG.worldPace >
+      70,
+  );
+});
+
+test('landmines stay fixed to the road and explode for eight damage when hit', () => {
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  game.turboNext = Infinity;
+  const mine = game.enemyBullets[0]!;
+  mine.active = true;
+  mine.kind = 'mine';
+  mine.x = 2;
+  mine.z = -10;
+  const world = game.distance - mine.z;
+  game.step(0.05, emptyControls());
+  assert.equal(mine.vx, 0);
+  assert.equal(mine.vz, 0);
+  assert.ok(Math.abs(game.distance - mine.z - world) < 0.001);
+  mine.x = 0;
+  mine.z = CONFIG.playerZ - 0.5;
+  game.step(0.05, emptyControls());
+  assert.equal(mine.active, false);
+  assert.equal(game.damage, 8);
+  assert.ok(game.bursts.some((burst) => burst.kind === 'explosion'));
+});
+
 test('opponent bullets, missiles and mines deal increasing damage up to eight percent', () => {
   const game = new GameModel(() => 0.5);
   game.start();
@@ -996,6 +1493,8 @@ test('opponent bullets, missiles and mines deal increasing damage up to eight pe
     game.step(0.05, emptyControls());
     assert.equal(game.damage - before, CONFIG.enemyAmmoDamage[kind]);
   }
+  assert.equal(CONFIG.enemyAmmoDamage.bullet, 2);
+  assert.equal(CONFIG.enemyAmmoDamage.missile, 4);
   assert.equal(CONFIG.enemyAmmoDamage.mine, 8);
 });
 
@@ -1062,7 +1561,7 @@ test('trees have immediate contact shadows as well as real shadow casting', () =
   road.group.traverse((object) => {
     if (object.name === 'scenery-shadow') shadows++;
   });
-  assert.equal(shadows, 30);
+  assert.equal(shadows, 40);
 });
 
 test('campaign has ten 180-second levels with progressive hazards', () => {
@@ -1176,8 +1675,13 @@ test('jump gaps and ramps follow the road curvature instead of floating straight
   assert.ok(Math.abs(positions.getY(0) - 0.02) < 0.0001);
   assert.ok(Math.abs(positions.getX(0) + roadWidth(jump.at) / 2) < 0.01);
   assert.ok(Math.abs(positions.getX(1) - roadWidth(jump.at) / 2) < 0.01);
-  assert.ok(Math.abs(ramp.position.z - 1.5) < 0.001);
-  assert.ok(ramp.rotation.x > 0);
+  const rampPositions = ramp.geometry.getAttribute('position');
+  assert.ok(
+    rampPositions.getY(0) < rampPositions.getY(rampPositions.count - 2),
+  );
+  assert.ok(
+    Math.abs(rampPositions.getY(rampPositions.count - 2) - 0.32) < 0.001,
+  );
 });
 
 test('road segments are clipped at jump edges instead of overlapping the gap', () => {
@@ -1608,8 +2112,15 @@ test('camera centers the selected road and only shifts sideways under an overlap
   const center = roadCenter(world, 1, 6);
   assert.equal(cameraTracking(world, 1, 1, 1).x, roadCenter(world, 1, 1));
   assert.equal(cameraTracking(world, 1, 6, 1).x, center);
-  assert.equal(cameraTracking(world, 1, 6, -1).x, center - 4);
+  assert.ok(
+    Math.abs(cameraTracking(world, 1, 6, -1).x - (center - 39)) < 0.001,
+  );
   assert.equal(cameraTracking(world, 1, 6, -1).lookX, center);
+  assert.ok(cameraTracking(world + 35, 1, 6, -1).x > center - 39);
+  assert.equal(
+    cameraTracking(zone.at + zone.length + 111, 1, 6, -1).obscured,
+    false,
+  );
   const entry = zone.at - 50;
   const track = splitProfile(entry, 6, 1);
   assert.equal(
@@ -1617,6 +2128,26 @@ test('camera centers the selected road and only shifts sideways under an overlap
     roadCenter(entry, 1, 6) + track.offset,
   );
   assert.equal(cameraTracking(entry, 1, 6, -1).obscured, false);
+});
+
+test('narrow cameras zoom out enough to retain both shoulders and the driver', () => {
+  assert.equal(cameraFraming(1024, 768).zoom, 1);
+  assert.ok(cameraFraming(390, 844).zoom > 1.5);
+  for (const [width, height] of [
+    [390, 844],
+    [320, 900],
+    [768, 1024],
+  ]) {
+    const framing = cameraFraming(width!, height!);
+    const camera = new PerspectiveCamera(55, width! / height!, 0.1, 230);
+    camera.position.set(0, framing.y, framing.z);
+    camera.lookAt(0, 1, -8);
+    camera.updateMatrixWorld();
+    for (const x of [-9, 9, -6, 6]) {
+      const projected = new Vector3(x, 0, CONFIG.playerZ).project(camera);
+      assert.ok(Math.abs(projected.x) < 0.95);
+    }
+  }
 });
 
 test('QAOP maps Q to accelerate, A to brake, O to left and P to right', () => {

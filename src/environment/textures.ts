@@ -8,7 +8,14 @@ import {
 } from 'three';
 
 export type Surface =
-  'asphalt' | 'ground' | 'gravel' | 'sci-fi' | 'water' | 'sand';
+  | 'asphalt'
+  | 'ground'
+  | 'grass'
+  | 'gravel'
+  | 'sci-fi'
+  | 'water'
+  | 'sand'
+  | 'snow';
 
 function random(x: number, y: number, seed: number): number {
   let value =
@@ -30,18 +37,63 @@ export function surfaceTexture(surface: Surface): DataTexture {
       );
       const broad = Math.sin(x * 0.13 + Math.sin(y * 0.09)) * 0.5 + 0.5;
       let shade = 190 + noise * 48;
-      if (surface === 'asphalt')
-        shade = 150 + noise * 35 + (broad > 0.8 ? 3 : 0);
-      if (surface === 'ground') shade = 140 + noise * 35 + broad * 15;
-      if (surface === 'gravel')
-        shade = 160 + noise * 60 + (noise > 0.9 ? 15 : 0);
-      if (surface === 'sci-fi')
-        shade = 155 + noise * 35 + (x % 64 === 0 || y % 64 === 0 ? 45 : 0);
-      if (surface === 'water')
+      if (surface === 'asphalt') {
+        const wear =
+          Math.exp(-(((x - size * 0.29) / 22) ** 2)) +
+          Math.exp(-(((x - size * 0.71) / 22) ** 2));
+        const crack =
+          random(Math.floor(x / 64), Math.floor(y / 64), 61) > 0.7 &&
+          Math.abs(Math.sin(x * 0.035 + y * 0.02 + Math.sin(y * 0.08) * 2)) <
+            0.015;
         shade =
-          175 + noise * 20 + Math.sin(y * 0.18 + Math.sin(x * 0.05) * 2) * 30;
+          145 +
+          noise * 42 +
+          broad * 5 +
+          wear * 9 -
+          (crack ? 25 : 0) +
+          (noise > 0.92 ? 12 : noise < 0.08 ? -10 : 0);
+      }
+      if (surface === 'ground') shade = 140 + noise * 35 + broad * 15;
+      if (surface === 'grass') {
+        const clump = random(Math.floor(x / 18), Math.floor(y / 18), 17);
+        const blade =
+          random(Math.floor(x / 6), Math.floor(y / 6), 19) > 0.8 ? 9 : 0;
+        shade = 125 + noise * 22 + broad * 12 + clump * 25 + blade;
+      }
+      if (surface === 'gravel') {
+        const cellX = Math.floor(x / 12);
+        const cellY = Math.floor(y / 12);
+        const pebble = random(cellX, cellY, 23);
+        const dx = (x % 12) - (3 + random(cellX, cellY, 31) * 6);
+        const dy = (y % 12) - (3 + random(cellX, cellY, 47) * 6);
+        const radius = 2 + pebble * 3;
+        const edge = Math.hypot(dx, dy);
+        shade =
+          135 +
+          noise * 45 +
+          (edge < radius ? 35 : 0) -
+          (Math.abs(edge - radius) < 0.8 ? 25 : 0);
+      }
+      if (surface === 'sci-fi')
+        shade =
+          145 +
+          noise * 35 +
+          (x % 64 === 0 || y % 64 === 0 ? 48 : 0) +
+          (x % 64 > 3 && x % 64 < 7 && y % 32 < 18 ? 16 : 0);
+      if (surface === 'water') {
+        const wave = Math.sin(y * 0.18 + Math.sin(x * 0.05) * 2);
+        shade = 170 + noise * 20 + wave * 30 + Math.max(0, wave) ** 8 * 22;
+      }
       if (surface === 'sand')
-        shade = 190 + noise * 35 + Math.sin(y * 0.08 + x * 0.025) * 10;
+        shade =
+          185 +
+          noise * 28 +
+          Math.sin(y * 0.12 + x * 0.035 + Math.sin(x * 0.02) * 2) * 14 +
+          Math.sin(y * 0.025 + x * 0.008) * 8;
+      if (surface === 'snow') {
+        const patch = random(Math.floor(x / 28), Math.floor(y / 28), 41);
+        shade = 185 + noise * 18 + patch * 30 + broad * 12;
+      }
       data[index] = shade;
       data[index + 1] = shade;
       data[index + 2] = shade;
@@ -55,6 +107,34 @@ export function surfaceTexture(surface: Surface): DataTexture {
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.anisotropy = 8;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function patchMaskTexture(): DataTexture {
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / (size - 1);
+      const v = y / (size - 1);
+      const edge = (value: number, fade: number) =>
+        Math.min(1, value / fade, (1 - value) / fade);
+      const horizontal = edge(u, 0.14);
+      const vertical = edge(v, 0.16);
+      const fade = Math.max(0, Math.min(horizontal, vertical));
+      const alpha = fade * fade * (3 - 2 * fade);
+      const index = (y * size + x) * 4;
+      data[index] = Math.round(alpha * 255);
+      data[index + 1] = Math.round(alpha * 255);
+      data[index + 2] = Math.round(alpha * 255);
+      data[index + 3] = 255;
+    }
+  }
+  const texture = new DataTexture(data, size, size, RGBAFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;

@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  AdditiveBlending,
   type BufferGeometry,
   CapsuleGeometry,
   CanvasTexture,
@@ -15,10 +16,16 @@ import {
   Shape,
   ShapeGeometry,
   SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
   TorusGeometry,
 } from 'three';
 import {
   CONFIG,
+  LEVELS,
   RACE_DISTANCE,
   RACE_PACE,
   roadCenter,
@@ -28,8 +35,10 @@ import {
   type LandingSurface,
   type PickupKind,
   type EnemyAmmoKind,
+  type Environment,
 } from '../config/game.ts';
 import { projectilePosition, type GameModel } from '../game/model.ts';
+import { iconUrl } from '../ui/icons.ts';
 
 const pickupColors: Record<PickupKind, number> = {
   speed: 0x58f5a1,
@@ -37,6 +46,7 @@ const pickupColors: Record<PickupKind, number> = {
   shield: 0x59dfff,
   bonus: 0xffad36,
   ammo: 0x55dfff,
+  turbo: 0xff8b3d,
 };
 const pickupLabels: Record<PickupKind, string> = {
   speed: 'SPEED',
@@ -44,6 +54,7 @@ const pickupLabels: Record<PickupKind, string> = {
   shield: 'SHIELD',
   bonus: 'BONUS',
   ammo: 'AMMO',
+  turbo: 'TURBO',
 };
 
 export function pickupArtwork(kind: PickupKind) {
@@ -52,10 +63,81 @@ export function pickupArtwork(kind: PickupKind) {
     fire: kind === 'fire',
     ring: kind === 'shield' || kind === 'bonus',
     gem: kind === 'shield' || kind === 'bonus',
-    halo: kind !== 'speed' && kind !== 'fire',
-    label: kind !== 'speed' && kind !== 'fire',
-    ammo: kind === 'ammo',
+    halo: kind === 'shield' || kind === 'bonus',
+    label: kind === 'shield' || kind === 'bonus',
+    ammo: false,
   };
+}
+
+export function pickupFloatHeight(
+  kind: PickupKind,
+  elapsed: number,
+  index: number,
+  environment: Environment = 'real',
+  ammoKind?: EnemyAmmoKind,
+): number {
+  return iconUrl(kind, environment, ammoKind)
+    ? 1.25 + Math.sin(elapsed * 3 + index) * 0.15
+    : 0.2 + Math.sin(elapsed * 4 + index) * 0.13;
+}
+
+export function pickupIconScale(kind: PickupKind): number {
+  return kind === 'turbo' ? 6.2 : 3.1;
+}
+
+export function celebrationDuration(campaign: boolean): number {
+  return campaign ? 5 : 2;
+}
+
+const FIREWORKS = [
+  { x: -14, y: 25, z: -22, color: 0xff638d },
+  { x: 12, y: 29, z: -30, color: 0xffd54a },
+  { x: -5, y: 33, z: -38, color: 0x59dfff },
+  { x: 17, y: 24, z: -20, color: 0x74f4a8 },
+  { x: -18, y: 30, z: -36, color: 0x9b7bff },
+  { x: 4, y: 26, z: -20, color: 0xff9b45 },
+  { x: 0, y: 35, z: -44, color: 0x70f5ff },
+  { x: 14, y: 32, z: -34, color: 0xfff1a1 },
+] as const;
+
+export function fireworkBurst(index: number, age: number) {
+  const firework = FIREWORKS[index];
+  if (!firework) return undefined;
+  const progress = age - index * 0.42;
+  return progress >= 0 && progress < 1.6
+    ? { ...firework, progress }
+    : undefined;
+}
+
+const artworkTextures = new Map<string, Texture>();
+const artworkLoader = new TextureLoader();
+
+function artworkTexture(url: string): Texture {
+  let texture = artworkTextures.get(url);
+  if (!texture) {
+    texture = artworkLoader.load(url);
+    texture.colorSpace = SRGBColorSpace;
+    artworkTextures.set(url, texture);
+  }
+  return texture;
+}
+
+function setArtwork(
+  material: MeshBasicMaterial | SpriteMaterial,
+  url: string | undefined,
+): void {
+  if (!url) {
+    if (material.map) {
+      material.map = null;
+      material.needsUpdate = true;
+    }
+    return;
+  }
+  const texture = artworkTexture(url);
+  if (material.map !== texture) {
+    material.map = texture;
+    material.needsUpdate = true;
+  }
 }
 
 function icon(kind: PickupKind | EnemyAmmoKind): CanvasTexture {
@@ -101,6 +183,8 @@ export class VisualEffects {
   private readonly bullets: Mesh[] = [];
   private readonly trails: Mesh[] = [];
   private readonly enemyBullets: Mesh[] = [];
+  private readonly enemyArtwork: Sprite[] = [];
+  private readonly enemyMineArtwork: Mesh[] = [];
   private readonly enemyTrails: Mesh[] = [];
   private readonly enemyGlows: Mesh[] = [];
   private readonly enemyOuterGlows: Mesh[] = [];
@@ -117,6 +201,7 @@ export class VisualEffects {
     ammoShapes: Record<EnemyAmmoKind, Group>;
     speedIcon: Mesh;
     fireIcon: Group;
+    artwork: Sprite;
   }[] = [];
   private readonly sparks: Mesh[] = [];
   private readonly smoke: Mesh[] = [];
@@ -160,6 +245,8 @@ export class VisualEffects {
     };
   private readonly bubbles: Mesh[] = [];
   private readonly confetti: Mesh[] = [];
+  private readonly fireworks: Mesh[] = [];
+  private readonly fireworkRings: Mesh[] = [];
   private readonly pickupMaterials: Record<PickupKind, MeshBasicMaterial> = {
     speed: new MeshBasicMaterial({
       color: pickupColors.speed,
@@ -172,6 +259,7 @@ export class VisualEffects {
     shield: new MeshBasicMaterial({ color: pickupColors.shield }),
     bonus: new MeshBasicMaterial({ color: pickupColors.bonus }),
     ammo: new MeshBasicMaterial({ color: pickupColors.ammo }),
+    turbo: new MeshBasicMaterial({ color: pickupColors.turbo }),
   };
   private readonly labels: Record<PickupKind, MeshBasicMaterial> = {
     speed: new MeshBasicMaterial({
@@ -196,6 +284,11 @@ export class VisualEffects {
     }),
     ammo: new MeshBasicMaterial({
       map: icon('ammo'),
+      transparent: true,
+      depthWrite: false,
+    }),
+    turbo: new MeshBasicMaterial({
+      map: icon('turbo'),
       transparent: true,
       depthWrite: false,
     }),
@@ -373,6 +466,31 @@ export class VisualEffects {
       bullet.visible = false;
       this.group.add(bullet);
       this.enemyBullets.push(bullet);
+      const artwork = new Sprite(
+        new SpriteMaterial({
+          transparent: true,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
+      artwork.name = `enemy-bullet-artwork-${i + 1}`;
+      artwork.visible = false;
+      this.group.add(artwork);
+      this.enemyArtwork.push(artwork);
+      const mine = new Mesh(
+        new PlaneGeometry(3, 3),
+        new MeshBasicMaterial({
+          transparent: true,
+          alphaTest: 0.05,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
+      mine.name = `enemy-mine-artwork-${i + 1}`;
+      mine.rotation.x = -Math.PI / 2;
+      mine.visible = false;
+      this.group.add(mine);
+      this.enemyMineArtwork.push(mine);
       const trail = new Mesh(this.trailGeometry, this.enemyTrailMaterial);
       trail.scale.setScalar(1.25);
       trail.visible = false;
@@ -443,6 +561,17 @@ export class VisualEffects {
         mesh.position.set(Math.sin(angle) * 0.8, 0.12, -Math.cos(angle) * 0.55);
         fireIcon.add(mesh);
       }
+      const artwork = new Sprite(
+        new SpriteMaterial({
+          transparent: true,
+          alphaTest: 0.05,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
+      artwork.name = 'pickup-artwork';
+      artwork.scale.setScalar(pickupIconScale('speed'));
+      artwork.visible = false;
       const crate = new Group();
       const box = new Mesh(this.ammoCrateGeometry, this.pickupMaterials.ammo);
       box.position.y = 0.45;
@@ -495,7 +624,17 @@ export class VisualEffects {
       const beacon = new Mesh(this.ammoBeaconGeometry, this.ammoBeaconMaterial);
       beacon.position.y = 1.7;
       beacon.visible = false;
-      group.add(ring, gem, label, halo, crate, beacon, speedIcon, fireIcon);
+      group.add(
+        ring,
+        gem,
+        label,
+        halo,
+        crate,
+        beacon,
+        speedIcon,
+        fireIcon,
+        artwork,
+      );
       group.visible = false;
       this.group.add(group);
       this.pickups.push({
@@ -509,6 +648,7 @@ export class VisualEffects {
         ammoShapes,
         speedIcon,
         fireIcon,
+        artwork,
       });
       const bubble = new Mesh(
         this.bubbleGeometry,
@@ -571,6 +711,40 @@ export class VisualEffects {
       confetti.visible = false;
       this.group.add(confetti);
       this.confetti.push(confetti);
+    }
+    for (let i = 0; i < 192; i++) {
+      const particle = new Mesh(
+        new SphereGeometry(0.28, 6, 4),
+        new MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          blending: AdditiveBlending,
+          toneMapped: false,
+          fog: false,
+        }),
+      );
+      particle.visible = false;
+      this.group.add(particle);
+      this.fireworks.push(particle);
+    }
+    for (let i = 0; i < FIREWORKS.length; i++) {
+      const ring = new Mesh(
+        new RingGeometry(1, 1.025, 48),
+        new MeshBasicMaterial({
+          color: FIREWORKS[i]!.color,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          blending: AdditiveBlending,
+          toneMapped: false,
+          fog: false,
+        }),
+      );
+      ring.visible = false;
+      this.group.add(ring);
+      this.fireworkRings.push(ring);
     }
     this.shield.scale.y = 0.45;
     this.shield.visible = false;
@@ -669,33 +843,69 @@ export class VisualEffects {
     }
     for (const [index, visual] of this.enemyBullets.entries()) {
       const bullet = model.enemyBullets[index];
-      visual.visible = bullet?.active ?? false;
+      const artwork = this.enemyArtwork[index];
+      const mine = this.enemyMineArtwork[index];
+      const url = bullet?.active
+        ? iconUrl(bullet.kind, model.environment)
+        : undefined;
+      visual.visible = false;
+      if (artwork) artwork.visible = !!url && bullet?.kind !== 'mine';
+      if (mine) mine.visible = !!url && bullet?.kind === 'mine';
       const trail = this.enemyTrails[index];
       const glow = this.enemyGlows[index];
       const outer = this.enemyOuterGlows[index];
-      if (trail) trail.visible = visual.visible;
-      if (glow) glow.visible = visual.visible;
-      if (outer) outer.visible = visual.visible;
+      if (trail) trail.visible = !!bullet?.active && bullet.kind === 'missile';
+      if (glow)
+        glow.visible = !!bullet?.active && !url && bullet.kind !== 'mine';
+      if (outer)
+        outer.visible = !!bullet?.active && !url && bullet.kind !== 'mine';
       if (bullet?.active) {
-        const location = projectilePosition(bullet, center);
+        const location =
+          bullet.kind === 'mine'
+            ? { ...point(bullet.z, bullet.x), height: 0 }
+            : projectilePosition(bullet, center);
+        if (mine && bullet.kind === 'mine' && url) {
+          if (mine.material instanceof MeshBasicMaterial)
+            setArtwork(mine.material, url);
+          mine.position.set(
+            location.x,
+            0.12 +
+              splitProfile(
+                model.distance - bullet.z,
+                model.level,
+                model.splitBranch,
+              ).height,
+            location.z,
+          );
+        } else if (artwork && url) {
+          setArtwork(artwork.material, url);
+          artwork.position.set(location.x, 1 + location.height, location.z);
+          artwork.scale.setScalar(bullet.kind === 'missile' ? 2.8 : 1.8);
+          artwork.material.rotation = -Math.atan2(bullet.vx, -bullet.vz);
+        }
         visual.geometry = this.enemyAmmoGeometry[bullet.kind];
         visual.material = this.enemyAmmoMaterial[bullet.kind];
         visual.scale.setScalar(
           bullet.kind === 'missile' ? 1.4 : bullet.kind === 'mine' ? 1.2 : 1.2,
         );
-        visual.position.set(location.x, 1 + location.height, location.z);
+        visual.position.set(
+          location.x,
+          (bullet.kind === 'mine' ? 0.15 : 1) + location.height,
+          location.z,
+        );
         visual.rotation.y = Math.atan2(bullet.vx, bullet.vz);
-        glow?.position.copy(visual.position);
+        glow?.position.set(location.x, 1 + location.height, location.z);
         glow?.rotation.set(0, visual.rotation.y, 0);
         glow?.scale.setScalar(bullet.kind === 'mine' ? 1.4 : 1);
-        outer?.position.copy(visual.position);
+        outer?.position.set(location.x, 1 + location.height, location.z);
         outer?.scale.setScalar(bullet.kind === 'mine' ? 1.8 : 1.5);
-        if (trail) {
+        if (trail && bullet.kind !== 'mine') {
           trail.position.set(
             visual.position.x,
             1 + location.height,
             location.z - Math.sign(bullet.vz) * 0.75,
           );
+          trail.scale.setScalar(bullet.kind === 'missile' ? 1.8 : 1.1);
           trail.rotation.x = bullet.vz > 0 ? Math.PI / 2 : -Math.PI / 2;
           trail.rotation.z = -Math.atan2(bullet.vx, Math.abs(bullet.vz));
         }
@@ -736,11 +946,19 @@ export class VisualEffects {
             model.level,
             model.splitBranch,
           ).height +
-            (pickup.kind === 'speed' || pickup.kind === 'fire'
-              ? 0.05
-              : 0.2 + Math.sin(model.elapsed * 4 + index) * 0.13),
+            pickupFloatHeight(
+              pickup.kind,
+              model.elapsed,
+              index,
+              model.environment,
+              pickup.ammoKind,
+            ),
           location.z,
         );
+        const url = iconUrl(pickup.kind, model.environment, pickup.ammoKind);
+        visual.artwork.visible = !!url;
+        visual.artwork.scale.setScalar(pickupIconScale(pickup.kind));
+        setArtwork(visual.artwork.material, url);
         visual.ring.material = this.pickupMaterials[pickup.kind];
         visual.gem.material = this.pickupMaterials[pickup.kind];
         visual.label.material = this.labels[pickup.kind];
@@ -748,19 +966,19 @@ export class VisualEffects {
           const kind = pickup.ammoKind ?? 'bullet';
           visual.label.material = this.ammoLabels[kind];
           for (const [name, shape] of Object.entries(visual.ammoShapes))
-            shape.visible = name === kind;
+            shape.visible = !url && name === kind;
         }
         visual.halo.material = this.pickupMaterials[pickup.kind];
         visual.halo.scale.setScalar(pickup.kind === 'ammo' ? 1.35 : 1);
         const artwork = pickupArtwork(pickup.kind);
-        visual.halo.visible = artwork.halo;
+        visual.halo.visible = artwork.halo && !url;
         visual.ring.visible = artwork.ring;
         visual.gem.visible = artwork.gem;
-        visual.speedIcon.visible = artwork.speed;
-        visual.fireIcon.visible = artwork.fire;
-        visual.label.visible = artwork.label;
-        visual.crate.visible = artwork.ammo;
-        visual.beacon.visible = artwork.ammo;
+        visual.speedIcon.visible = artwork.speed && !url;
+        visual.fireIcon.visible = artwork.fire && !url;
+        visual.label.visible = artwork.label && !url;
+        visual.crate.visible = artwork.ammo && !url;
+        visual.beacon.visible = artwork.ammo && !url;
         visual.label.position.y = pickup.kind === 'ammo' ? 1.8 : 1.4;
         visual.ring.rotation.z = model.elapsed;
         visual.gem.rotation.y = model.elapsed * 2;
@@ -824,7 +1042,7 @@ export class VisualEffects {
         CONFIG.playerZ + 1.8,
       );
       this.afterburnerCore.scale.setScalar(
-        0.75 + Math.sin(model.elapsed * 40) * 0.1,
+        (model.turboActive ? 1.8 : 0.75) + Math.sin(model.elapsed * 40) * 0.1,
       );
     }
     let sparkIndex = 0;
@@ -965,6 +1183,41 @@ export class VisualEffects {
     }
     if (model.status !== 'complete') this.confettiAge = 0;
     else this.confettiAge += dt;
+    const campaignWin =
+      model.status === 'complete' && model.level === LEVELS.length;
+    for (const [index, ring] of this.fireworkRings.entries()) {
+      const burst = campaignWin
+        ? fireworkBurst(index, this.confettiAge)
+        : undefined;
+      ring.visible = !!burst;
+      if (!burst || !(ring.material instanceof MeshBasicMaterial)) continue;
+      ring.position.set(center + burst.x, burst.y, burst.z);
+      ring.scale.setScalar(0.4 + burst.progress * 9);
+      ring.material.opacity = Math.max(0, 0.7 - burst.progress * 0.5);
+      for (let particleIndex = 0; particleIndex < 24; particleIndex++) {
+        const particle = this.fireworks[index * 24 + particleIndex];
+        if (!particle || !(particle.material instanceof MeshBasicMaterial))
+          continue;
+        const angle = particleIndex * 2.399;
+        const spread = (5 + (index % 3)) * burst.progress;
+        const lift = Math.sin(particleIndex * 1.7) * spread;
+        particle.visible = true;
+        particle.position.set(
+          center + burst.x + Math.cos(angle) * spread,
+          burst.y + lift - burst.progress * burst.progress * 1.4,
+          burst.z + Math.sin(angle) * spread * 0.35,
+        );
+        particle.scale.setScalar(1.2 + (1 - burst.progress / 1.6) * 1.6);
+        particle.material.color.setHex(burst.color);
+        particle.material.opacity = Math.max(0, 1 - burst.progress / 1.6);
+      }
+    }
+    for (const [index, particle] of this.fireworks.entries()) {
+      const burst = campaignWin
+        ? fireworkBurst(Math.floor(index / 24), this.confettiAge)
+        : undefined;
+      if (!burst) particle.visible = false;
+    }
     for (const [index, flake] of this.snow.entries()) {
       flake.visible = model.snowActive;
       if (!flake.visible) continue;
@@ -977,7 +1230,9 @@ export class VisualEffects {
       );
     }
     for (const [i, piece] of this.confetti.entries()) {
-      piece.visible = model.status === 'complete' && this.confettiAge < 2;
+      piece.visible =
+        model.status === 'complete' &&
+        this.confettiAge < celebrationDuration(campaignWin);
       if (!piece.visible) continue;
       const angle = i * 2.4;
       piece.position.set(

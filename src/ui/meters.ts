@@ -30,3 +30,10 @@ export function fireProgress(
     );
   return (Math.log2(Math.min(8, Math.max(1, multiplier))) * 100) / 3;
 }
+
+export function turboProgress(remaining: number): number {
+  return (
+    (Math.min(CONFIG.turboDuration, Math.max(0, remaining)) * 100) /
+    CONFIG.turboDuration
+  );
+}

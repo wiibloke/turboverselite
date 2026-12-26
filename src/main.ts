@@ -6,6 +6,7 @@ import {
   RemoteControls,
   readRemoteOrientation,
   remoteKeys,
+  remoteRangeStep,
   type RemoteMenuAction,
   type RemoteOrientation,
 } from './input/remote.ts';
@@ -437,6 +438,7 @@ if (view) {
   const audio = new ArcadeAudio();
   const audioCookies = browserCookieStore(AUDIO_COOKIE);
   let audioVolumes = { ...DEFAULT_AUDIO_VOLUMES };
+  let audioChanged = false;
   try {
     audioVolumes = readAudioVolumes(audioCookies.read());
   } catch {
@@ -453,23 +455,24 @@ if (view) {
   }
   function changeAudio(channel: 'music' | 'effects', value: string): void {
     audioVolumes = { ...audioVolumes, [channel]: volumeLevel(Number(value)) };
+    audioChanged = true;
     audio.unlock();
     renderAudio();
   }
-  function saveAudio(channel: 'music' | 'effects'): void {
+  function saveAudio(channel?: 'music' | 'effects'): void {
     try {
-      if (
-        !audioCookies.write(serializeAudioVolumes(audioVolumes)) &&
-        controlMessage
-      )
+      if (audioCookies.write(serializeAudioVolumes(audioVolumes))) {
+        audioChanged = false;
+      } else if (controlMessage) {
         controlMessage.textContent =
           'Cookies are blocked; audio settings apply for this session.';
+      }
     } catch {
       if (controlMessage)
         controlMessage.textContent =
           'Audio settings could not be saved; they apply for this session.';
     }
-    audio.preview(channel);
+    if (channel) audio.preview(channel);
   }
   musicVolume?.addEventListener('input', () =>
     changeAudio('music', musicVolume.value),
@@ -678,7 +681,7 @@ if (view) {
     if (pausePanel) pausePanel.hidden = true;
     if (levelPanel) levelPanel.hidden = true;
     if (leaderboardPanel) leaderboardPanel.hidden = true;
-    if (controlsPanel) controlsPanel.hidden = true;
+    if (controlsPanel && !controlsPanel.hidden) closeControls();
     if (home) home.hidden = true;
     notifications.clear();
     keyboard.clear();
@@ -711,8 +714,7 @@ if (view) {
       return;
     }
     if (controlsPanel && !controlsPanel.hidden) {
-      controlsPanel.hidden = true;
-      remote.active = model.status === 'playing';
+      closeControls();
       return;
     }
     if (levelPanel && !levelPanel.hidden) {
@@ -760,18 +762,20 @@ if (view) {
       return;
     }
     if (focused instanceof HTMLInputElement && focused.type === 'range') {
-      const step = Number(focused.step) || 1;
-      const delta =
-        action === 'left' || action === 'down' ? -step * 5 : step * 5;
-      focused.value = String(
-        Math.min(
-          Number(focused.max),
-          Math.max(Number(focused.min), Number(focused.value) + delta),
-        ),
-      );
-      focused.dispatchEvent(new Event('input', { bubbles: true }));
-      focused.dispatchEvent(new Event('change', { bubbles: true }));
-      return;
+      const direction = remoteRangeStep(action);
+      if (direction) {
+        const step = Number(focused.step) || 1;
+        const delta = direction * step * 5;
+        focused.value = String(
+          Math.min(
+            Number(focused.max),
+            Math.max(Number(focused.min), Number(focused.value) + delta),
+          ),
+        );
+        focused.dispatchEvent(new Event('input', { bubbles: true }));
+        focused.dispatchEvent(new Event('change', { bubbles: true }));
+        return;
+      }
     }
     const next =
       action === 'left' || action === 'up'
@@ -779,7 +783,9 @@ if (view) {
           ? visible.length - 1
           : (index - 1 + visible.length) % visible.length
         : (index + 1) % visible.length;
-    visible[next]?.focus();
+    const target = visible[next];
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   window.addEventListener('keydown', (event) => {
     if (isEscapeKey(event)) {
@@ -835,12 +841,32 @@ if (view) {
     remote.clear();
     remote.active = false;
     controlsPanel.hidden = false;
+    const content = controlsPanel.firstElementChild;
+    if (content) content.scrollTop = 0;
     renderControls();
+    const selected =
+      controlMode === 'touch'
+        ? modeTouch
+        : controlMode === 'remote'
+          ? modeRemote
+          : modeKeyboard;
+    selected.focus({ preventScroll: true });
   });
-  controlsClose.addEventListener('click', () => {
+  function closeControls(): void {
+    if (!controlsPanel || controlsPanel.hidden) return;
+    if (audioChanged) saveAudio();
     controlsPanel.hidden = true;
     remote.active = model.status === 'playing';
-    layout.focus();
+    layout?.focus();
+  }
+  controlsClose.addEventListener('click', closeControls);
+  let controlsDragStarted = false;
+  controlsPanel.addEventListener('pointerdown', (event) => {
+    controlsDragStarted = event.target !== controlsPanel;
+  });
+  controlsPanel.addEventListener('click', (event) => {
+    if (event.target === controlsPanel && !controlsDragStarted) closeControls();
+    controlsDragStarted = false;
   });
   handLeft.addEventListener('click', () => setHand('left'));
   handRight.addEventListener('click', () => setHand('right'));

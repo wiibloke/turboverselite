@@ -36,7 +36,10 @@ Press **Escape** during a race to pause and choose Resume or Exit Race.
 Mobile has an exit icon immediately left of Damage that opens the same pause
 menu.
 Open **CONTROLS** for separate Music and Sound effects volume sliders; values
-are saved in this browser. Racing music is an original four-channel arcade
+are saved in this browser when changed or when the panel is dismissed. The
+panel scrolls to fit the screen; use **CLOSE** or click outside it to dismiss.
+With a TV remote, use left/right to adjust a slider and up/down to move between
+settings. Racing music is an original four-channel arcade
 soundtrack: lead synth, syncopated bass, arpeggio and drums at 144 BPM.
 Player shots, enemy bullets, guided missiles and landmines have distinct sounds.
 Level completion and Game Over play a short ascending jingle; winning the final

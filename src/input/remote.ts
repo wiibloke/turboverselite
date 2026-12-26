@@ -6,6 +6,10 @@ export type RemoteMenuAction =
   'left' | 'right' | 'up' | 'down' | 'select' | 'back';
 export const REMOTE_ORIENTATION_COOKIE = 'turboVerseLiteRemoteOrientation';
 
+export function remoteRangeStep(action: RemoteMenuAction): -1 | 1 | undefined {
+  return action === 'left' ? -1 : action === 'right' ? 1 : undefined;
+}
+
 const directions = {
   ArrowUp: 'up',
   ArrowDown: 'down',

@@ -89,6 +89,7 @@ import {
   remoteDirection,
   remoteKey,
   remoteKeys,
+  remoteRangeStep,
 } from '../src/input/remote.ts';
 import { remoteDiagram } from '../src/ui/remotes.ts';
 import {
@@ -2126,6 +2127,11 @@ test('mobile and TV devices choose appropriate controls and remote keys rotate c
   assert.equal(remoteDirection('ArrowRight', 'left'), 'up');
   assert.equal(remoteDirection('ArrowUp', 'right'), 'right');
   assert.equal(remoteDirection('ArrowLeft', 'right'), 'up');
+  assert.equal(remoteRangeStep('left'), -1);
+  assert.equal(remoteRangeStep('right'), 1);
+  assert.equal(remoteRangeStep('up'), undefined);
+  assert.equal(remoteRangeStep('down'), undefined);
+  assert.equal(remoteRangeStep('select'), undefined);
   assert.equal(remoteAction('ArrowUp', 'left'), 'left');
   assert.equal(remoteAction('ArrowRight', 'left'), 'accelerate');
   assert.equal(remoteAction('PlayPause', 'left'), 'shoot');

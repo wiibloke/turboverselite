@@ -187,6 +187,33 @@ export function glowTexture(): DataTexture {
   return texture;
 }
 
+export function headlightTexture(): DataTexture {
+  const width = 64;
+  const height = 128;
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1);
+    const spread = 0.12 + v * 0.8;
+    for (let x = 0; x < width; x++) {
+      const u = x / (width - 1);
+      const edge = Math.max(0, 1 - (Math.abs(u - 0.5) * 2) / spread);
+      const start = Math.min(1, v / 0.12);
+      const alpha = edge * edge * start * (1 - v) ** 0.8;
+      const index = (y * width + x) * 4;
+      data[index] = 255;
+      data[index + 1] = 255;
+      data[index + 2] = 255;
+      data[index + 3] = Math.round(alpha * 255);
+    }
+  }
+  const texture = new DataTexture(data, width, height, RGBAFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export function sunTexture(): DataTexture {
   const size = 64;
   const data = new Uint8Array(size * size * 4);

@@ -49,6 +49,7 @@ export const CONFIG = {
   enemyRearSpeed: 10,
   enemyWidth: 1.7,
   enemyLength: 3.4,
+  enemyHealth: [1, 2, 3],
   collisionDamage: [1, 10],
   collisionCooldown: 1.1,
   fireCooldown: 0.2,
@@ -95,13 +96,17 @@ const LEVEL_TIME_SCALE = CONFIG.duration / 90;
 export const SPLIT_TRANSITION = 110;
 
 export type Terrain = 'grass' | 'sand' | 'gravel' | 'snow';
+export type Lighting =
+  'day' | 'overcast' | 'mist' | 'rain' | 'golden' | 'sunset' | 'night' | 'dusk';
 
 export const LEVEL_THEMES = [
   {
     name: 'FROST FOREST',
     weather: 'snow',
     terrain: 'snow',
+    lighting: 'overcast',
     sky: 0x294b68,
+    horizon: 0x91b6ce,
     fog: 0x294b68,
     ground: 0x6a8390,
     hill: 0x8fa8ba,
@@ -116,7 +121,9 @@ export const LEVEL_THEMES = [
     name: 'MISTY PINES',
     weather: 'mist',
     terrain: 'grass',
+    lighting: 'mist',
     sky: 0x31575f,
+    horizon: 0x8eb8bb,
     fog: 0x31575f,
     ground: 0x3e6557,
     hill: 0x587d78,
@@ -131,7 +138,9 @@ export const LEVEL_THEMES = [
     name: 'RIVER VALLEY',
     weather: 'rain',
     terrain: 'grass',
+    lighting: 'rain',
     sky: 0x23475e,
+    horizon: 0x7398b3,
     fog: 0x23475e,
     ground: 0x426b43,
     hill: 0x537e6b,
@@ -146,7 +155,9 @@ export const LEVEL_THEMES = [
     name: 'COASTAL RUN',
     weather: 'clear',
     terrain: 'gravel',
+    lighting: 'day',
     sky: 0x276e87,
+    horizon: 0xb6e7ef,
     fog: 0x276e87,
     ground: 0x527e53,
     hill: 0x6b967a,
@@ -161,7 +172,9 @@ export const LEVEL_THEMES = [
     name: 'GOLDEN WOODS',
     weather: 'clear',
     terrain: 'grass',
+    lighting: 'golden',
     sky: 0x6a6a64,
+    horizon: 0xf0c38a,
     fog: 0x6a6a64,
     ground: 0x6b7342,
     hill: 0x8a8b62,
@@ -176,7 +189,9 @@ export const LEVEL_THEMES = [
     name: 'WHITEOUT',
     weather: 'snow',
     terrain: 'snow',
+    lighting: 'overcast',
     sky: 0x4c6e87,
+    horizon: 0xd0e4ee,
     fog: 0x4c6e87,
     ground: 0x8aa0a8,
     hill: 0xa8bac7,
@@ -191,7 +206,9 @@ export const LEVEL_THEMES = [
     name: 'SUNSET BEACH',
     weather: 'clear',
     terrain: 'sand',
+    lighting: 'sunset',
     sky: 0x805a73,
+    horizon: 0xf0a26d,
     fog: 0x805a73,
     ground: 0x876c55,
     hill: 0x9b7366,
@@ -203,17 +220,19 @@ export const LEVEL_THEMES = [
     beach: true,
   },
   {
-    name: 'DESERT OASIS',
-    weather: 'heat',
+    name: 'NIGHT OASIS',
+    weather: 'clear',
     terrain: 'sand',
-    sky: 0x9b674d,
-    fog: 0x9b674d,
-    ground: 0xb88a55,
-    hill: 0xc68b5b,
-    tree: 0x547d4d,
-    water: 0x57c6c8,
-    sand: 0xf1c77f,
-    light: 0xffe1a3,
+    lighting: 'night',
+    sky: 0x07142d,
+    horizon: 0x17365b,
+    fog: 0x07142d,
+    ground: 0x695844,
+    hill: 0x705b4b,
+    tree: 0x244b45,
+    water: 0x2c778f,
+    sand: 0x9f8258,
+    light: 0x9cbfff,
     river: true,
     beach: true,
   },
@@ -221,7 +240,9 @@ export const LEVEL_THEMES = [
     name: 'VOLCANIC COAST',
     weather: 'heat',
     terrain: 'gravel',
+    lighting: 'dusk',
     sky: 0x633c53,
+    horizon: 0xcf795e,
     fog: 0x633c53,
     ground: 0x5f4c52,
     hill: 0x85535a,
@@ -236,7 +257,9 @@ export const LEVEL_THEMES = [
     name: 'TROPICAL HEAT',
     weather: 'heat',
     terrain: 'grass',
+    lighting: 'day',
     sky: 0x3e7d8c,
+    horizon: 0xffd996,
     fog: 0x3e7d8c,
     ground: 0x547b47,
     hill: 0x5d8a69,
@@ -268,6 +291,18 @@ export const LANDING_SURFACES = {
 export function landingSurface(level: number, id: number): LandingSurface {
   const surfaces: LandingSurface[] = ['water', 'sand', 'gravel'];
   return surfaces[(level - 2 + id - 1) % surfaces.length] ?? 'water';
+}
+
+export function landingLength(surface: LandingSurface): number {
+  return Math.min(
+    CONFIG.landingMaxLength,
+    Math.max(
+      CONFIG.landingMinLength,
+      RACE_PACE *
+        LANDING_SURFACES[surface].speed *
+        CONFIG.landingTargetDuration,
+    ),
+  );
 }
 
 export interface Jump {
@@ -466,12 +501,76 @@ export const LEVELS: LevelDefinition[] = LEVEL_LAYOUTS.map((level) => {
   };
 });
 
+export function levelJumpSchedule(level: number): Jump[] {
+  return (LEVELS[level - 1]?.jumps ?? []).map((jump, index) => ({
+    id: index + 1,
+    at: jump.time * RACE_PACE,
+    required: jump.required,
+    length: jump.length,
+    time: jump.time,
+    surface: landingSurface(level, index + 1),
+  }));
+}
+
+export function levelRoadPatches(
+  level: number,
+  jumps: readonly Jump[] = levelJumpSchedule(level),
+): RoadPatch[] {
+  const definition = LEVELS[level - 1] ?? LEVELS[0]!;
+  const patches: RoadPatch[] = [
+    ...definition.gravel.map((time, index) => ({
+      id: index + 1,
+      kind: 'gravel' as const,
+      time,
+    })),
+    ...definition.snow.map((time, index) => ({
+      id: index + 20,
+      kind: 'snow' as const,
+      time,
+    })),
+  ].map((patch) => ({
+    ...patch,
+    at: patch.time * RACE_PACE,
+    duration: CONFIG.roadPatchDuration,
+    length: RACE_PACE * CONFIG.roadPatchDuration,
+  }));
+  for (const jump of jumps) {
+    patches.push({
+      id: 100 + jump.id,
+      kind: jump.surface ?? 'gravel',
+      time: jump.time ?? 0,
+      at: jump.at + jump.length,
+      duration: CONFIG.landingTargetDuration,
+      length: landingLength(jump.surface ?? 'gravel'),
+      fadeStart: false,
+    });
+  }
+  return patches.filter(
+    (patch) =>
+      !splitSchedule(level).some(
+        (zone) =>
+          patch.at < zone.at + zone.length + SPLIT_TRANSITION &&
+          patch.at + patch.length > zone.at - SPLIT_TRANSITION,
+      ),
+  );
+}
+
 export const JUNCTIONS = [
-  { at: 1300, side: -1, branch: 'sci-fi', main: 'real' },
-  { at: 1700, side: 1, branch: 'real', main: 'sci-fi' },
-  { at: 2200, side: -1, branch: 'sci-fi', main: 'real' },
-  { at: 2700, side: 1, branch: 'real', main: 'sci-fi' },
+  { id: 1300, at: 1300, side: -1, branch: 'sci-fi', main: 'real' },
+  { id: 1700, at: 1700, side: 1, branch: 'real', main: 'sci-fi' },
+  { id: 2200, at: 2200, side: -1, branch: 'sci-fi', main: 'real' },
+  { id: 2700, at: 2700, side: 1, branch: 'real', main: 'sci-fi' },
 ] as const;
+
+export interface Junction {
+  id: number;
+  at: number;
+  side: number;
+  branch: Environment;
+  main: Environment;
+}
+
+const junctionSchedules = new Map<number, Junction[]>();
 
 export const WIDE_ZONES = [
   { at: 840, side: -1 },
@@ -642,15 +741,42 @@ export function splitHeading(
   return delta === 0 ? 0 : -Math.atan(delta);
 }
 
-export function junctionSchedule(level: number): (typeof JUNCTIONS)[number][] {
-  return JUNCTIONS.filter((junction) => {
-    if (splitProfile(junction.at, level, 1).active) return false;
-    return !(LEVELS[level - 1]?.jumps ?? []).some(
+export function junctionSchedule(level: number): Junction[] {
+  const cached = junctionSchedules.get(level);
+  if (cached) return cached;
+  const safe = (at: number) =>
+    at >= 120 &&
+    at <= RACE_DISTANCE - 80 &&
+    !splitProfile(at, level, 1).active &&
+    !(LEVELS[level - 1]?.jumps ?? []).some(
       (jump) =>
-        junction.at >= jump.time * RACE_PACE - 45 &&
-        junction.at <= jump.time * RACE_PACE + jump.length + 45,
+        at >= jump.time * RACE_PACE - 45 &&
+        at <= jump.time * RACE_PACE + jump.length + 45,
     );
-  });
+  const scheduled: Junction[] = [];
+  for (const junction of JUNCTIONS) {
+    const previous = scheduled.at(-1)?.at ?? 0;
+    if (safe(junction.at) && junction.at - previous >= 120) {
+      scheduled.push({ ...junction });
+      continue;
+    }
+    let closest: number | undefined;
+    for (
+      let at = Math.max(120, previous + 120);
+      at <= RACE_DISTANCE - 80;
+      at++
+    ) {
+      if (!safe(at)) continue;
+      if (
+        closest === undefined ||
+        Math.abs(at - junction.at) < Math.abs(closest - junction.at)
+      )
+        closest = at;
+    }
+    if (closest !== undefined) scheduled.push({ ...junction, at: closest });
+  }
+  junctionSchedules.set(level, scheduled);
+  return scheduled;
 }
 
 export function junctionRoute(
@@ -1022,10 +1148,7 @@ export function roadEdge(distance: number): number {
   return roadWidth(distance) / 2 - 1.2;
 }
 
-export function junctionAt(
-  distance: number,
-  level = 1,
-): (typeof JUNCTIONS)[number] | undefined {
+export function junctionAt(distance: number, level = 1): Junction | undefined {
   return junctionSchedule(level).find(
     (junction) => Math.abs(distance - junction.at) <= 18,
   );

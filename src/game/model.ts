@@ -1,6 +1,5 @@
 import {
   CONFIG,
-  JUNCTIONS,
   LEVELS,
   LANDING_SURFACES,
   RACE_DISTANCE,
@@ -9,10 +8,13 @@ import {
   enemyAmmoKind,
   splitSchedule,
   splitProfile,
+  splitHeading,
   splitRibbonGeometry,
   SPLIT_TRANSITION,
   WIDE_ZONES,
-  landingSurface,
+  landingLength,
+  levelJumpSchedule,
+  levelRoadPatches,
   pickupSchedule,
   turboSchedule,
   junctionSchedule,
@@ -20,6 +22,7 @@ import {
   junctionRoute,
   playerBoundary,
   roadCurvature,
+  roadCenter,
   roadPoint,
   roadEdge,
   roadWidth,
@@ -54,6 +57,9 @@ export interface Enemy {
   fromBehind: boolean;
   fireTimer: number;
   flash: number;
+  health: number;
+  maxHealth: number;
+  hitFlash: number;
 }
 
 export interface Bullet {
@@ -96,6 +102,44 @@ export function projectilePosition(
         height: launch.height,
       }
     : { x: center + bullet.x, z: bullet.z, height: 0 };
+}
+
+export function projectileHitsEnemy(
+  start: { x: number; z: number },
+  end: { x: number; z: number },
+  enemyStart: { x: number; z: number },
+  enemyEnd: { x: number; z: number; heading: number },
+): boolean {
+  const cosine = Math.cos(enemyEnd.heading);
+  const sine = Math.sin(enemyEnd.heading);
+  const local = (
+    point: { x: number; z: number },
+    enemy: { x: number; z: number },
+  ) => {
+    const x = point.x - enemy.x;
+    const z = point.z - enemy.z;
+    return { x: x * cosine - z * sine, z: x * sine + z * cosine };
+  };
+  const a = local(start, enemyStart);
+  const b = local(end, enemyEnd);
+  let enter = 0;
+  let exit = 1;
+  for (const [axis, half] of [
+    ['x', CONFIG.enemyWidth / 2 + 0.45],
+    ['z', CONFIG.enemyLength / 2 + 0.65],
+  ] as const) {
+    const delta = b[axis] - a[axis];
+    if (Math.abs(delta) < 0.0001) {
+      if (a[axis] < -half || a[axis] > half) return false;
+      continue;
+    }
+    const first = (-half - a[axis]) / delta;
+    const second = (half - a[axis]) / delta;
+    enter = Math.max(enter, Math.min(first, second));
+    exit = Math.min(exit, Math.max(first, second));
+    if (enter > exit) return false;
+  }
+  return true;
 }
 
 export interface Pickup {
@@ -211,6 +255,9 @@ export class GameModel {
     fromBehind: false,
     fireTimer: 0,
     flash: 0,
+    health: 1,
+    maxHealth: 1,
+    hitFlash: 0,
   }));
   bullets: Bullet[] = Array.from({ length: 48 }, () => ({
     active: false,
@@ -276,54 +323,14 @@ export class GameModel {
   }
 
   get levelJumps(): Jump[] {
-    return this.levelConfig.jumps.map((jump, index) => ({
-      id: index + 1,
-      at: jump.time * RACE_PACE,
-      required: jump.required,
-      length: this.jumpLengths.get(index + 1) ?? jump.length,
-      time: jump.time,
-      surface: landingSurface(this.level, index + 1),
+    return levelJumpSchedule(this.level).map((jump) => ({
+      ...jump,
+      length: this.jumpLengths.get(jump.id) ?? jump.length,
     }));
   }
 
   get levelPatches(): RoadPatch[] {
-    const patches: RoadPatch[] = [
-      ...this.levelConfig.gravel.map((time, index) => ({
-        id: index + 1,
-        kind: 'gravel' as const,
-        time,
-      })),
-      ...this.levelConfig.snow.map((time, index) => ({
-        id: index + 20,
-        kind: 'snow' as const,
-        time,
-      })),
-    ].map((patch) => ({
-      ...patch,
-      at: patch.time * RACE_PACE,
-      duration: CONFIG.roadPatchDuration,
-      length: RACE_PACE * CONFIG.roadPatchDuration,
-    }));
-    for (const jump of this.levelJumps) {
-      patches.push({
-        id: 100 + jump.id,
-        kind: jump.surface ?? 'gravel',
-        time: jump.time ?? 0,
-        at: jump.at + jump.length,
-        duration: CONFIG.landingTargetDuration,
-        length: this.landingLength(jump.surface ?? 'gravel'),
-        fadeStart: false,
-      });
-    }
-
-    return patches.filter(
-      (patch) =>
-        !splitSchedule(this.level).some(
-          (zone) =>
-            patch.at < zone.at + zone.length + SPLIT_TRANSITION &&
-            patch.at + patch.length > zone.at - SPLIT_TRANSITION,
-        ),
-    );
+    return levelRoadPatches(this.level, this.levelJumps);
   }
 
   get levelObstacles(): RoadObstacle[] {
@@ -348,16 +355,6 @@ export class GameModel {
 
   get landingSurface(): LandingSurface | undefined {
     return this.landing?.surface;
-  }
-
-  private landingLength(surface: LandingSurface): number {
-    return clamp(
-      RACE_PACE *
-        LANDING_SURFACES[surface].speed *
-        CONFIG.landingTargetDuration,
-      CONFIG.landingMinLength,
-      CONFIG.landingMaxLength,
-    );
   }
 
   get gravelActive(): boolean {
@@ -468,7 +465,8 @@ export class GameModel {
     );
   }
 
-  get upcomingJunction(): (typeof JUNCTIONS)[number] | undefined {
+  get upcomingJunction():
+    ReturnType<typeof junctionSchedule>[number] | undefined {
     const world = this.distance - CONFIG.playerZ;
     return junctionSchedule(this.level).find(
       (junction) =>
@@ -479,6 +477,16 @@ export class GameModel {
           this.environment,
           junctionRoute(junction, this.playerX),
         ),
+    );
+  }
+
+  get junctionAhead(): ReturnType<typeof junctionSchedule>[number] | undefined {
+    const world = this.distance - CONFIG.playerZ;
+    return junctionSchedule(this.level).find(
+      (junction) =>
+        junction.at > world &&
+        junction.at - world < 120 &&
+        !!junctionTransition(junction, this.environment),
     );
   }
 
@@ -597,7 +605,10 @@ export class GameModel {
     this.events = [];
     this.lastEnemyFire = undefined;
     this.bursts = [];
-    for (const enemy of this.enemies) enemy.active = false;
+    for (const enemy of this.enemies) {
+      enemy.active = false;
+      enemy.hitFlash = 0;
+    }
     for (const bullet of this.bullets) {
       bullet.active = false;
       delete bullet.launch;
@@ -837,6 +848,7 @@ export class GameModel {
       enemy.timer -= dt;
       enemy.fireTimer -= dt;
       enemy.flash = Math.max(0, enemy.flash - dt);
+      enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
       if (enemy.timer <= 0) {
         enemy.target =
           (this.random() - 0.5) * roadWidth(this.distance - enemy.z);
@@ -928,19 +940,55 @@ export class GameModel {
     for (const bullet of this.bullets) {
       if (!bullet.active) continue;
       const previousZ = bullet.z;
+      const previousX = bullet.x;
       bullet.z -= CONFIG.projectileSpeed * CONFIG.worldPace * dt;
       bullet.x += bullet.vx * CONFIG.worldPace * dt;
       if (bullet.z < -85) bullet.active = false;
       for (const enemy of this.enemies) {
+        if (!bullet.active || !enemy.active) continue;
+        const reference = this.distance - CONFIG.playerZ;
+        const world = this.distance - enemy.z;
+        const track = splitProfile(world, this.level, this.splitBranch);
+        const enemyPoint = roadPoint(
+          world,
+          reference,
+          this.levelConfig.bend,
+          this.level,
+          enemy.x + track.offset,
+        );
+        const previousWorld =
+          world - enemy.speed * dt * timeScale * CONFIG.worldPace;
+        const previousTrack = splitProfile(
+          previousWorld,
+          this.level,
+          this.splitBranch,
+        );
+        const previousEnemy = roadPoint(
+          previousWorld,
+          reference,
+          this.levelConfig.bend,
+          this.level,
+          enemy.x + previousTrack.offset,
+        );
+        const center = roadCenter(reference, this.levelConfig.bend, this.level);
         if (
-          bullet.active &&
-          enemy.active &&
-          Math.abs(bullet.x - enemy.x) < CONFIG.enemyWidth / 2 + 0.3 &&
-          bullet.z <= enemy.z + CONFIG.enemyLength / 2 + 0.5 &&
-          previousZ >= enemy.z - CONFIG.enemyLength / 2 - 0.5
+          projectileHitsEnemy(
+            projectilePosition(
+              { ...bullet, x: previousX, z: previousZ },
+              center,
+            ),
+            projectilePosition(bullet, center),
+            previousEnemy,
+            {
+              ...enemyPoint,
+              heading:
+                enemyPoint.heading +
+                splitHeading(world, this.level, this.splitBranch),
+            },
+          )
         ) {
           bullet.active = false;
-          this.destroyEnemy(enemy);
+          this.hitEnemy(enemy);
         }
       }
     }
@@ -1029,6 +1077,9 @@ export class GameModel {
       }
     }
     enemy.variant = this.enemyVariants.pop()!;
+    enemy.maxHealth = CONFIG.enemyHealth[enemy.variant] ?? 1;
+    enemy.health = enemy.maxHealth;
+    enemy.hitFlash = 0;
     enemy.timer = 1 + this.random() * 2;
     enemy.fromBehind = fromBehind;
     enemy.fireTimer = fromBehind ? 0.2 : 1.1 + this.random() * 0.8;
@@ -1128,7 +1179,10 @@ export class GameModel {
   }
 
   private destroyEnemy(enemy: Enemy): void {
+    if (!enemy.active) return;
     enemy.active = false;
+    enemy.health = 0;
+    enemy.hitFlash = 0;
     this.enemyKills++;
     this.bonusScore += CONFIG.enemyScore;
     this.burst(enemy.x, enemy.z, 'enemy', 0xffa437);
@@ -1148,6 +1202,13 @@ export class GameModel {
     pickup.z = enemy.z;
     pickup.encountered = false;
     this.events.push('ammo-drop');
+  }
+
+  private hitEnemy(enemy: Enemy): void {
+    if (!enemy.active) return;
+    enemy.health = Math.max(0, enemy.health - 1);
+    enemy.hitFlash = 0.18;
+    if (enemy.health === 0) this.destroyEnemy(enemy);
   }
 
   private checkBonuses(): void {
@@ -1253,11 +1314,7 @@ export class GameModel {
         1,
       );
       if (world >= this.jump.at + this.jump.length) {
-        this.land(
-          this.jump.surface,
-          world,
-          this.landingLength(this.jump.surface),
-        );
+        this.land(this.jump.surface, world, landingLength(this.jump.surface));
         this.jump = undefined;
       } else if (!controls.accelerate || controls.brake) this.failJump();
       return;
@@ -1302,7 +1359,7 @@ export class GameModel {
     }
     const surface = this.jump?.surface ?? jump?.surface ?? 'gravel';
     const world = this.distance - CONFIG.playerZ;
-    const length = this.landingLength(surface);
+    const length = landingLength(surface);
     const id = this.jump?.id ?? jump?.id;
     if (id !== undefined) {
       const original = this.jump?.length ?? jump?.length ?? length;

@@ -8,6 +8,8 @@
 - Combat milestone: pooled forward projectiles, continuous firing with cooldown,
   1×/2×/4×/8× patterns, visible speed/fire pickups, speed cap 5×, 10-second shield,
   collision damage, enemy destruction, distance/bonus scoring, and restart.
+- Enemy shots use their visible road-space paths; enemy variants take one, two
+  or three hits, with brief car flashes for nonfatal hits and no health bars.
 - Polish milestone: real and sci-fi worlds with lighting, scenery, road and
   palette changes; world-switch ripple; pickup bubbles; explosions; physical
   finish line; confetti capped at two seconds; original synthesized audio.
@@ -74,11 +76,14 @@
 - Falling off the road adds 20% damage and uses the same explosion effect.
 - Tracks split from level 3 into two four-lane routes, narrow progressively to
   two-lane tracks by level 10, and wrap over/under from level 5. The level selector
-  shows original circuit layouts with straights, hairpins and chicanes, plus
-  weather and surface backgrounds. The same layouts drive gameplay curvature,
+  shows original circuit layouts with straights, hairpins and chicanes, exact
+  surface sections and split branches, plus themed scenery and shorelines. The same layouts drive gameplay curvature,
   scaled across each level's full race distance.
-- Splits have advance warnings, slower separation, motorway pillars and barriers;
-  barriers keep the car on track and add damage on contact.
+- Splits have advance warnings, slower separation and barriers;
+  barriers keep the car on track and add damage on contact. Structural support
+  pillars are removed so they cannot overlap the track.
+- Every level has reachable SCI-FI and REAL junctions; junctions are relocated
+  within safe road gaps when splits or jumps occupy their usual positions.
 - Split roads stay tarmac; gravel, snow and landing patches are moved outside
   split zones so they cannot affect the selected branch.
 - Level selection unlocks the next level after completion and stores progress
@@ -135,6 +140,9 @@
 - REAL ground and hills use environment-specific grass, sand, gravel or snow
   textures. The sun is fixed in world space and changes position naturally as
   the track turns.
+- Lighting now follows each level: mist/rain, overcast snow, bright coastal
+  and tropical daylight, golden and sunset palettes, volcanic dusk, and a dark
+  starry NIGHT RUN with a moon and player/enemy headlights.
 - Graphics upgrade: detailed asphalt aggregate/tire wear and bump detail,
   larger layered real scenery, instanced grass, world-anchored terrain and
   scenery, in-road sand/water/gravel/snow transitions, curved bridge entry ramps, and

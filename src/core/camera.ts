@@ -43,6 +43,7 @@ export function sunPosition(
   cameraX: number,
   cameraY: number,
   cameraZ: number,
+  height = 20,
 ): { x: number; y: number; z: number; visible: boolean } {
   const [tx, ty] = trackDirection(world, level, RACE_DISTANCE);
   const sunX = 0.65;
@@ -51,7 +52,7 @@ export function sunPosition(
   const forward = sunX * tx + sunY * ty;
   return {
     x: cameraX + lateral * 180,
-    y: cameraY + 20,
+    y: cameraY + height,
     z: cameraZ - forward * 180,
     visible: forward > 0.05,
   };

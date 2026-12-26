@@ -42,6 +42,8 @@ Player shots, enemy bullets, guided missiles and landmines have distinct sounds.
 Level completion and Game Over play a short ascending jingle; winning the final
 level adds a longer, livelier jingle and large staggered fireworks.
 The selector shows circular track previews with short track/weather notes.
+Previews map the actual gravel, snow, water and sand sections, split and wrap
+branches, start markers and themed scenery to each course.
 Gameplay projects each preview's route into the visible road, including bends,
 split branches and roadside objects.
 Tracks split from level 3, narrow progressively, and wrap over/under from
@@ -51,6 +53,9 @@ the branch and add damage on contact.
 - Destroy enemy cars: 10 points. Collect a pickup: 50 points. Distance also
   earns points; sustained acceleration increases the scoring rate and braking
   reduces it.
+- Enemy cars take one, two or three shots depending on type. Health bars above
+  them are not shown; a brief car flash confirms nonfatal hits, and shots use
+  their visible path even around corners.
 - The supplied bullet-fan artwork doubles firepower to 2×, 4× and 8×. The
   lightning bolt increases speed by 0.5× each pickup, up to 5× in eight upgrades. **+** (cyan) grants a 10-second collision shield.
   **B** (gold) appears on the outer lane at wide points and awards 150 points.
@@ -86,6 +91,9 @@ the branch and add damage on contact.
   to react. Water, sand and gravel fill the gaps and continue flat into landing zones;
   insufficient speed lands in the surface instead of causing a fatal hole.
   Water slows and slides most, sand drags and drifts, and gravel gives firmer grip.
+- Every level includes SCI-FI access. Junctions move into safe road gaps when
+  splits or jumps occupy their usual positions; HUD hints identify the changing
+  lane without showing overhead posts on a route that does not change worlds.
 - World transitions use overhead signs that show only REAL or SCI-FI in
   large earthy or neon lettering, positioned over the lane that changes worlds.
   They appear only when the currently driven route changes worlds and disappear
@@ -129,6 +137,9 @@ the branch and add damage on contact.
 - Each level has a fixed scenery and weather theme, from frost to tropical
   heat, with extra trees, hills, rivers and left-side beaches. Rear opponents
   appear at the far edge to give more reaction time.
+- Lighting follows each level: mist and rain reduce visibility, golden and
+  sunset levels use warm light, and NIGHT RUN is dark with stars, a moon and
+  visible player/enemy headlights that illuminate the road.
 - REAL mode has intermittent left-side lakes and beaches rather than constant
   water, plus bushes, waterside fences and grazing animals. Roadside scenery
   stays clear of the track and split branches.

@@ -8,12 +8,15 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   PMREMGenerator,
   Scene,
+  SpotLight,
   Sprite,
   SpriteMaterial,
+  SRGBColorSpace,
   Texture,
   WebGLRenderer,
 } from 'three';
@@ -31,10 +34,11 @@ import {
 import { GameModel } from '../game/model.ts';
 import { Road } from '../environment/road.ts';
 import { SciFiLandscape } from '../environment/scifi.ts';
-import { createCar, setCarEnvironment } from '../player/car.ts';
+import { createCar, setCarEnvironment, setCarLighting } from '../player/car.ts';
 import { VisualEffects } from '../effects/visuals.ts';
 import { renderQuality } from './quality.ts';
 import { cameraFraming, cameraTracking, sunPosition } from './camera.ts';
+import { levelLighting } from './lighting.ts';
 import {
   cloudTexture,
   glowTexture,
@@ -55,9 +59,20 @@ export class GameView {
   environment: Environment = 'real';
   private level = 0;
   private theme: LevelTheme = LEVEL_THEMES[0];
+  private lighting = levelLighting(this.theme);
+  private reflectionBase = 0.5;
   private readonly ambient = new HemisphereLight(0xb9e7ff, 0x26372b, 1.3);
   private readonly sun = new DirectionalLight(0xffedcf, 2.8);
   private readonly fill = new DirectionalLight(0x8ccfff, 0.8);
+  private readonly headlight = new SpotLight(
+    0xd8f4ff,
+    0,
+    42,
+    Math.PI / 6,
+    0.65,
+    1.2,
+  );
+  private readonly headlightTarget = new Object3D();
   private readonly effects = new VisualEffects();
   private readonly reflectionGenerator = new PMREMGenerator(this.renderer);
   private readonly room = new RoomEnvironment();
@@ -113,8 +128,9 @@ export class GameView {
   private shadowsDisabled = false;
 
   constructor(private readonly viewport: HTMLElement) {
-    this.skyCanvas.width = 2;
+    this.skyCanvas.width = 512;
     this.skyCanvas.height = 256;
+    this.skyTexture.colorSpace = SRGBColorSpace;
     this.player.group.visible = false;
     this.scene.background = new Color(0x173a51);
     this.scene.fog = new Fog(0x173a51, 100, 320);
@@ -124,6 +140,8 @@ export class GameView {
       this.ambient,
       this.sun,
       this.fill,
+      this.headlight,
+      this.headlightTarget,
       this.road.group,
       this.sciFi.group,
       this.player.group,
@@ -149,6 +167,7 @@ export class GameView {
     this.sun.shadow.camera.updateProjectionMatrix();
     this.sun.shadow.normalBias = 0.04;
     this.sun.shadow.bias = -0.0002;
+    this.headlight.target = this.headlightTarget;
     for (const enemy of this.enemies) {
       enemy.group.visible = false;
       this.scene.add(enemy.group);
@@ -259,19 +278,16 @@ export class GameView {
       this.camera.position.x,
       this.camera.position.y,
       this.camera.position.z,
+      this.lighting.sunHeight,
     );
     this.sunGlow.position.set(sun.x, sun.y, sun.z);
     this.sunCore.position.copy(this.sunGlow.position);
-    this.sunGlow.visible = this.environment === 'real' && sun.visible;
+    this.sunGlow.visible =
+      this.environment === 'real' && this.lighting.sunVisible && sun.visible;
     this.sunCore.visible = this.sunGlow.visible;
     for (const [index, cloud] of this.clouds.entries()) {
-      const count =
-        this.theme.weather === 'mist' || this.theme.weather === 'rain'
-          ? 5
-          : this.theme.weather === 'snow'
-            ? 4
-            : 3;
-      cloud.visible = this.environment === 'real' && index < count;
+      cloud.visible =
+        this.environment === 'real' && index < this.lighting.clouds;
       const base = (index - 2) * 42;
       const drift = ((model.distance * 0.12 + index * 31) % 180) - 90;
       cloud.position.set(
@@ -318,6 +334,18 @@ export class GameView {
       (model.status === 'playing' || falling || model.explosionTimer > 0.8) &&
       (model.respawnTimer <= 0 ||
         model.respawnTimer < CONFIG.respawnDuration / 2);
+    this.headlight.visible =
+      this.player.group.visible && this.lighting.headlights > 0;
+    this.headlight.position.set(
+      this.player.group.position.x,
+      this.player.group.position.y + 1,
+      this.player.group.position.z - 1.5,
+    );
+    this.headlightTarget.position.set(
+      this.player.group.position.x,
+      0,
+      this.player.group.position.z - 18,
+    );
     this.player.group.scale.setScalar(
       falling
         ? 1 - progress * 0.55
@@ -346,6 +374,11 @@ export class GameView {
       const visual = this.enemies[index];
       if (!visual) continue;
       visual.group.visible = enemy.active;
+      visual.body.emissive.setHex(
+        enemy.active && enemy.hitFlash > 0 ? 0x8feaff : 0,
+      );
+      visual.body.emissiveIntensity =
+        enemy.active && enemy.hitFlash > 0 ? 0.6 : 0;
       const location = roadPoint(
         model.distance - enemy.z,
         model.distance - CONFIG.playerZ,
@@ -424,7 +457,9 @@ export class GameView {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
-    this.scene.environmentIntensity = quality.reflectionIntensity;
+    this.reflectionBase = quality.reflectionIntensity;
+    this.scene.environmentIntensity =
+      this.reflectionBase * this.lighting.reflection;
     if (this.shadowsDisabled) {
       this.renderer.shadowMap.enabled = false;
       this.sun.castShadow = false;
@@ -439,9 +474,24 @@ export class GameView {
   };
 
   private applyTheme(): void {
+    this.lighting = levelLighting(this.theme, this.environment);
+    this.ambient.intensity = this.lighting.ambient;
+    this.sun.intensity = this.lighting.sun;
+    this.fill.intensity = this.lighting.fill;
+    this.renderer.toneMappingExposure = this.lighting.exposure;
+    this.scene.environmentIntensity =
+      this.reflectionBase * this.lighting.reflection;
+    this.headlight.intensity = this.lighting.headlights * 90;
+    setCarLighting(this.player, this.lighting.headlights);
+    for (const enemy of this.enemies)
+      setCarLighting(enemy, this.lighting.headlights * 0.65);
     if (this.environment === 'sci-fi') {
       this.scene.background = this.sciFi.nebula;
-      this.scene.fog = new Fog(0x090d24, 90, 320);
+      this.scene.fog = new Fog(
+        0x090d24,
+        this.lighting.fogNear,
+        this.lighting.fogFar,
+      );
       this.ambient.color.setHex(0x8cafff);
       this.ambient.groundColor.setHex(0x192644);
       this.sun.color.setHex(0x72e5ff);
@@ -452,47 +502,105 @@ export class GameView {
       return;
     }
     this.sciFi.group.visible = false;
-    this.sunGlow.visible = true;
-    this.sunCore.visible = true;
+    this.sunGlow.visible = this.lighting.sunVisible;
+    this.sunCore.visible = this.lighting.sunVisible;
     const context = this.skyCanvas.getContext('2d');
     if (context) {
+      const color = (value: number) =>
+        `#${value.toString(16).padStart(6, '0')}`;
       const gradient = context.createLinearGradient(
         0,
         0,
         0,
         this.skyCanvas.height,
       );
-      gradient.addColorStop(
-        0,
-        this.theme.weather === 'mist' || this.theme.weather === 'rain'
-          ? '#4d8fbd'
-          : '#3d9bea',
-      );
-      gradient.addColorStop(0.18, '#b5e4ff');
-      gradient.addColorStop(1, '#b5e4ff');
+      gradient.addColorStop(0, color(this.theme.sky));
+      gradient.addColorStop(0.65, color(this.theme.horizon));
+      gradient.addColorStop(1, color(this.theme.horizon));
       context.fillStyle = gradient;
       context.fillRect(0, 0, this.skyCanvas.width, this.skyCanvas.height);
+      for (let i = 0; i < this.lighting.stars; i++) {
+        const hash = (i * 7919 + 104729) % 65521;
+        const x = (hash * 137) % 512;
+        const y = (hash * 71) % 150;
+        if (this.theme.lighting === 'night' && x > 375 && y < 75) continue;
+        const radius = i % 13 === 0 ? 1.7 : 0.75 + (hash % 5) * 0.13;
+        context.globalAlpha =
+          (this.theme.lighting === 'night' ? 0.7 : 0.3) + (hash % 5) * 0.07;
+        context.fillStyle = '#e5f4ff';
+        context.beginPath();
+        context.arc(x, y, radius, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.globalAlpha = 1;
+      if (this.theme.lighting === 'night') {
+        const glow = context.createRadialGradient(408, 48, 3, 408, 48, 34);
+        glow.addColorStop(0, '#cce8ff66');
+        glow.addColorStop(1, '#cce8ff00');
+        context.fillStyle = glow;
+        context.fillRect(374, 14, 68, 68);
+        context.fillStyle = '#dcecff';
+        context.beginPath();
+        context.arc(408, 48, 13, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = color(this.theme.sky);
+        context.beginPath();
+        context.arc(414, 43, 12, 0, Math.PI * 2);
+        context.fill();
+      }
       this.skyTexture.needsUpdate = true;
       this.scene.background = this.skyTexture;
     }
     this.scene.fog = new Fog(
-      this.theme.weather === 'mist' || this.theme.weather === 'rain'
-        ? 0x7fa6bd
-        : 0x9bc8df,
-      this.theme.weather === 'mist' ? 75 : 100,
-      this.theme.weather === 'mist' ? 260 : 320,
+      this.theme.lighting === 'mist' ||
+        this.theme.lighting === 'rain' ||
+        this.theme.lighting === 'overcast'
+        ? this.theme.horizon
+        : this.theme.fog,
+      this.lighting.fogNear,
+      this.lighting.fogFar,
     );
     this.ambient.color.setHex(this.theme.light);
+    this.ambient.groundColor.setHex(
+      this.theme.lighting === 'night'
+        ? 0x0a1b34
+        : this.theme.lighting === 'dusk'
+          ? 0x302133
+          : 0x42513f,
+    );
     this.sun.color.setHex(this.theme.light);
+    this.fill.color.setHex(this.theme.horizon);
     const sunColor =
-      this.theme.weather === 'heat'
-        ? 0xffa437
-        : this.theme.weather === 'clear'
-          ? 0xffd27d
-          : 0xe8f7ff;
+      this.theme.lighting === 'sunset' || this.theme.lighting === 'dusk'
+        ? 0xff8b3f
+        : this.theme.weather === 'heat'
+          ? 0xffa437
+          : this.theme.weather === 'clear'
+            ? 0xffd27d
+            : 0xe8f7ff;
     this.sunGlow.material.color.setHex(sunColor);
     this.sunCore.material.color.setHex(
-      this.theme.weather === 'heat' ? 0xffe1a3 : 0xfff4d6,
+      this.theme.lighting === 'sunset' || this.theme.lighting === 'dusk'
+        ? 0xffd08a
+        : this.theme.weather === 'heat'
+          ? 0xffe1a3
+          : 0xfff4d6,
     );
+    this.sunGlow.scale.setScalar(this.theme.lighting === 'sunset' ? 54 : 48);
+    this.sunCore.scale.setScalar(this.theme.lighting === 'sunset' ? 22 : 18);
+    for (const cloud of this.clouds) {
+      cloud.material.opacity = this.lighting.cloudOpacity;
+      cloud.material.color.setHex(
+        this.theme.lighting === 'sunset' ||
+          this.theme.lighting === 'golden' ||
+          this.theme.lighting === 'dusk'
+          ? 0xffd3ae
+          : this.theme.lighting === 'mist' ||
+              this.theme.lighting === 'rain' ||
+              this.theme.lighting === 'overcast'
+            ? 0xb9d2e3
+            : 0xffffff,
+      );
+    }
   }
 }

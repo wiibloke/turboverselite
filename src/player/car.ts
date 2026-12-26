@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  AdditiveBlending,
   BufferGeometry,
   CylinderGeometry,
   Float32BufferAttribute,
@@ -12,13 +13,15 @@ import {
   PlaneGeometry,
   TorusGeometry,
 } from 'three';
-import { glowTexture } from '../environment/textures.ts';
+import { glowTexture, headlightTexture } from '../environment/textures.ts';
 import type { Environment } from '../config/game.ts';
 
 export interface Car {
   group: Group;
   body: MeshStandardMaterial;
   wheels: Group;
+  headlights: Group;
+  headlightMaterial: MeshBasicMaterial;
 }
 
 type Section = { z: number; width: number; bottom: number; top: number };
@@ -34,6 +37,7 @@ const geometries = {
   glow: new PlaneGeometry(1, 1),
 };
 const glowMap = glowTexture();
+const headlightMap = headlightTexture();
 
 function material(
   color: number,
@@ -124,6 +128,19 @@ export function createCar(variant = 0, color = 0x173d60): Car {
   const wheels = new Group();
   wheels.name = 'car-wheels';
   group.add(wheels);
+  const headlights = new Group();
+  headlights.name = 'car-headlights';
+  headlights.visible = false;
+  const headlightMaterial = new MeshBasicMaterial({
+    color: 0xd8f4ff,
+    map: headlightMap,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    toneMapped: false,
+  });
+  group.add(headlights);
   const body = new MeshPhysicalMaterial({
     color,
     roughness: 0.22,
@@ -226,6 +243,11 @@ export function createCar(variant = 0, color = 0x173d60): Car {
     beam.position.set(side * 0.68, 0.18, -2.1);
     beam.scale.set(1.1, 1.6, 1);
     group.add(beam);
+    const headlight = new Mesh(geometries.glow, headlightMaterial);
+    headlight.rotation.x = -Math.PI / 2;
+    headlight.position.set(side * 0.68, 0.13, -8);
+    headlight.scale.set(2.6, 12, 1);
+    headlights.add(headlight);
     const tail = new Mesh(geometries.lamp, rear);
     tail.position.set(side * 0.67, 0.82, 1.83);
     tail.scale.set(0.3, 0.1, 0.1);
@@ -316,9 +338,19 @@ export function createCar(variant = 0, color = 0x173d60): Car {
     box(group, body, 0, 1.32, 1.66, 2.15, 0.13, 0.38);
     box(group, dark, 0, 1.39, 1.66, 2.2, 0.035, 0.4);
   }
-  return { group, body, wheels };
+  return { group, body, wheels, headlights, headlightMaterial };
 }
 
 export function setCarEnvironment(car: Car, environment: Environment): void {
   car.wheels.visible = environment !== 'sci-fi';
+}
+
+export function setCarLighting(car: Car, strength: number): void {
+  car.headlights.visible = strength > 0.05;
+  car.headlightMaterial.opacity = Math.min(0.9, strength * 0.85);
+  const length = 8 + strength * 14;
+  for (const beam of car.headlights.children) {
+    beam.position.z = -2 - length / 2;
+    beam.scale.set(3.2, length, 1);
+  }
 }

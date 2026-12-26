@@ -745,7 +745,7 @@ button:focus-visible {
   background: #101b32;
   text-align: center;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto auto 1fr auto auto;
 }
 #level-panel h2 {
   margin: 0 0 0.6rem;
@@ -757,6 +757,25 @@ button:focus-visible {
   gap: 0.4rem;
   margin-bottom: 0.7rem;
 }
+#level-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0.65rem;
+  margin: 0 0 0.6rem;
+  color: #d8eeff;
+  font-size: 0.6rem;
+}
+#level-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.25rem;
+  border: 1px solid #071326;
+  border-radius: 50%;
+  background: var(--legend-color);
+}
 #level-options button {
   display: grid;
   justify-items: center;
@@ -766,7 +785,7 @@ button:focus-visible {
 }
 #level-options svg {
   width: 100%;
-  height: 110px;
+  height: clamp(110px, 18vh, 130px);
   border-radius: 0.35rem;
 }
 #level-options small {

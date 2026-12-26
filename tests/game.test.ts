@@ -24,6 +24,7 @@ import {
   WIDE_ZONES,
   pickupSchedule,
   turboSchedule,
+  levelRoadPatches,
   junctionAt,
   playerBoundary,
   roadWidth,
@@ -34,6 +35,7 @@ import {
 import {
   GameModel,
   emptyControls,
+  projectileHitsEnemy,
   projectilePosition,
 } from '../src/game/model.ts';
 import {
@@ -42,10 +44,19 @@ import {
   roadSegment,
   roadSurfaceSegment,
 } from '../src/environment/road.ts';
-import { createCar, setCarEnvironment } from '../src/player/car.ts';
-import { surfaceTexture } from '../src/environment/textures.ts';
 import {
+  createCar,
+  setCarEnvironment,
+  setCarLighting,
+} from '../src/player/car.ts';
+import {
+  headlightTexture,
+  surfaceTexture,
+} from '../src/environment/textures.ts';
+import {
+  BoxGeometry,
   Group,
+  InstancedMesh,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -64,6 +75,7 @@ import {
   readHandedness,
 } from '../src/input/touch.ts';
 import { renderQuality } from '../src/core/quality.ts';
+import { levelLighting } from '../src/core/lighting.ts';
 import {
   cameraFraming,
   cameraTracking,
@@ -100,7 +112,12 @@ import {
 } from '../src/audio/settings.ts';
 import { flagArtwork } from '../src/ui/flag.ts';
 import { SciFiLandscape } from '../src/environment/scifi.ts';
-import { trackNote, trackPath } from '../src/ui/tracks.ts';
+import {
+  trackNote,
+  trackPath,
+  trackScene,
+  trackSurface,
+} from '../src/ui/tracks.ts';
 import { trackCenter, trackFrame } from '../src/config/tracks.ts';
 import { readUnlocked, unlockLevel } from '../src/ui/progress.ts';
 import {
@@ -513,6 +530,53 @@ test('junction signs and obstacles do not appear on overlapping split roads', ()
   assert.equal(road.group.getObjectByName('split-sign-1')?.visible, false);
 });
 
+test('every level has reachable SCI-FI and REAL junctions without split supports', () => {
+  for (const level of LEVELS) {
+    const junctions = junctionSchedule(level.id);
+    assert.ok(
+      junctions.some((junction) => junction.branch === 'sci-fi'),
+      `level ${level.id}`,
+    );
+    assert.ok(
+      junctions.some((junction) => junction.branch === 'real'),
+      `level ${level.id}`,
+    );
+    for (const [index, junction] of junctions.entries()) {
+      assert.equal(splitProfile(junction.at, level.id, 1).active, false);
+      assert.ok(
+        level.jumps.every(
+          (jump) =>
+            junction.at < jump.time * RACE_PACE - 45 ||
+            junction.at > jump.time * RACE_PACE + jump.length + 45,
+        ),
+      );
+      if (index > 0) assert.ok(junction.at - junctions[index - 1]!.at >= 120);
+    }
+    const entry = junctions.find((junction) => junction.branch === 'sci-fi')!;
+    const road = new Road();
+    road.update(
+      entry.at - 50 + CONFIG.playerZ,
+      [],
+      1,
+      [],
+      0,
+      [],
+      level.id,
+      entry.side * 8,
+    );
+    const group = road.group.getObjectByName(`road-junction-${entry.id}`);
+    assert.ok(group?.visible);
+    assert.equal(group.getObjectByName('junction-gantry')?.visible, true);
+    assert.ok(
+      !road.group.children.some(
+        (child) =>
+          child instanceof InstancedMesh &&
+          child.geometry instanceof BoxGeometry,
+      ),
+    );
+  }
+});
+
 test('world transition signs are overhead and only label the changing route', () => {
   const road = new Road();
   const junction = JUNCTIONS[0]!;
@@ -544,6 +608,8 @@ test('world transition signs are overhead and only label the changing route', ()
   game.start();
   game.distance = junction.at + CONFIG.playerZ - 50;
   assert.equal(Boolean(game.upcomingJunction), false);
+  assert.equal(game.junctionAhead?.id, junction.id);
+  assert.equal(getHazard(game)?.title, 'SCI-FI AHEAD');
   game.playerX = -8;
   assert.equal(game.upcomingJunction?.at, junction.at);
   game.distance = junction.at + CONFIG.playerZ + 1;
@@ -919,6 +985,40 @@ test('real terrain textures follow the level environment and the sun stays fixed
   assert.ok(new Set(samples.map((sample) => Math.round(sample.x))).size > 2);
 });
 
+test('levels use matching lighting and the night level has stars and headlights', () => {
+  const day = levelLighting(LEVEL_THEMES[3]);
+  const night = levelLighting(LEVEL_THEMES[7]);
+  const dusk = levelLighting(LEVEL_THEMES[8]);
+  assert.equal(LEVEL_THEMES[7].lighting, 'night');
+  assert.equal(LEVEL_THEMES[7].terrain, 'sand');
+  assert.ok(night.ambient < day.ambient / 4);
+  assert.ok(night.sun < day.sun / 4);
+  assert.equal(night.sunVisible, false);
+  assert.equal(night.clouds, 0);
+  assert.ok(night.stars > 50);
+  assert.equal(night.headlights, 1);
+  assert.ok(dusk.headlights > 0 && dusk.headlights < night.headlights);
+  assert.ok(levelLighting(LEVEL_THEMES[1]).fogFar < day.fogFar);
+  assert.ok(levelLighting(LEVEL_THEMES[6]).sunHeight < day.sunHeight);
+  assert.match(trackNote(8), /night/);
+  assert.match(trackScene(8), /night-star/);
+  const car = createCar();
+  assert.equal(car.headlights.visible, false);
+  setCarLighting(car, night.headlights);
+  assert.equal(car.headlights.visible, true);
+  assert.equal(car.headlights.children.length, 2);
+  assert.ok(car.headlightMaterial.opacity > 0.5);
+  assert.ok(car.headlights.children[0]!.scale.y > 15);
+  setCarLighting(car, 0);
+  assert.equal(car.headlights.visible, false);
+  assert.equal(car.headlightMaterial.opacity, 0);
+  const texture = headlightTexture();
+  const data = texture.image.data;
+  assert.ok(data);
+  assert.ok(data[3] === 0);
+  assert.ok(data.some((value, index) => index % 4 === 3 && value > 100));
+});
+
 test('terrain hills are radial mounds without flat square surfaces over the road', () => {
   const road = new Road();
   const hills = road.group.getObjectByName('real-hills');
@@ -1005,6 +1105,58 @@ test('held fire uses a cooldown and destroys an enemy for 10 bonus points', () =
   assert.equal(enemy.active, false);
   assert.equal(game.bonusScore, CONFIG.enemyScore);
   assert.ok(game.events.includes('enemy'));
+});
+
+test('player shots use their visible path and stronger enemies take multiple hits', () => {
+  assert.equal(
+    projectileHitsEnemy(
+      { x: 10, z: 4 },
+      { x: 10, z: 0 },
+      { x: 10, z: 2 },
+      { x: 10, z: 2, heading: 0 },
+    ),
+    true,
+  );
+  assert.equal(
+    projectileHitsEnemy(
+      { x: 13, z: 4 },
+      { x: 13, z: 0 },
+      { x: 10, z: 2 },
+      { x: 10, z: 2, heading: 0 },
+    ),
+    false,
+  );
+  const game = new GameModel(() => 0.5);
+  game.start();
+  game.enemyTimer = Infinity;
+  game.pickupNext = Infinity;
+  game.turboNext = Infinity;
+  const enemy = game.enemies[0]!;
+  enemy.active = true;
+  enemy.x = 0;
+  enemy.target = 0;
+  enemy.speed = 0;
+  enemy.timer = Infinity;
+  enemy.fireTimer = Infinity;
+  enemy.variant = 2;
+  enemy.health = 3;
+  enemy.maxHealth = 3;
+  for (const health of [2, 1, 0]) {
+    enemy.z = -10;
+    const bullet = game.bullets[0]!;
+    bullet.active = true;
+    bullet.x = 0;
+    bullet.z = -8;
+    bullet.vx = 0;
+    delete bullet.launch;
+    game.step(0.05, emptyControls());
+    assert.equal(enemy.health, health);
+    assert.equal(enemy.active, health > 0);
+    assert.equal(bullet.active, false);
+    assert.equal(enemy.hitFlash > 0, health > 0);
+  }
+  assert.equal(game.enemyKills, 1);
+  assert.equal(game.bonusScore, CONFIG.enemyScore);
 });
 
 test('pickup multipliers double, cap, and award points for every pickup', () => {
@@ -2445,6 +2597,23 @@ test('tracks split progressively and wrap over and under with circular previews'
     roadCenter(RACE_DISTANCE / 4, 1, 3),
     trackCenter(RACE_DISTANCE / 4, 3, RACE_DISTANCE),
   );
+});
+
+test('course previews map actual surface sections, splits and scenery', () => {
+  const open = trackScene(1);
+  assert.doesNotMatch(open, /course-split/);
+  assert.match(open, /course-scenery/);
+  assert.match(open, /start-marker/);
+  assert.equal(trackSurface(1), 'asphalt');
+  const gravel = levelRoadPatches(4).find((patch) => patch.kind === 'gravel')!;
+  const preview = trackScene(4);
+  assert.match(preview, /surface-gravel/);
+  assert.ok(preview.includes(`data-start="${Math.round(gravel.at)}"`));
+  assert.equal((preview.match(/class="split-marker"/g) ?? []).length, 3);
+  assert.match(trackScene(6), /surface-snow/);
+  assert.match(trackScene(8), /surface-sand/);
+  assert.match(trackScene(8), /course-water/);
+  assert.match(trackSurface(6), /asphalt.*gravel.*snow/);
 });
 
 test('rear opponents keep their speed when the player accelerates or brakes', () => {

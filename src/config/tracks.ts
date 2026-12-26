@@ -217,7 +217,7 @@ function trackSamples(level: number): {
   return result;
 }
 
-function trackPosition(
+export function trackPosition(
   distance: number,
   level: number,
   totalDistance: number,

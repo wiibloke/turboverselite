@@ -120,7 +120,7 @@ export function getHazard(model: GameModel): Hazard | undefined {
       detail: `CHOOSE LEFT OR RIGHT • ${split.lanes} LANES`,
       icon: icons.split,
     };
-  const junction = model.upcomingJunction;
+  const junction = model.junctionAhead;
   if (junction) {
     const transition = junctionTransition(junction, model.environment);
     if (!transition) return undefined;

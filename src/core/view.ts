@@ -36,6 +36,7 @@ import { Road } from '../environment/road.ts';
 import { SciFiLandscape } from '../environment/scifi.ts';
 import { createCar, setCarEnvironment, setCarLighting } from '../player/car.ts';
 import { VisualEffects } from '../effects/visuals.ts';
+import { WorldRipple } from '../effects/world-ripple.ts';
 import { renderQuality } from './quality.ts';
 import { cameraFraming, cameraTracking, sunPosition } from './camera.ts';
 import { levelLighting } from './lighting.ts';
@@ -74,6 +75,7 @@ export class GameView {
   );
   private readonly headlightTarget = new Object3D();
   private readonly effects = new VisualEffects();
+  private readonly worldRipple = new WorldRipple();
   private readonly reflectionGenerator = new PMREMGenerator(this.renderer);
   private readonly room = new RoomEnvironment();
   private readonly reflections = this.reflectionGenerator.fromScene(
@@ -197,7 +199,11 @@ export class GameView {
     this.resize();
   }
 
-  setEnvironment(environment: Environment): void {
+  setEnvironment(
+    environment: Environment,
+    transition = false,
+    reducedMotion = false,
+  ): void {
     if (environment === this.environment) return;
     this.environment = environment;
     const sciFi = this.environment === 'sci-fi';
@@ -213,6 +219,7 @@ export class GameView {
     this.fill.color.setHex(sciFi ? 0x9e78ff : 0x8ccfff);
     this.applyTheme();
     this.effects.switchWorld();
+    if (transition) this.worldRipple.start(environment, reducedMotion);
   }
 
   update(model: GameModel, dt: number): void {
@@ -401,7 +408,8 @@ export class GameView {
         (enemy.target < enemy.x ? 0.13 : enemy.target > enemy.x ? -0.13 : 0);
     }
     this.effects.update(model, dt);
-    this.renderer.render(this.scene, this.camera);
+    this.worldRipple.update(dt);
+    this.worldRipple.render(this.renderer, this.scene, this.camera);
   }
 
   dispose(): void {
@@ -432,6 +440,7 @@ export class GameView {
     this.reflections.dispose();
     this.reflectionGenerator.dispose();
     this.room.dispose();
+    this.worldRipple.dispose();
     this.skyTexture.dispose();
     this.sciFi.nebula.dispose();
     this.sunGlow.material.map?.dispose();

@@ -95,9 +95,11 @@ the branch and add damage on contact.
   splits or jumps occupy their usual positions; HUD hints identify the changing
   lane without showing overhead posts on a route that does not change worlds.
 - World transitions use overhead signs that show only REAL or SCI-FI in
-  large earthy or neon lettering, positioned over the lane that changes worlds.
-  They appear only when the currently driven route changes worlds and disappear
-  after the junction. Sci-fi keeps the neon road and hard shoulder but
+  large earthy or neon lettering, positioned in front of the gantry over the
+  lane that changes worlds. They appear only when the currently driven route
+  changes worlds and disappear after the junction. Crossing between worlds
+  sends a short screen-wide ripple through the scene; reduced-motion settings
+  use a softer tint instead. Sci-fi keeps the neon road and hard shoulder but
   replaces the landscape with an original procedural nebula, floating buildings,
   and floating tree islands lit by vertical neon strips.
 - Wide road sections reward risky outer-lane driving with bonus points; steer

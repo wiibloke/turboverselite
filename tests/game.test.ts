@@ -99,6 +99,10 @@ import {
   fireworkBurst,
 } from '../src/effects/visuals.ts';
 import {
+  WorldRipple,
+  WORLD_RIPPLE_DURATION,
+} from '../src/effects/world-ripple.ts';
+import {
   jingleNotes,
   musicNote,
   musicChannels,
@@ -586,18 +590,30 @@ test('world transition signs are overhead and only label the changing route', ()
   const gantry = group.getObjectByName('junction-gantry');
   assert.ok(gantry);
   assert.equal(gantry.visible, true);
-  assert.equal(group.getObjectByName('transition-sci-fi')?.visible, true);
-  assert.equal(group.getObjectByName('transition-real')?.visible, false);
+  const sciFi = group.getObjectByName('transition-sci-fi');
+  const real = group.getObjectByName('transition-real');
+  const beam = group.getObjectByName('gantry-beam');
+  const leftPost = group.getObjectByName('gantry-left-post');
+  const rightPost = group.getObjectByName('gantry-right-post');
+  assert.ok(sciFi && real && beam && leftPost && rightPost);
+  for (const label of [sciFi, real]) {
+    assert.ok(label.position.y > beam.position.y);
+    assert.ok(label.position.z > beam.position.z + beam.scale.z / 2);
+    assert.ok(label.position.z > leftPost.position.z + leftPost.scale.z / 2);
+    assert.ok(label.position.z > rightPost.position.z + rightPost.scale.z / 2);
+  }
+  assert.equal(sciFi.visible, true);
+  assert.equal(real.visible, false);
   road.update(junction.at - 50 + CONFIG.playerZ);
   assert.equal(gantry.visible, false);
-  assert.equal(group.getObjectByName('transition-sci-fi')?.visible, false);
+  assert.equal(sciFi.visible, false);
   road.setEnvironment('sci-fi');
   road.update(junction.at - 50 + CONFIG.playerZ, [], 1, [], 0, [], 1, -8);
   assert.equal(gantry.visible, false);
   road.update(junction.at - 50 + CONFIG.playerZ);
   assert.equal(gantry.visible, true);
-  assert.equal(group.getObjectByName('transition-sci-fi')?.visible, false);
-  assert.equal(group.getObjectByName('transition-real')?.visible, true);
+  assert.equal(sciFi.visible, false);
+  assert.equal(real.visible, true);
   road.update(junction.at + CONFIG.playerZ + 1);
   assert.equal(gantry.visible, false);
   assert.equal(
@@ -614,6 +630,34 @@ test('world transition signs are overhead and only label the changing route', ()
   assert.equal(game.upcomingJunction?.at, junction.at);
   game.distance = junction.at + CONFIG.playerZ + 1;
   assert.equal(game.upcomingJunction, undefined);
+});
+
+test('screen ripples run once per transition and restart without stale progress', () => {
+  const ripple = new WorldRipple();
+  assert.equal(ripple.active, false);
+  assert.equal(ripple.progress, 1);
+  ripple.start('sci-fi');
+  assert.equal(ripple.active, true);
+  assert.equal(ripple.progress, 0);
+  ripple.update(-1);
+  assert.equal(ripple.progress, 0);
+  ripple.update(WORLD_RIPPLE_DURATION / 2);
+  assert.equal(ripple.progress, 0.5);
+  ripple.start('real');
+  assert.equal(ripple.progress, 0);
+  ripple.update(WORLD_RIPPLE_DURATION);
+  assert.equal(ripple.active, false);
+  assert.equal(ripple.progress, 1);
+  ripple.update(1);
+  assert.equal(ripple.progress, 1);
+  ripple.start('sci-fi', true);
+  assert.equal(ripple.active, true);
+  ripple.update(WORLD_RIPPLE_DURATION / 2);
+  assert.equal(ripple.active, false);
+  ripple.start('real');
+  ripple.update(WORLD_RIPPLE_DURATION / 2);
+  assert.equal(ripple.active, true);
+  ripple.dispose();
 });
 
 test('sci-fi scenery uses original floating islands, neon strips and futuristic buildings', () => {

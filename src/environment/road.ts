@@ -1463,7 +1463,7 @@ export class Road {
       for (const target of ['real', 'sci-fi'] as const) {
         const label = worldSign(target);
         label.name = `transition-${target}`;
-        label.position.set(0, 6.2, -8);
+        label.position.set(0, 6.2, -7.45);
         label.visible = false;
         labels.push(label);
         gantry.add(label);

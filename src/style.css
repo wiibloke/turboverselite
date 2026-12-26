@@ -83,19 +83,6 @@ main {
     #07132644 100%
   );
 }
-@keyframes world-switch {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  40% {
-    opacity: 0.55;
-  }
-}
-#game[data-world-transition='true'] #viewport::after {
-  background: radial-gradient(ellipse at center, #8df3ff88, #3269a366);
-  animation: world-switch 0.7s ease;
-}
 #hud {
   position: absolute;
   z-index: 5;

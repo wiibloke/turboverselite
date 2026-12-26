@@ -917,14 +917,12 @@ if (view) {
     if (touchPanel)
       touchPanel.hidden = model.status !== 'playing' || controlMode !== 'touch';
     if (gameView.environment !== model.environment)
-      gameView.setEnvironment(model.environment);
+      gameView.setEnvironment(
+        model.environment,
+        model.events.includes('world'),
+        reducedMotion?.matches,
+      );
     gameView.update(model, wallDt);
-    if (model.events.includes('world') && game) {
-      game.dataset.worldTransition = 'true';
-      window.setTimeout(() => {
-        if (game) game.dataset.worldTransition = 'false';
-      }, 700);
-    }
     if (model.events.includes('shoot')) audio.playerFire();
     if (model.events.includes('enemy-shoot'))
       audio.enemyFire(model.lastEnemyFire ?? 'bullet');

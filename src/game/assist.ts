@@ -13,7 +13,7 @@ const settings = {
   off: { drift: 1, edge: 1, recovery: 0 },
   low: { drift: 0.95, edge: 0.9, recovery: 0.55 },
   medium: { drift: 0.9, edge: 0.9, recovery: 1.1 },
-  high: { drift: 0.85, edge: 0.9, recovery: 1.65 },
+  high: { drift: 0.8, edge: 0.9, recovery: 2.2 },
 } satisfies Record<
   SteerAssist,
   { drift: number; edge: number; recovery: number }
@@ -21,6 +21,10 @@ const settings = {
 
 export function steerAssistDrift(assist: SteerAssist): number {
   return settings[assist].drift;
+}
+
+export function steerAssistAmount(assist: SteerAssist): number {
+  return 1 - settings[assist].drift;
 }
 
 export function steerAssistCorrection(

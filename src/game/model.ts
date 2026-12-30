@@ -57,12 +57,9 @@ import {
 } from '../config/game.ts';
 import {
   DEFAULT_STEER_ASSIST,
-  DEFAULT_ACCELERATION_ASSIST,
-  accelerationAssistSettings,
   steerAssistCorrection,
   steerAssistDrift,
   type SteerAssist,
-  type AccelerationAssist,
 } from './assist.ts';
 import { timeBonusAnimation, timeBonusSeconds } from './time-bonus.ts';
 import {
@@ -263,7 +260,6 @@ export class GameModel {
   steeringVelocity = 0;
   assistVelocity = 0;
   steerAssist: SteerAssist = DEFAULT_STEER_ASSIST;
-  accelerationAssist: AccelerationAssist = DEFAULT_ACCELERATION_ASSIST;
   damage = 0;
   bonusScore = 0;
   distancePoints = 0;
@@ -739,6 +735,7 @@ export class GameModel {
   }
 
   get cornerDrift(): number {
+    if (this.speed <= 0 && this.turboPower <= 0) return 0;
     const track = this.track;
     const drift =
       roadCurvature(this.distance - CONFIG.playerZ, this.level) *
@@ -1321,14 +1318,12 @@ export class GameModel {
       }
       return;
     }
-    const assist = accelerationAssistSettings(this.accelerationAssist);
-    const automatic = assist.gears && !controls.brake;
-    const accelerating = controls.accelerate || automatic;
+    const accelerating = controls.accelerate && !controls.brake;
     const targetSpeed = controls.brake
       ? CONFIG.brakingSpeed
       : accelerating
         ? CONFIG.maxSpeed
-        : assist.coast;
+        : 0;
     this.speed = approach(
       this.speed,
       targetSpeed,
@@ -1561,11 +1556,14 @@ export class GameModel {
       direction,
       assistEnabled,
     );
-    this.assistVelocity = approach(
-      this.assistVelocity,
-      correction,
-      CONFIG.steerAssistResponse * dt,
-    );
+    this.assistVelocity =
+      this.steerAssist === 'off'
+        ? 0
+        : approach(
+            this.assistVelocity,
+            correction,
+            CONFIG.steerAssistResponse * dt,
+          );
     this.playerX +=
       (this.steeringVelocity * steering + this.assistVelocity) * dt;
     this.playerX += this.cornerDrift * dt;
@@ -2486,12 +2484,7 @@ export class GameModel {
       if (world >= this.jump.at + this.jump.length) {
         this.land(this.jump.surface, world, landingLength(this.jump.surface));
         this.jump = undefined;
-      } else if (
-        (!controls.accelerate &&
-          !accelerationAssistSettings(this.accelerationAssist).gears) ||
-        controls.brake
-      )
-        this.failJump();
+      } else if (!controls.accelerate || controls.brake) this.failJump();
       return;
     }
     const jump = this.levelJumps.find(
@@ -2510,8 +2503,7 @@ export class GameModel {
       (this.turboPower < 0.5 &&
         (this.speedMultiplier < jump.required ||
           this.speed < CONFIG.jumpTakeoffSpeed)) ||
-      (!controls.accelerate &&
-        !accelerationAssistSettings(this.accelerationAssist).gears) ||
+      !controls.accelerate ||
       controls.brake
     ) {
       this.failJump(jump);

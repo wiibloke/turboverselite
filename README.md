@@ -34,9 +34,9 @@ is never used.
 Up accelerates through six gears (1×, 2×, 3×, 4×, 6× and 8×); down brakes.
 The car moves slightly forward as speed builds and back when braking or losing
 speed after an impact. Collisions and enemy fire drop gears according to severity.
-Acceleration assist defaults to Low. Off requires holding accelerate; Low
-crawls when released; Medium cruises at normal speed; High automatically
-accelerates and shifts all gears while braking remains manual.
+Hold accelerate to move and shift gears; releasing it coasts to a stop.
+There is no acceleration assist. Steering assist defaults to Off; Low, Medium
+and High provide at most 5%, 10% and 15% assistance near the road edge.
 
 Camera views cycle from almost top-down to close behind (default), and
 steering wheel. Camera changes ease smoothly; the steering-wheel view includes

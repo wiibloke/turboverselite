@@ -24,6 +24,31 @@ const final2 = new URL(
   '../../Music/In Game/Final Tracks-2.mp3',
   import.meta.url,
 ).href;
+const requests = new Map<string, Promise<ArrayBuffer>>();
+
+function trackData(url: string): Promise<ArrayBuffer> {
+  let request = requests.get(url);
+  if (!request) {
+    request = fetch(url)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.arrayBuffer();
+      })
+      .catch((error: unknown) => {
+        requests.delete(url);
+        throw error;
+      });
+    requests.set(url, request);
+  }
+  return request;
+}
+
+export function preloadRaceTrack(level: number): void {
+  const url = raceTrack(level);
+  void trackData(url).catch((error: unknown) => {
+    console.warn('In-game music could not preload:', url, error);
+  });
+}
 
 export function raceTrack(level: number): string {
   const pair =
@@ -61,12 +86,8 @@ export class RaceMusic {
     this.stop();
     this.offset = 0;
     this.buffer = undefined;
-    void fetch(url)
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.arrayBuffer();
-      })
-      .then((data) => this.context.decodeAudioData(data))
+    void trackData(url)
+      .then((data) => this.context.decodeAudioData(data.slice(0)))
       .then((buffer) => {
         if (token !== this.token) return;
         this.buffer = buffer;

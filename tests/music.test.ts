@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { raceTrack } from '../src/audio/tracks.ts';
+import { preloadRaceTrack, raceTrack, RaceMusic } from '../src/audio/tracks.ts';
 import { soundLayers } from '../src/audio/arcade.ts';
+import { HomeMusic } from '../src/audio/home.ts';
 
 test('combat sounds have distinct layered attacks, bodies and tails', () => {
   for (const kind of [
@@ -74,4 +75,74 @@ test('each level uses the named music stage and alternates supplied tracks', () 
       .size,
     8,
   );
+});
+
+test('race music preloads once and starts after decoding when the race is active', async (t) => {
+  let requests = 0;
+  let decodes = 0;
+  let starts = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests++;
+    return new Response(new Uint8Array([1, 2, 3]));
+  });
+  const source = {
+    buffer: undefined as AudioBuffer | undefined,
+    loop: false,
+    connect: () => {},
+    disconnect: () => {},
+    start: () => {
+      starts++;
+    },
+    stop: () => {},
+  };
+  const context = {
+    currentTime: 0,
+    createBufferSource: () => source,
+    decodeAudioData: async (data: ArrayBuffer) => {
+      decodes++;
+      assert.equal(data.byteLength, 3);
+      return { duration: 10 } as AudioBuffer;
+    },
+  } as unknown as AudioContext;
+  preloadRaceTrack(1);
+  const music = new RaceMusic(context, {} as AudioNode);
+  music.setLevel(1);
+  music.setPlaying(true);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(requests, 1);
+  assert.equal(decodes, 1);
+  assert.equal(starts, 1);
+  assert.equal(source.loop, true);
+  music.dispose();
+});
+
+test('intro music recovers from a blocked autoplay on the first gesture', async () => {
+  let attempts = 0;
+  const audio = {
+    volume: 0.45,
+    currentTime: 0,
+    preload: '' as const,
+    paused: true,
+    ended: false,
+    muted: false,
+    play: async () => {
+      attempts++;
+      if (attempts === 1)
+        throw Object.assign(new Error('blocked'), { name: 'NotAllowedError' });
+      audio.paused = false;
+    },
+    pause: () => {
+      audio.paused = true;
+    },
+  };
+  const music = new HomeMusic(audio);
+  music.play();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(audio.muted, true);
+  assert.equal(music.needsGesture, true);
+  music.enable();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(audio.muted, false);
+  assert.equal(audio.paused, false);
+  assert.equal(music.needsGesture, false);
 });

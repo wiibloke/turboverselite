@@ -1,5 +1,5 @@
 import type { EnemyAmmoKind } from '../config/game.ts';
-import { RaceMusic } from './tracks.ts';
+import { preloadRaceTrack, RaceMusic } from './tracks.ts';
 import {
   DEFAULT_AUDIO_VOLUMES,
   volumeLevel,
@@ -356,6 +356,7 @@ export class ArcadeAudio {
   private echo: DelayNode | undefined;
   private echoGain: GainNode | undefined;
   private raceMusic: RaceMusic | undefined;
+  private level = 1;
 
   setSpace(active: boolean): void {
     if (this.space === active) return;
@@ -382,7 +383,13 @@ export class ArcadeAudio {
   }
 
   setLevel(level: number): void {
+    this.level = level;
+    preloadRaceTrack(level);
     this.raceMusic?.setLevel(level);
+  }
+
+  preload(): void {
+    preloadRaceTrack(this.level);
   }
 
   setVolumes(volumes: AudioVolumes): void {
@@ -423,6 +430,7 @@ export class ArcadeAudio {
       this.musicGain.connect(compressor).connect(this.context.destination);
       this.effectsGain.connect(this.context.destination);
       this.raceMusic = new RaceMusic(this.context, this.musicGain);
+      this.raceMusic.setLevel(this.level);
       this.echo = this.context.createDelay(1);
       this.echo.delayTime.value = 0.28;
       const echoFeedback = this.context.createGain();
@@ -510,7 +518,7 @@ export class ArcadeAudio {
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     }
-    if (this.context.state === 'suspended') {
+    if (this.context.state !== 'running' && this.context.state !== 'closed') {
       void this.context.resume().catch((error: unknown) => {
         console.warn('Audio could not resume:', error);
       });

@@ -134,9 +134,6 @@ import {
 } from '../src/core/quality.ts';
 import {
   DEFAULT_STEER_ASSIST,
-  DEFAULT_ACCELERATION_ASSIST,
-  readAccelerationAssist,
-  accelerationAssistSettings,
   readSteerAssist,
   steerAssistCorrection,
   steerAssistDrift,
@@ -226,6 +223,13 @@ function advance(
   for (let i = 0; i < seconds * 60; i++) model.step(1 / 60, controls);
 }
 
+function cruise(model: GameModel, seconds: number, hz = 60): void {
+  for (let i = 0; i < seconds * hz; i++) {
+    model.speed = CONFIG.baseSpeed + CONFIG.deceleration / hz;
+    model.step(1 / hz, emptyControls());
+  }
+}
+
 function setRaceTime(model: GameModel, time: number): void {
   model.elapsed = time;
   model.distance = time * RACE_PACE + CONFIG.playerZ;
@@ -239,71 +243,82 @@ function beforeJump(model: GameModel, time: number): void {
 test('starts, scrolls and steers across the road', () => {
   const game = new GameModel(() => 0.5);
   game.start();
-  game.accelerationAssist = 'medium';
-  advance(game, 0.6, { ...emptyControls(), right: true });
+  advance(game, 0.6, { ...emptyControls(), right: true, accelerate: true });
   assert.ok(game.distance > 8);
   assert.ok(game.playerX > 3);
-  advance(game, 1, { ...emptyControls(), left: true });
+  advance(game, 1, { ...emptyControls(), left: true, accelerate: true });
   assert.ok(game.playerX < -2);
 });
 
 test('straights stay stable and steering counters gentle outward corner drift', () => {
   const game = new GameModel(() => 0.5);
   game.start();
-  game.accelerationAssist = 'medium';
   game.enemyTimer = Infinity;
   game.pickupNext = Infinity;
   setRaceTime(game, 18);
-  advance(game, 8);
+  cruise(game, 8);
   assert.equal(game.playerX, 0);
   assert.equal(game.crashes, 0);
   const coasting = new GameModel(() => 0.5);
   const steering = new GameModel(() => 0.5);
   for (const model of [coasting, steering]) {
     model.start();
-    model.accelerationAssist = 'medium';
     model.enemyTimer = Infinity;
     model.pickupNext = Infinity;
     setRaceTime(model, 54);
   }
-  advance(coasting, 6);
-  advance(steering, 0.3, { ...emptyControls(), right: true });
-  advance(steering, 5.7);
+  cruise(coasting, 6);
+  for (let i = 0; i < 18; i++) {
+    steering.speed = CONFIG.baseSpeed;
+    steering.step(1 / 60, { ...emptyControls(), right: true });
+  }
+  cruise(steering, 5.7);
   assert.ok(coasting.playerX < -0.5);
   assert.ok(coasting.playerX > -4);
   assert.ok(steering.playerX - coasting.playerX > 2);
   assert.equal(coasting.crashes, 0);
 });
 
-test('steer assist defaults to low, scales corner drift and respects driver input', () => {
-  assert.equal(DEFAULT_STEER_ASSIST, 'low');
-  assert.equal(readSteerAssist(undefined), 'low');
-  assert.equal(readSteerAssist('invalid'), 'low');
+test('steer assist defaults to off and caps assistance at 5, 10 and 15 percent', () => {
+  assert.equal(DEFAULT_STEER_ASSIST, 'off');
+  assert.equal(readSteerAssist(undefined), 'off');
+  assert.equal(readSteerAssist('invalid'), 'off');
   for (const value of ['off', 'low', 'medium', 'high'] as const)
     assert.equal(readSteerAssist(value), value);
   assert.ok(steerAssistDrift('off') > steerAssistDrift('low'));
   assert.ok(steerAssistDrift('low') > steerAssistDrift('medium'));
   assert.ok(steerAssistDrift('medium') > steerAssistDrift('high'));
   assert.equal(steerAssistCorrection('off', 7, 8, 0), 0);
-  assert.equal(steerAssistDrift('high'), 1);
+  assert.equal(steerAssistDrift('off'), 1);
+  assert.equal(steerAssistDrift('low'), 0.95);
+  assert.equal(steerAssistDrift('medium'), 0.9);
+  assert.equal(steerAssistDrift('high'), 0.85);
   assert.ok(
     Math.abs(
-      steerAssistCorrection('high', 7, 8, 0) + 2.8 * ((7 / 8 - 0.7) / 0.3),
+      steerAssistCorrection('high', 8, 8, 0) + CONFIG.steerSpeed * 0.15,
     ) < 0.0001,
   );
-  assert.ok(steerAssistCorrection('low', 7, 8, 0) < 0);
+  assert.equal(
+    steerAssistCorrection('low', 8, 8, 0),
+    -CONFIG.steerSpeed * 0.05,
+  );
+  assert.equal(
+    steerAssistCorrection('medium', 8, 8, 0),
+    -CONFIG.steerSpeed * 0.1,
+  );
+  assert.ok(steerAssistCorrection('low', 7.8, 8, 0) < 0);
   assert.ok(
-    steerAssistCorrection('medium', 7, 8, 0) <
-      steerAssistCorrection('low', 7, 8, 0),
+    steerAssistCorrection('medium', 7.8, 8, 0) <
+      steerAssistCorrection('low', 7.8, 8, 0),
   );
   assert.ok(
-    steerAssistCorrection('high', 7, 8, 0) <
-      steerAssistCorrection('medium', 7, 8, 0),
+    steerAssistCorrection('high', 7.8, 8, 0) <
+      steerAssistCorrection('medium', 7.8, 8, 0),
   );
   assert.equal(steerAssistCorrection('high', 7, 8, 1), 0);
   assert.equal(steerAssistCorrection('high', 7, 8, 0, false), 0);
   assert.equal(steerAssistCorrection('high', 0, 8, 0), 0);
-  assert.ok(steerAssistCorrection('high', -7, 8, 0) > 0);
+  assert.ok(steerAssistCorrection('high', -7.8, 8, 0) > 0);
 });
 
 test('steering builds lateral grip, releases smoothly and retains the chosen assist between runs', () => {
@@ -948,11 +963,10 @@ test('race travel is 15 percent slower without changing gears or mini-game pace'
     game.enemyTimer = Infinity;
     game.pickupNext = Infinity;
     game.turboNext = Infinity;
-    game.accelerationAssist = 'medium';
     game.speedMultiplier = gear;
     const before = game.distance;
     const elapsed = game.elapsed;
-    game.step(0.05, emptyControls());
+    game.step(0.05, { ...emptyControls(), accelerate: true });
     assert.equal(game.speedMultiplier, gear);
     assert.ok(
       Math.abs(
@@ -1004,6 +1018,8 @@ test('turbo caps corner drift so sharp map corners remain steerable', () => {
   game.start();
   game.level = 20;
   game.steerAssist = 'off';
+  game.speed = CONFIG.maxSpeed;
+  game.speedMultiplier = 8;
   let sharpest = 0;
   for (let world = 0; world < RACE_DISTANCE; world += 8)
     if (
@@ -2571,8 +2587,7 @@ test('acceleration and braking respond independently', () => {
 test('spawns three different enemies and moves them toward the player', () => {
   const game = new GameModel(() => 0.5);
   game.start();
-  game.accelerationAssist = 'medium';
-  advance(game, 7);
+  cruise(game, 7);
   assert.deepEqual(
     new Set(
       game.enemies
@@ -2584,7 +2599,7 @@ test('spawns three different enemies and moves them toward the player', () => {
   const enemy = game.enemies.find((item) => item.active);
   assert.ok(enemy);
   const z = enemy.z;
-  advance(game, 0.5);
+  cruise(game, 0.5);
   assert.ok(enemy.z > z);
 });
 
@@ -2924,18 +2939,18 @@ test('damage reaches 100, ends gameplay, and restart resets all state', () => {
 test('the 180-second target takes longer at 1x, shows a physical line and awards distance points', () => {
   const game = new GameModel(() => 0.5);
   game.start();
-  game.accelerationAssist = 'medium';
   game.enemyTimer = 1000;
   game.pickupNext = Infinity;
   game.turboNext = Infinity;
   for (let i = 0; i < (CONFIG.duration / CONFIG.raceSpeedScale - 2) * 60; i++) {
     game.playerX = 0;
+    game.speed = CONFIG.baseSpeed + CONFIG.deceleration / 60;
     game.step(1 / 60, emptyControls());
   }
   assert.equal(game.status, 'playing');
   assert.ok(game.finishZ < 0);
   game.playerX = 0;
-  advance(game, 2.1);
+  cruise(game, 2.1);
   assert.equal(game.status, 'complete');
   assert.ok(Math.abs(game.finishZ - CONFIG.playerZ) < 0.01);
   assert.ok(game.score >= 2900);
@@ -2999,12 +3014,13 @@ test('movement is frame-rate independent and fast pickups cannot tunnel through 
   first.start();
   second.start();
   for (const game of [first, second]) {
-    game.accelerationAssist = 'medium';
     game.enemyTimer = 1000;
     game.pickupNext = Infinity;
   }
-  for (let i = 0; i < 120; i++) first.step(1 / 60, emptyControls());
-  for (let i = 0; i < 60; i++) second.step(1 / 30, emptyControls());
+  for (let i = 0; i < 120; i++)
+    first.step(1 / 60, { ...emptyControls(), accelerate: true });
+  for (let i = 0; i < 60; i++)
+    second.step(1 / 30, { ...emptyControls(), accelerate: true });
   assert.ok(Math.abs(first.distance - second.distance) < 0.001);
   const pickup = first.pickups[0];
   assert.ok(pickup);
@@ -4060,29 +4076,7 @@ test('speed pickups advance through six gears from 1 to 8', () => {
   }
 });
 
-test('acceleration assist defaults to low and high shifts gears automatically', () => {
-  assert.equal(DEFAULT_ACCELERATION_ASSIST, 'low');
-  assert.equal(readAccelerationAssist(undefined), 'low');
-  assert.equal(readAccelerationAssist('off'), 'off');
-  assert.equal(readAccelerationAssist('high'), 'high');
-  assert.equal(readAccelerationAssist('invalid'), 'low');
-  assert.equal(readAccelerationAssist('medium'), 'medium');
-  assert.deepEqual(accelerationAssistSettings('off'), {
-    coast: 0,
-    gears: false,
-  });
-  assert.deepEqual(accelerationAssistSettings('low'), {
-    coast: 13,
-    gears: false,
-  });
-  assert.deepEqual(accelerationAssistSettings('medium'), {
-    coast: 25,
-    gears: false,
-  });
-  assert.deepEqual(accelerationAssistSettings('high'), {
-    coast: 43,
-    gears: true,
-  });
+test('acceleration never cruises or shifts without player input', () => {
   assert.equal(impactGearLoss(2), 1);
   assert.equal(impactGearLoss(4), 2);
   assert.equal(impactGearLoss(8), 3);
@@ -4092,15 +4086,17 @@ test('acceleration assist defaults to low and high shifts gears automatically', 
   game.enemyTimer = Infinity;
   game.pickupNext = Infinity;
   game.turboNext = Infinity;
-  game.accelerationAssist = 'high';
   for (let index = 0; index < 120; index++) game.step(0.05, emptyControls());
+  assert.equal(game.speed, 0);
+  assert.equal(game.speedMultiplier, 1);
+  for (let index = 0; index < 120; index++)
+    game.step(0.05, { ...emptyControls(), accelerate: true });
   assert.equal(game.speedMultiplier, 8);
   game.step(0.05, { ...emptyControls(), brake: true });
   assert.equal(game.speedMultiplier, 8);
   for (let index = 0; index < 13; index++)
     game.step(0.05, { ...emptyControls(), brake: true });
   assert.equal(game.speedMultiplier, 6);
-  game.accelerationAssist = 'off';
   for (let index = 0; index < 80; index++) game.step(0.05, emptyControls());
   assert.equal(game.speed, 0);
 });
@@ -4702,10 +4698,9 @@ test('successful jumps land on a short surface patch and show the matching icon'
 test('world pacing is slower while steering remains responsive', () => {
   const game = new GameModel(() => 0.5);
   game.start();
-  game.accelerationAssist = 'medium';
   game.enemyTimer = Infinity;
   game.pickupNext = Infinity;
-  advance(game, 1);
+  advance(game, 1, { ...emptyControls(), accelerate: true });
   assert.ok(
     Math.abs(game.distance - CONFIG.baseSpeed * RACE_WORLD_PACE) < 0.01,
   );

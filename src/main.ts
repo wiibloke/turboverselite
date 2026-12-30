@@ -10,12 +10,8 @@ import { formatRaceClock, formatScore } from './game/time-bonus.ts';
 import {
   DEFAULT_STEER_ASSIST,
   STEER_ASSIST_COOKIE,
-  DEFAULT_ACCELERATION_ASSIST,
-  ACCELERATION_ASSIST_COOKIE,
-  readAccelerationAssist,
   readSteerAssist,
   type SteerAssist,
-  type AccelerationAssist,
 } from './game/assist.ts';
 import {
   Keyboard,
@@ -190,15 +186,6 @@ const assistButtons = {
 };
 const steerAssistDescription = document.querySelector(
   '#steer-assist-description',
-);
-const accelerationButtons = {
-  off: document.querySelector<HTMLButtonElement>('#acceleration-off'),
-  low: document.querySelector<HTMLButtonElement>('#acceleration-low'),
-  medium: document.querySelector<HTMLButtonElement>('#acceleration-medium'),
-  high: document.querySelector<HTMLButtonElement>('#acceleration-high'),
-};
-const accelerationDescription = document.querySelector(
-  '#acceleration-assist-description',
 );
 const qualitySelect =
   document.querySelector<HTMLSelectElement>('#quality-select');
@@ -465,13 +452,13 @@ if (view) {
   } catch {
     model.steerAssist = DEFAULT_STEER_ASSIST;
     controlMessage.textContent =
-      'Steer assist could not be read; Low applies for this session.';
+      'Steer assist could not be read; Off applies for this session.';
   }
   const assistDescriptions: Record<SteerAssist, string> = {
     off: 'No automatic steering or edge correction. You control every correction.',
-    low: 'Very light edge correction. You handle most of the cornering.',
-    medium: 'Moderate edge correction with less corner drift.',
-    high: 'The previous Medium balance: gentle edge correction and reduced corner drift.',
+    low: '5% maximum assistance, only near the road edge.',
+    medium: '10% maximum assistance, only near the road edge.',
+    high: '15% maximum assistance, only near the road edge.',
   };
   function renderSteerAssist(): void {
     for (const [value, button] of Object.entries(assistButtons))
@@ -495,38 +482,6 @@ if (view) {
     });
   }
   renderSteerAssist();
-  const accelerationCookies = browserCookieStore(ACCELERATION_ASSIST_COOKIE);
-  try {
-    model.accelerationAssist = readAccelerationAssist(
-      accelerationCookies.read(),
-    );
-  } catch {
-    model.accelerationAssist = DEFAULT_ACCELERATION_ASSIST;
-  }
-  const accelerationDescriptions: Record<AccelerationAssist, string> = {
-    off: 'Hold accelerate to move. No automatic cruising.',
-    low: 'The car crawls when you release accelerate; hold it to shift gears.',
-    medium: 'Normal cruising and manual gear changes with accelerate.',
-    high: 'Automatically accelerates and shifts through all gears; brake to slow down.',
-  };
-  function renderAccelerationAssist(): void {
-    for (const [value, button] of Object.entries(accelerationButtons))
-      button?.setAttribute(
-        'aria-pressed',
-        String(value === model.accelerationAssist),
-      );
-    if (accelerationDescription)
-      accelerationDescription.textContent =
-        accelerationDescriptions[model.accelerationAssist];
-  }
-  for (const [value, button] of Object.entries(accelerationButtons)) {
-    button?.addEventListener('click', () => {
-      model.accelerationAssist = readAccelerationAssist(value);
-      saveSetting(accelerationCookies, model.accelerationAssist);
-      renderAccelerationAssist();
-    });
-  }
-  renderAccelerationAssist();
   const keyboard = new Keyboard();
   try {
     keyboard.layout = readKeyboardLayout(keyboardCookies.read());
@@ -755,6 +710,7 @@ if (view) {
     const definition = LEVELS[level - 1];
     if (!definition || !levelPreview || !levelList) return;
     selectedLevel = level;
+    audio.setLevel(level);
     levelList.hidden = true;
     levelPreview.hidden = false;
     levelPreview.dataset.level = String(level);
@@ -1080,6 +1036,7 @@ if (view) {
   introVolume?.addEventListener('change', () => saveAudio('intro'));
   effectsVolume?.addEventListener('change', () => saveAudio('effects'));
   renderAudio();
+  audio.preload();
   homeMusic.play();
   function syncIntroAudio(): void {
     if (!introAudio) return;
@@ -1175,6 +1132,18 @@ if (view) {
 
   function userActivity(event?: Event): void {
     lastInput = performance.now();
+    if (
+      model.status === 'playing' &&
+      event &&
+      [
+        'keydown',
+        'pointerdown',
+        'touchend',
+        'click',
+        'gamepadconnected',
+      ].includes(event.type)
+    )
+      audio.unlock();
     if (
       model.status === 'ready' &&
       (!event ||

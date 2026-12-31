@@ -43,6 +43,8 @@ import {
   CONTROL_COOKIE,
   CONTROL_MODE_COOKIE,
   TouchControls,
+  TILT_COOKIE,
+  readTilt,
   mergeControls,
   readHandedness,
   readControlMode,
@@ -644,6 +646,7 @@ if (view) {
   });
   const controlCookies = browserCookieStore(CONTROL_COOKIE);
   const modeCookies = browserCookieStore(CONTROL_MODE_COOKIE);
+  const tiltCookies = browserCookieStore(TILT_COOKIE);
   const orientationCookies = browserCookieStore(REMOTE_ORIENTATION_COOKIE);
   const device = initialDevice;
   if (game) game.dataset.device = device;
@@ -768,8 +771,26 @@ if (view) {
     controlMessage.textContent =
       'Cookie access is unavailable; controls still work for this session.';
   }
+  // Tilt is the default on iOS; it needs a motion permission granted from a tap.
+  const tiltDefault =
+    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let tiltSteer = tiltDefault;
+  let tiltReady = false;
+  try {
+    tiltSteer = readTilt(tiltCookies.read(), tiltDefault);
+  } catch {
+    tiltSteer = tiltDefault;
+  }
   function renderControls(): void {
     applyBindings();
+    touch.tilt = tiltSteer && tiltReady && controlMode === 'touch';
+    document
+      .querySelector('#tilt-on')
+      ?.setAttribute('aria-pressed', String(tiltSteer));
+    document
+      .querySelector('#tilt-off')
+      ?.setAttribute('aria-pressed', String(!tiltSteer));
     if (touchPanel) touchPanel.dataset.hand = handedness;
     if (touchPanel) touchPanel.dataset.mode = controlMode;
     modeKeyboard?.setAttribute(
@@ -960,6 +981,31 @@ if (view) {
     }
     renderControls();
   }
+  async function setTilt(value: boolean): Promise<void> {
+    const message = document.querySelector('#tilt-message');
+    tiltReady = value ? await TouchControls.requestTiltPermission() : tiltReady;
+    if (value && !tiltReady) {
+      if (message)
+        message.textContent =
+          'Motion access was denied or is unavailable. In Safari, allow Motion & Orientation access and try again.';
+      return;
+    }
+    if (message) message.textContent = '';
+    tiltSteer = value;
+    try {
+      tiltCookies.write(value ? 'on' : 'off');
+    } catch {
+      // Setting still applies for this session.
+    }
+    renderControls();
+  }
+  document.addEventListener('click', () => {
+    if (tiltSteer && !tiltReady && controlMode === 'touch')
+      void TouchControls.requestTiltPermission().then((ok) => {
+        tiltReady = ok;
+        renderControls();
+      });
+  });
   function setHand(value: Handedness): void {
     handedness = value;
     try {
@@ -1749,6 +1795,12 @@ if (view) {
     if (event.target === controlsPanel && !controlsDragStarted) closeControls();
     controlsDragStarted = false;
   });
+  document
+    .querySelector('#tilt-on')
+    ?.addEventListener('click', () => void setTilt(true));
+  document
+    .querySelector('#tilt-off')
+    ?.addEventListener('click', () => void setTilt(false));
   handLeft.addEventListener('click', () => setHand('left'));
   handRight.addEventListener('click', () => setHand('right'));
   modeKeyboard.addEventListener('click', () => setMode('keyboard'));
@@ -2286,7 +2338,7 @@ if (view) {
           : model.breaker.active
             ? `TUNNEL BREAKER • STEER TO COLLECT • ${Math.ceil(model.breaker.remaining)}s`
             : model.status === 'playing'
-              ? `${controlMode === 'touch' ? 'JOYSTICK STEER • ↑ GAS • ↓ BRAKE • HOLD FIRE' : controlMode === 'remote' ? 'D-PAD STEER • PLAY/PAUSE FIRE • BACK PAUSE' : controlMode === 'gamepad' ? (gamepad.kind === 'meta-quest' ? 'STICK STEER • LEFT TRIGGER GAS • RIGHT TRIGGER BRAKE • A / X FIRE' : 'LEFT STICK STEER • LB / L1 GAS • RB / R1 BRAKE • A / CROSS FIRE') : keyboard.layout === 'arrows' ? '← → STEER • ↑ GAS • ↓ BRAKE • SPACE FIRE' : 'O / P STEER • Q GAS • A BRAKE • SPACE FIRE'} • ${formatRaceClock(CONFIG.duration - model.realElapsed)}`
+              ? `${controlMode === 'touch' ? (touch.tilt ? 'TILT STEER • ↑ GAS • ↓ BRAKE • HOLD FIRE' : 'JOYSTICK STEER • ↑ GAS • ↓ BRAKE • HOLD FIRE') : controlMode === 'remote' ? 'D-PAD STEER • PLAY/PAUSE FIRE • BACK PAUSE' : controlMode === 'gamepad' ? (gamepad.kind === 'meta-quest' ? 'STICK STEER • LEFT TRIGGER GAS • RIGHT TRIGGER BRAKE • A / X FIRE' : 'LEFT STICK STEER • LB / L1 GAS • RB / R1 BRAKE • A / CROSS FIRE') : keyboard.layout === 'arrows' ? '← → STEER • ↑ GAS • ↓ BRAKE • SPACE FIRE' : 'O / P STEER • Q GAS • A BRAKE • SPACE FIRE'} • ${formatRaceClock(CONFIG.duration - model.realElapsed)}`
               : model.status === 'complete' && model.level < LEVELS.length
                 ? 'PRESS NEXT LEVEL TO CONTINUE'
                 : 'PRESS RESTART TO RACE AGAIN',

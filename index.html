@@ -656,6 +656,20 @@
             </div>
             <div id="touch-options" hidden>
               <p>Drag the joystick; hold the fire button to shoot.</p>
+              <p>
+                Tilt steering (iPhone): tilt the phone left and right like a
+                steering wheel. The pad then only pushes forward to accelerate
+                and pulls back to brake.
+              </p>
+              <div class="control-options">
+                <button id="tilt-off" type="button" aria-pressed="true">
+                  JOYSTICK STEER
+                </button>
+                <button id="tilt-on" type="button" aria-pressed="false">
+                  TILT STEER
+                </button>
+              </div>
+              <p id="tilt-message" role="status"></p>
               <p>Choose the hand for the fire button.</p>
               <div class="control-options">
                 <button id="hand-left" type="button" aria-pressed="false">

@@ -1266,6 +1266,63 @@ export class GameView {
     this.staticRenderPending = false;
   }
 
+  // Forces every shader, texture and buffer for the level (in both worlds) to
+  // compile/upload now, so nothing stalls once the race is running.
+  async prewarm(
+    level: number,
+    onProgress: (fraction: number, label: string) => void,
+  ): Promise<void> {
+    const original = this.environment;
+    const other: Environment = original === 'real' ? 'sci-fi' : 'real';
+    const nextFrame = () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const saved: [Object3D, boolean, boolean][] = [];
+    const revealAll = () => {
+      this.scene.traverse((object) => {
+        saved.push([object, object.visible, object.frustumCulled]);
+        object.visible = true;
+        object.frustumCulled = false;
+      });
+    };
+    const restore = () => {
+      for (const [object, visible, culled] of saved) {
+        object.visible = visible;
+        object.frustumCulled = culled;
+      }
+      saved.length = 0;
+    };
+    const warm = async (label: string, from: number, to: number) => {
+      onProgress(from, label);
+      await nextFrame();
+      revealAll();
+      try {
+        await this.renderer.compileAsync(this.scene, this.camera);
+        onProgress((from + to) / 2, label);
+        await nextFrame();
+        this.renderScene();
+      } finally {
+        restore();
+      }
+      onProgress(to, label);
+      await nextFrame();
+    };
+    onProgress(0, 'BUILDING TRACK');
+    await nextFrame();
+    this.level = level;
+    this.theme = this.road.setTheme(level);
+    this.applyTheme();
+    try {
+      await warm('COMPILING SHADERS', 0.1, 0.55);
+      this.setEnvironment(other);
+      await warm('LOADING SECOND WORLD', 0.55, 0.95);
+    } finally {
+      this.setEnvironment(original);
+    }
+    this.staticRenderPending = true;
+    onProgress(1, 'READY');
+    await nextFrame();
+  }
+
   renderStatic(): void {
     if (!this.staticRenderPending) return;
     this.renderScene();

@@ -44,7 +44,6 @@ import {
   roadCenter,
   roadPoint,
   roadWidth,
-  hillGrade,
   type Environment,
   type Jump,
   type LandingSurface,
@@ -2737,8 +2736,7 @@ export class GameModel {
 
   private updateTurbo(wallDt: number): void {
     const dt = Math.max(0, wallDt);
-    const grade = hillGrade(this.distance - CONFIG.playerZ, this.level);
-    this.turboRemaining = Math.max(0, this.turboRemaining - dt * (1 + 4 * Math.max(0, grade)));
+    this.turboRemaining = Math.max(0, this.turboRemaining - dt);
     const target =
       this.turboRemaining > 0
         ? Math.min(1, this.turboRemaining / CONFIG.turboRelease)

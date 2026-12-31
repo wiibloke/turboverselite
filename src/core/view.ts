@@ -34,15 +34,12 @@ import {
   splitProfile,
   roadCenter,
   roadPoint,
-  hillGrade,
-  hillElevation,
   tunnelSkyOccluded,
   breakerTunnel,
   type Environment,
   type LevelTheme,
 } from '../config/game.ts';
 import { GameModel } from '../game/model.ts';
-import { steerAssistAmount } from '../game/assist.ts';
 import { Road } from '../environment/road.ts';
 import { SciFiLandscape } from '../environment/scifi.ts';
 import {
@@ -912,8 +909,7 @@ export class GameView {
     this.camera.position.x =
       camera.x + (playerCenter - camera.x) * featureBlend;
     this.camera.position.y =
-      framing.y + (featureHeight - framing.y) * featureBlend +
-      hillElevation(visualDistance - CONFIG.playerZ, model.level) * (1 - featureBlend);
+      framing.y + (featureHeight - framing.y) * featureBlend;
     this.camera.position.z =
       framing.z + (featureDistance - framing.z) * featureBlend;
     if (launchMotion) {
@@ -924,12 +920,12 @@ export class GameView {
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(
       camera.lookX + (ahead.x - camera.lookX) * featureBlend,
-      1 + track.height * featureBlend + hillElevation(visualDistance - CONFIG.playerZ, model.level) * (1 - featureBlend) + (launchMotion?.progress ?? 0) * 8,
+      1 + track.height * featureBlend + (launchMotion?.progress ?? 0) * 8,
       cameraRearLookZ(this.cameraView, framing.zoom, featureBlend),
     );
     this.cameraTargetLook.set(
       camera.lookX + (ahead.x - camera.lookX) * featureBlend,
-      1 + track.height * featureBlend + hillElevation(visualDistance - CONFIG.playerZ, model.level) * (1 - featureBlend) + (launchMotion?.progress ?? 0) * 8,
+      1 + track.height * featureBlend + (launchMotion?.progress ?? 0) * 8,
       cameraRearLookZ(this.cameraView, framing.zoom, featureBlend),
     );
     this.cameraBasePosition.copy(this.camera.position);
@@ -941,7 +937,7 @@ export class GameView {
       !launch
     ) {
       const topDown = cameraTopDownFraming(width, height);
-      this.camera.position.y = topDown.y + hillElevation(visualDistance - CONFIG.playerZ, model.level);
+      this.camera.position.y = topDown.y;
       this.camera.position.z = topDown.z;
       this.camera.fov = 55;
       this.camera.updateProjectionMatrix();
@@ -1167,13 +1163,10 @@ export class GameView {
       model.levelConfig.bend,
       model.level,
     ).heading;
-    const guidance = model.demo ? 1 : steerAssistAmount(model.steerAssist);
     this.player.group.rotation.y =
-      heading * 0.8 * guidance +
+      heading * 0.8 +
       (track.active
-        ? splitHeading(playerWorld, model.level, model.splitBranch) *
-          0.75 *
-          guidance
+        ? splitHeading(playerWorld, model.level, model.splitBranch) * 0.75
         : 0) -
       (model.steeringVelocity / CONFIG.steerSpeed) * 0.18 +
       model.spinAngle;
@@ -1195,7 +1188,7 @@ export class GameView {
         ? -launchMotion.pitch
         : model.spaceReturn > 0 && !model.space.collision
           ? spaceReturnMotion(1 - model.spaceReturn, false).pitch
-          : -Math.atan(hillGrade(playerWorld, model.level));
+          : 0;
     if (model.breaker.active) {
       this.player.group.position.set(
         arenaOrigin.x + model.breaker.paddleX,

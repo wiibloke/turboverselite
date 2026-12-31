@@ -565,7 +565,7 @@ test('hyperspeed always uses a clear chase camera above the visible road', () =>
       const world = pickup + game.breakerTravelDistance;
       const height = splitProfile(world, level, 1, 'real').height;
       const framing = breakerChaseFraming(height);
-      assert.ok(framing.y - height >= CONFIG.tunnelCameraHeight - 0.0001);
+      assert.ok(framing.y - height >= CONFIG.tunnelCameraHeight);
       assert.ok(framing.z > CONFIG.playerZ + 5);
       assert.ok(framing.lookY > height);
     }

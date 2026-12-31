@@ -1,7 +1,7 @@
 import { trackCenter, trackFrame } from './tracks.ts';
 
 export const CONFIG = {
-  duration: 360,
+  duration: 180,
   timeBonusPerSecond: 10,
   roadWidth: 16,
   roadVariation: 1.5,
@@ -133,7 +133,6 @@ export const RACE_WORLD_PACE = CONFIG.worldPace * CONFIG.raceSpeedScale;
 export const RACE_PACE = CONFIG.baseSpeed * CONFIG.worldPace;
 export const RACE_DISTANCE = RACE_PACE * CONFIG.duration;
 const LEVEL_TIME_SCALE = CONFIG.duration / 90;
-export const COURSE_STRETCH = 2;
 export const SPLIT_TRANSITION = 110;
 export const SPEED_GEARS = [1, 2, 3, 4, 6, 8] as const;
 
@@ -928,10 +927,10 @@ export function levelRoadPatches(
 }
 
 export const JUNCTIONS = [
-  { id: 1300, at: 2600, side: -1, branch: 'sci-fi', main: 'real' },
-  { id: 1700, at: 3400, side: 1, branch: 'real', main: 'sci-fi' },
-  { id: 2200, at: 4400, side: -1, branch: 'sci-fi', main: 'real' },
-  { id: 2700, at: 5400, side: 1, branch: 'real', main: 'sci-fi' },
+  { id: 1300, at: 1300, side: -1, branch: 'sci-fi', main: 'real' },
+  { id: 1700, at: 1700, side: 1, branch: 'real', main: 'sci-fi' },
+  { id: 2200, at: 2200, side: -1, branch: 'sci-fi', main: 'real' },
+  { id: 2700, at: 2700, side: 1, branch: 'real', main: 'sci-fi' },
 ] as const;
 
 export interface Junction {
@@ -945,10 +944,10 @@ export interface Junction {
 const junctionSchedules = new Map<number, Junction[]>();
 
 export const WIDE_ZONES = [
-  { at: 1680, side: -1 },
-  { at: 3800, side: 1 },
-  { at: 4600, side: -1 },
-  { at: 5200, side: 1 },
+  { at: 840, side: -1 },
+  { at: 1900, side: 1 },
+  { at: 2300, side: -1 },
+  { at: 2600, side: 1 },
 ] as const;
 
 export type Environment = 'real' | 'sci-fi';
@@ -1246,8 +1245,7 @@ export function splitProfile(
       world >= item.at - SPLIT_TRANSITION &&
       world <= item.at + item.length + SPLIT_TRANSITION,
   );
-  const hill = hillElevation(world, level);
-  if (!zone) return { active: false, blend: 0, offset: 0, height: hill, lanes: 4 };
+  if (!zone) return { active: false, blend: 0, offset: 0, height: 0, lanes: 4 };
   const blend = Math.min(
     1,
     Math.max(0, (world - (zone.at - SPLIT_TRANSITION)) / SPLIT_TRANSITION),
@@ -1283,7 +1281,7 @@ export function splitProfile(
     active: true,
     blend: smooth,
     offset,
-    height: hill + height + flyover,
+    height: height + flyover,
     lanes: zone.lanes,
   };
 }
@@ -1346,14 +1344,6 @@ export function junctionSchedule(level: number): Junction[] {
         closest = at;
     }
     if (closest !== undefined) scheduled.push({ ...junction, at: closest });
-  }
-  const feature = splitSchedule(level).find((zone) => featureKind(level, zone.id, 'sci-fi') === 'flyover');
-  const entry = scheduled.find((junction) => junction.branch === 'sci-fi');
-  if (feature && entry) {
-    const target = feature.at - 150;
-    for (let delta = 0; delta <= 40; delta++)
-      if (safe(target - delta, 'sci-fi')) { entry.at = target - delta; break; }
-      else if (safe(target + delta, 'sci-fi')) { entry.at = target + delta; break; }
   }
   if (!scheduled.some((junction) => junction.branch === 'real')) {
     const sciFi = JUNCTIONS.find((junction) => junction.branch === 'sci-fi');
@@ -1490,31 +1480,7 @@ export function splitClearance(world: number, level: number): number {
 }
 
 export function groundHeight(world: number, level: number): number {
-  return hillElevation(world, level) - 0.12 - 6.38 * splitProfile(world, level, 1).blend;
-}
-
-export function flatLevel(level: number): boolean {
-  return (level >= 4 && level <= 6) || (level >= 18 && level <= 20);
-}
-
-export function hillElevation(world: number, level: number): number {
-  if (flatLevel(level)) return 0;
-  const p = Math.min(1, Math.max(0, world / RACE_DISTANCE));
-  if (level === 10) return 20 + Math.sin(p * Math.PI * 6) * 18 + Math.sin(p * Math.PI * 2) * 24;
-  if (level === 11) return p * 135 + Math.sin(p * Math.PI * 8) * 28;
-  if (level === 12) return 75 + p * 65 + Math.sin(p * Math.PI * 8) * 32;
-  if (level === 13) return 145 * (1 - p) + Math.sin(p * Math.PI * 8) * 30;
-  if (level >= 14 && level <= 17) {
-    const base = level === 14 ? 25 : level === 15 ? 45 : level === 16 ? 95 : 125;
-    const climb = level === 14 ? 95 : level === 15 ? 115 : level === 16 ? 30 : -105;
-    return base + p * climb + Math.sin(p * Math.PI * 8) * (level === 17 ? 35 : 28);
-  }
-  if (level <= 3) return 0;
-  return 10 + Math.sin(p * Math.PI * 6) * 12 + Math.sin(p * Math.PI * 12) * 2.64;
-}
-
-export function hillGrade(world: number, level: number): number {
-  return (hillElevation(world + 1, level) - hillElevation(world - 1, level)) / 2;
+  return -0.12 - 6.38 * splitProfile(world, level, 1).blend;
 }
 
 export function mainRoadBlend(blend: number): number {
@@ -1625,7 +1591,7 @@ export function enemyPressureSchedule(
 ): { start: number; peak: number; end: number }[] {
   const cached = enemyPressureSchedules.get(level);
   if (cached) return cached;
-  const targets = (level >= 6 ? [42, 94, 142] : [42, 112]).map((time) => time * COURSE_STRETCH);
+  const targets = level >= 6 ? [42, 94, 142] : [42, 112];
   const hazards = [
     ...levelJumpSchedule(level).map((jump) => jump.time ?? 0),
     ...junctionSchedule(level).map((junction) => junction.at / RACE_PACE),
@@ -1723,13 +1689,12 @@ export function pickupSchedule(
       slot += 1.5;
     schedule.push({ time: Math.min(CONFIG.duration - 5, slot), kind });
   }
-  const healthTargets = (
+  const healthTargets =
     healthPickupCount(level.id) === 1
       ? [75]
       : healthPickupCount(level.id) === 2
         ? [65, 130]
-        : [55, 105, 155]
-  ).map((time) => time * COURSE_STRETCH);
+        : [55, 105, 155];
   const hazards = [
     ...level.jumps.map((jump) => jump.time),
     ...junctionSchedule(level.id).map((junction) => junction.at / RACE_PACE),

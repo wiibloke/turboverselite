@@ -37,7 +37,6 @@ import {
   featureKind,
   featureWorld,
   groundHeight,
-  hillElevation,
   mainRoadBlend,
   shoreProfile,
   sceneryOffset,
@@ -266,13 +265,13 @@ function updateRoadRibbon(
     positions.setXYZ(
       i * 2,
       point.x - origin + (center - half) * cosine,
-      y + hillElevation(world, level),
+      y,
       point.z - (center - half) * sine,
     );
     positions.setXYZ(
       i * 2 + 1,
       point.x - origin + (center + half) * cosine,
-      y + hillElevation(world, level),
+      y,
       point.z - (center + half) * sine,
     );
     uv.setXY(i * 2, 0, world / 110);
@@ -332,13 +331,13 @@ function updateRibbon(
     positions.setXYZ(
       i * 2,
       point.x - origin.x + (center - half) * cosine,
-      y + hillElevation(world, level),
+      y,
       point.z - origin.z - (center - half) * sine,
     );
     positions.setXYZ(
       i * 2 + 1,
       point.x - origin.x + (center + half) * cosine,
-      y + hillElevation(world, level),
+      y,
       point.z - origin.z - (center + half) * sine,
     );
     uv.setXY(i * 2, 0, i / segments);
@@ -369,7 +368,7 @@ function updateRampRibbon(
     const cosine = Math.cos(point.heading);
     const sine = Math.sin(point.heading);
     const rise = Math.sin((progress * Math.PI) / 2);
-    const y = hillElevation(world, level) + 0.04 + rise * 0.28;
+    const y = 0.04 + rise * 0.28;
     positions.setXYZ(
       i * 2,
       point.x - origin.x - half * cosine,
@@ -1580,7 +1579,6 @@ export class Road {
         verge.receiveShadow = true;
         verge.frustumCulled = false;
         verge.name = 'road-verge';
-        verge.userData.side = side;
         this.group.add(verge);
         this.verges.push({
           mesh: verge,
@@ -1590,7 +1588,6 @@ export class Road {
         const edge = new Mesh(ribbon(segments), this.white);
         edge.frustumCulled = false;
         edge.name = 'road-edge';
-        edge.userData.side = side;
         this.group.add(edge);
         this.edges.push({
           mesh: edge,
@@ -3226,7 +3223,7 @@ export class Road {
       if (!segment) continue;
       const world = segment.center;
       const location = point(world, (lane * roadWidth(world)) / 4);
-      strip.marker.position.set(location.x, hillElevation(world, level) + 0.08, location.z);
+      strip.marker.position.set(location.x, 0.08, location.z);
       strip.marker.scale.x = 0.13 * (1 - blend / 0.15);
       strip.marker.scale.z = segment.depth;
       strip.marker.rotation.y = location.heading;

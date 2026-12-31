@@ -458,7 +458,7 @@ if (view) {
     off: 'No automatic steering or edge correction. You control every correction.',
     low: '5% maximum assistance, only near the road edge.',
     medium: '10% maximum assistance, only near the road edge.',
-    high: '20% maximum assistance, only near the road edge.',
+    high: '15% maximum assistance, only near the road edge.',
   };
   function renderSteerAssist(): void {
     for (const [value, button] of Object.entries(assistButtons))

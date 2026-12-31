@@ -257,7 +257,7 @@ test('straights stay stable and steering counters gentle outward corner drift', 
   game.pickupNext = Infinity;
   setRaceTime(game, 18);
   cruise(game, 8);
-  assert.ok(Math.abs(game.playerX) < 0.001);
+  assert.equal(game.playerX, 0);
   assert.equal(game.crashes, 0);
   const coasting = new GameModel(() => 0.5);
   const steering = new GameModel(() => 0.5);
@@ -292,10 +292,11 @@ test('steer assist defaults to off and caps assistance at 5, 10 and 15 percent',
   assert.equal(steerAssistDrift('off'), 1);
   assert.equal(steerAssistDrift('low'), 0.95);
   assert.equal(steerAssistDrift('medium'), 0.9);
-  assert.equal(steerAssistDrift('high'), 0.8);
+  assert.equal(steerAssistDrift('high'), 0.85);
   assert.ok(
-    Math.abs(steerAssistCorrection('high', 8, 8, 0) + CONFIG.steerSpeed * 0.2) <
-      0.0001,
+    Math.abs(
+      steerAssistCorrection('high', 8, 8, 0) + CONFIG.steerSpeed * 0.15,
+    ) < 0.0001,
   );
   assert.equal(
     steerAssistCorrection('low', 8, 8, 0),
@@ -1176,11 +1177,11 @@ test('every level has reachable SCI-FI and REAL junctions without split supports
       0,
       [],
       level.id,
-      entry.side * (roadWidth(entry.at) / 2 - 0.2),
+      entry.side * 8,
     );
     const group = road.group.getObjectByName(`road-junction-${entry.id}`);
     assert.ok(group?.visible);
-    assert.equal(group.getObjectByName('junction-gantry')?.visible, true, `level ${level.id} junction ${entry.at}`);
+    assert.equal(group.getObjectByName('junction-gantry')?.visible, true);
     assert.ok(
       !road.group.children.some(
         (child) =>
@@ -3173,7 +3174,7 @@ test('pickup schedules are sparse but provide enough speed before each level jum
     LEVELS.length + LEVELS.filter((level) => level.id % 3 === 1).length,
   );
   assert.ok(
-    hard.filter((item) => item.kind === 'speed' && item.time < 110).length >= 6,
+    hard.filter((item) => item.kind === 'speed' && item.time < 55).length >= 6,
   );
   assert.equal(junctionAt(JUNCTIONS[0]!.at)?.side, -1);
   assert.ok(
@@ -4247,7 +4248,7 @@ test('trees have immediate contact shadows as well as real shadow casting', () =
 
 test('campaign has twenty 180-second levels with progressive hazards', () => {
   assert.equal(LEVELS.length, 20);
-  assert.equal(CONFIG.duration, 360);
+  assert.equal(CONFIG.duration, 180);
   assert.equal(LEVELS[0]!.jumps.length, 0);
   assert.equal(LEVELS[1]!.jumps[0]!.required, 1);
   assert.equal(LEVELS[2]!.jumps[0]!.required, 2);
@@ -4378,7 +4379,7 @@ test('time bonuses use actual active time and animate seconds down while points 
   const game = new GameModel(() => 0.5);
   game.start();
   game.elapsed = CONFIG.duration - 0.01;
-  game.realElapsed = CONFIG.duration - 30;
+  game.realElapsed = 150;
   game.bonusScore = 50;
   game.step(0.05, emptyControls(), 0.05);
   assert.equal(game.status, 'complete');
@@ -4495,7 +4496,7 @@ test('road segments are clipped at jump edges instead of overlapping the gap', (
 
 test('road markings follow the local track heading', () => {
   const road = new Road();
-  road.update(RACE_DISTANCE * 0.12, [], 1, [], 0, [], 3);
+  road.update(100, [], 1, [], 0, [], 3);
   const dashes = road.group.children.filter(
     (child) => child.name === 'lane-divider',
   );
@@ -4567,7 +4568,6 @@ test('road ribbons share exact corner boundaries and smooth tangents', () => {
       Math.abs(
         previous.position.x + a.getX(0) - current.position.x - b.getX(end),
       ) < 0.001,
-      `strip ${i}: ${previous.position.x + a.getX(0) - current.position.x - b.getX(end)}`,
     );
     assert.ok(Math.abs(a.getZ(0) - b.getZ(end)) < 0.001);
   }
@@ -4575,10 +4575,9 @@ test('road ribbons share exact corner boundaries and smooth tangents', () => {
     const items = road.group.children.filter(
       (child) => child.name === name && child.visible,
     );
-    for (const side of [-1, 1]) for (let i = 1; i < items.filter(item=>item.userData.side===side).length; i++) {
-      const matching=items.filter(item=>item.userData.side===side);
-      const previous = matching[i - 1];
-      const current = matching[i];
+    for (let i = 2; i < items.length; i++) {
+      const previous = items[i - 2];
+      const current = items[i];
       if (!(previous instanceof Mesh) || !(current instanceof Mesh)) continue;
       const a = previous.geometry.getAttribute('position');
       const b = current.geometry.getAttribute('position');
@@ -4587,7 +4586,6 @@ test('road ribbons share exact corner boundaries and smooth tangents', () => {
         Math.abs(
           previous.position.x + a.getX(0) - current.position.x - b.getX(end),
         ) < 0.001,
-        `${name} ${i}: ${previous.position.x + a.getX(0) - current.position.x - b.getX(end)}`,
       );
       assert.ok(Math.abs(a.getZ(0) - b.getZ(end)) < 0.001);
     }

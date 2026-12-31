@@ -247,6 +247,11 @@ const pausePanel = document.querySelector<HTMLElement>('#pause-panel');
 const pauseResume = document.querySelector<HTMLButtonElement>('#pause-resume');
 const pauseExit = document.querySelector<HTMLButtonElement>('#pause-exit');
 const overlay = document.querySelector<HTMLElement>('#overlay');
+const loadingScreen = document.querySelector<HTMLElement>('#loading');
+const loadingBar = document.querySelector<HTMLElement>('#loading-bar');
+const loadingFill = document.querySelector<HTMLElement>('#loading-fill');
+const loadingTitle = document.querySelector<HTMLElement>('#loading-title');
+const loadingDetail = document.querySelector<HTMLElement>('#loading-detail');
 const title = document.querySelector<HTMLElement>('#overlay-title');
 const summary = document.querySelector<HTMLElement>('#overlay-summary');
 const timeBonusPanel = document.querySelector<HTMLElement>('#time-bonus');
@@ -1112,6 +1117,7 @@ if (view) {
   qualitySelect?.addEventListener('change', () => {
     quality = readQuality(qualitySelect.value);
     gameView.setQuality(quality, lowPower);
+    warmedLevels.clear();
     if (game) game.dataset.quality = gameView.lowGraphics ? 'low' : quality;
     syncCameraButton();
     if (gameView.lowGraphics) renderRaceFlag(play!, 0);
@@ -1144,6 +1150,8 @@ if (view) {
   let playedEndJingle = false;
   let previewLevel = 0;
   let renderedReady = false;
+  let loading = false;
+  const warmedLevels = new Set<number>();
   let demoActive = false;
   let lastDemoLevel = 0;
   let lastDemoCamera: CameraView | undefined;
@@ -1422,6 +1430,32 @@ if (view) {
     previousLocked = model.firePowerLocked;
     previousCollected = model.fireCollected;
     if (model.level === 1) submittedScore = undefined;
+    if (model.status === 'playing' && !warmedLevels.has(model.level))
+      void loadLevel(model.level);
+  }
+  async function loadLevel(level: number): Promise<void> {
+    loading = true;
+    if (loadingScreen) loadingScreen.hidden = false;
+    if (loadingTitle)
+      loadingTitle.textContent = `LOADING LEVEL ${level} • ${model.levelConfig.name}`;
+    try {
+      await gameView.prewarm(level, (fraction, label) => {
+        const percent = Math.round(fraction * 100);
+        if (loadingFill) loadingFill.style.width = `${percent}%`;
+        loadingBar?.setAttribute('aria-valuenow', String(percent));
+        if (loadingDetail) loadingDetail.textContent = label;
+      });
+      warmedLevels.add(level);
+    } catch (error) {
+      console.error('Level preload failed:', error);
+    } finally {
+      if (loadingScreen) loadingScreen.hidden = true;
+      keyboard.clear();
+      touch.clear();
+      remote.clear();
+      previous = performance.now();
+      loading = false;
+    }
   }
   nextLevelPreview?.addEventListener('click', () => {
     if (model.status === 'complete' && model.nextLevelConfig) startRace();
@@ -1828,6 +1862,10 @@ if (view) {
     const wallDt = (now - previous) / 1000;
     const dt = Math.min(wallDt, 0.05);
     previous = now;
+    if (loading) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     if (document.hidden) {
       lastInput = now;
       frame = requestAnimationFrame(tick);

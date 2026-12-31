@@ -437,6 +437,21 @@
           aria-label="Game notifications"
           aria-live="polite"
         ></div>
+        <section id="loading" aria-label="Loading level" role="status" hidden>
+          <div>
+            <h2 id="loading-title">LOADING LEVEL</h2>
+            <div
+              id="loading-bar"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <span id="loading-fill"></span>
+            </div>
+            <p id="loading-detail">PREPARING</p>
+          </div>
+        </section>
         <section id="overlay" aria-label="Game menu">
           <div>
             <div id="result-dock" data-preview="false">

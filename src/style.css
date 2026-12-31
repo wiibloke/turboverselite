@@ -1094,6 +1094,28 @@ button:focus-visible {
 .touch-pad button[data-action='brake'] {
   grid-area: 3 / 2;
 }
+.touch-pad[data-tilt='true'] {
+  grid-template: repeat(2, 1fr) / 1fr;
+  border-radius: 999px;
+  width: clamp(56px, 11vw, 72px);
+  height: clamp(110px, 22vw, 140px);
+}
+.touch-pad[data-tilt='true'] button[data-action='left'],
+.touch-pad[data-tilt='true'] button[data-action='right'] {
+  display: none;
+}
+.touch-pad[data-tilt='true'] button[data-action='accelerate'] {
+  grid-area: 1 / 1;
+}
+.touch-pad[data-tilt='true'] button[data-action='brake'] {
+  grid-area: 2 / 1;
+}
+.touch-pad[data-tilt='true']::after {
+  grid-area: 1 / 1 / 3 / 2;
+  width: 40%;
+  height: 8%;
+  border-radius: 4px;
+}
 #touch-fire {
   right: max(0.8rem, env(safe-area-inset-right));
   bottom: calc(

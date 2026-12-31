@@ -4,6 +4,36 @@ export type Handedness = 'left' | 'right';
 export type ControlMode = 'keyboard' | 'touch' | 'remote' | 'gamepad';
 export const CONTROL_COOKIE = 'turboVerseLiteControls';
 export const CONTROL_MODE_COOKIE = 'turboVerseLiteControlMode';
+export const TILT_COOKIE = 'turboVerseLiteTilt';
+const TILT_DEADZONE = 8;
+
+// Screen-relative roll in degrees (positive = wheel turned clockwise),
+// derived from the gravity vector so it works in any screen orientation.
+export function tiltRoll(
+  beta: number,
+  gamma: number,
+  screenAngle: number,
+): number {
+  const b = (beta * Math.PI) / 180;
+  const g = (gamma * Math.PI) / 180;
+  const ux = -Math.sin(g) * Math.cos(b);
+  const uy = Math.sin(b);
+  const [rx = 1, ry = 0, vx = 0, vy = 1] = (
+    {
+      90: [0, -1, 1, 0],
+      180: [-1, 0, 0, -1],
+      270: [0, 1, -1, 0],
+    } as Record<number, number[]>
+  )[((screenAngle % 360) + 360) % 360] ?? [1, 0, 0, 1];
+  return (Math.atan2(-(ux * rx + uy * ry), ux * vx + uy * vy) * 180) / Math.PI;
+}
+
+export function readTilt(
+  value: string | undefined,
+  fallback: boolean,
+): boolean {
+  return value === 'on' ? true : value === 'off' ? false : fallback;
+}
 
 export function readHandedness(value: string | undefined): Handedness {
   return value === 'left' ? 'left' : 'right';
@@ -41,6 +71,9 @@ export class TouchControls {
   private readonly pointers = new Map<number, Set<Action>>();
   private readonly pad: HTMLElement;
   private readonly fire: HTMLButtonElement;
+  private tiltOn = false;
+  private tiltLeft = false;
+  private tiltRight = false;
 
   constructor(pad: HTMLElement, fire: HTMLButtonElement) {
     this.pad = pad;
@@ -69,7 +102,53 @@ export class TouchControls {
     document.addEventListener('visibilitychange', this.visibility);
   }
 
+  get tilt(): boolean {
+    return this.tiltOn;
+  }
+
+  set tilt(value: boolean) {
+    if (value === this.tiltOn) return;
+    this.tiltOn = value;
+    if (value) window.addEventListener('deviceorientation', this.orient);
+    else window.removeEventListener('deviceorientation', this.orient);
+    this.pad.dataset.tilt = String(value);
+    this.clear();
+  }
+
+  // iOS requires this to be called from a user gesture.
+  static async requestTiltPermission(): Promise<boolean> {
+    const api = (globalThis as { DeviceOrientationEvent?: unknown })
+      .DeviceOrientationEvent as
+      { requestPermission?: () => Promise<string> } | undefined;
+    if (!api) return false;
+    if (typeof api.requestPermission !== 'function')
+      return 'ondeviceorientation' in window;
+    try {
+      return (await api.requestPermission()) === 'granted';
+    } catch {
+      return false;
+    }
+  }
+
+  private orient = (event: DeviceOrientationEvent): void => {
+    if (event.beta === null || event.gamma === null) return;
+    const angle = screen.orientation?.angle ?? 0;
+    const roll = tiltRoll(event.beta, event.gamma, angle);
+    const left = this.tiltLeft
+      ? roll < -TILT_DEADZONE + 3
+      : roll < -TILT_DEADZONE;
+    const right = this.tiltRight
+      ? roll > TILT_DEADZONE - 3
+      : roll > TILT_DEADZONE;
+    if (left === this.tiltLeft && right === this.tiltRight) return;
+    this.tiltLeft = left;
+    this.tiltRight = right;
+    this.sync();
+  };
+
   clear = (): void => {
+    this.tiltLeft = false;
+    this.tiltRight = false;
     this.pointers.clear();
     this.sync();
   };
@@ -110,9 +189,12 @@ export class TouchControls {
     const x = (event.clientX - rect.left - rect.width / 2) / (rect.width / 2);
     const y = (event.clientY - rect.top - rect.height / 2) / (rect.height / 2);
     const actions = new Set<Action>();
-    if (Math.abs(x) > 0.22 && Math.abs(x) >= Math.abs(y) * 0.65)
+    if (!this.tiltOn && Math.abs(x) > 0.22 && Math.abs(x) >= Math.abs(y) * 0.65)
       actions.add(x < 0 ? 'left' : 'right');
-    if (Math.abs(y) > 0.22 && Math.abs(y) >= Math.abs(x) * 0.65)
+    if (
+      Math.abs(y) > 0.22 &&
+      (this.tiltOn || Math.abs(y) >= Math.abs(x) * 0.65)
+    )
       actions.add(y < 0 ? 'accelerate' : 'brake');
     this.pointers.set(event.pointerId, actions);
     this.sync();
@@ -135,8 +217,8 @@ export class TouchControls {
     const actions = new Set(
       [...this.pointers.values()].flatMap((set) => [...set]),
     );
-    this.controls.left = actions.has('left');
-    this.controls.right = actions.has('right');
+    this.controls.left = actions.has('left') || this.tiltLeft;
+    this.controls.right = actions.has('right') || this.tiltRight;
     this.controls.accelerate = actions.has('accelerate');
     this.controls.brake = actions.has('brake');
     this.controls.shoot = actions.has('shoot');

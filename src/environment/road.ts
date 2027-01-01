@@ -71,6 +71,8 @@ import {
 import {
   grassGeometry,
   pineGeometry,
+  frostPineGeometry,
+  frostMountainGeometry,
   shrubGeometry,
   stoneGeometry,
 } from './geometry.ts';
@@ -1180,6 +1182,24 @@ export class Road {
   private readonly weather = new WeatherVisual();
   private readonly cone = new ConeGeometry(1, 1, 5);
   private readonly foliage = pineGeometry();
+  private readonly frostPine = frostPineGeometry();
+  private readonly frostMountain = frostMountainGeometry();
+  private readonly plainHills = terrainHill();
+  private readonly frostHillMaterial = new MeshStandardMaterial({
+    roughness: 0.95,
+    vertexColors: true,
+    bumpScale: 0.08,
+  });
+  private readonly frostTreeMaterials = [0xffffff, 0xdfe9ea].map(
+    (color) =>
+      new MeshStandardMaterial({
+        color,
+        roughness: 0.9,
+        vertexColors: true,
+        map: this.foliageMap,
+      }),
+  );
+  private readonly pineCrowns: { mesh: Mesh; near: number }[] = [];
   private readonly foliageCluster = shrubGeometry();
   private readonly treeBranch = new CylinderGeometry(0.08, 0.14, 1.4, 6);
   private readonly rock = stoneGeometry();
@@ -1368,7 +1388,7 @@ export class Road {
     for (let index = 0; index < 64; index++)
       this.ultraShrubs.setMatrixAt(index, this.gravelDummy.matrix);
     this.gravelDummy.scale.setScalar(1);
-    this.hills = new InstancedMesh(terrainHill(), this.hillMaterial, 12);
+    this.hills = new InstancedMesh(this.plainHills, this.hillMaterial, 12);
     this.hills.name = 'real-hills';
     for (const mesh of [
       this.extraTrees,
@@ -1818,6 +1838,7 @@ export class Road {
           natural.add(trunk);
           for (let level = 0; level < 3; level++) {
             const leaves = new Mesh(this.foliage, green);
+            this.pineCrowns.push({ mesh: leaves, near: i % 2 });
             leaves.scale.set(
               1.05 - level * 0.22,
               0.9 - level * 0.12,
@@ -2354,6 +2375,20 @@ export class Road {
     this.hillMaterial.bumpMap = terrain.hill;
     this.groundMaterial.color.setHex(this.theme.ground).multiplyScalar(0.9);
     this.hillMaterial.color.setHex(this.theme.hill).multiplyScalar(0.8);
+    const frost = this.level === 1;
+    this.frostHillMaterial.bumpMap = terrain.hill;
+    this.hills.geometry = frost ? this.frostMountain : this.plainHills;
+    this.hills.material = frost ? this.frostHillMaterial : this.hillMaterial;
+    this.extraTrees.geometry = frost ? this.frostPine : this.foliage;
+    this.extraTrees.material = frost
+      ? this.frostTreeMaterials[0]!
+      : this.treeMaterial;
+    for (const { mesh, near } of this.pineCrowns) {
+      mesh.geometry = frost ? this.frostPine : this.foliage;
+      mesh.material = frost
+        ? this.frostTreeMaterials[near]!
+        : this.nearGreen[near]!;
+    }
     this.tunnelHillMaterial.map = terrain.ground;
     this.tunnelHillMaterial.bumpMap = terrain.ground;
     this.tunnelHillMaterial.color.setHex(this.theme.ground).multiplyScalar(0.9);
@@ -2765,7 +2800,9 @@ export class Road {
       );
       this.gravelDummy.scale.set(
         (10 + (index % 3) * 2) * fade,
-        (5 + (index % 4) + 4 * splitProfile(world, level, 1).blend) * fade,
+        (5 + (index % 4) + 4 * splitProfile(world, level, 1).blend) *
+          (level === 1 ? 2.2 : 1) *
+          fade,
         (12 + (index % 3) * 3) * fade,
       );
       this.gravelDummy.rotation.set(0, index, 0);
